@@ -78,6 +78,7 @@ paths:
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/auth/login/apple:
     post:
       operationId: loginApple
@@ -96,6 +97,7 @@ paths:
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '501': { $ref: '#/components/responses/ProviderNotConfigured' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/auth/login/google:
     post:
       operationId: loginGoogle
@@ -129,7 +131,8 @@ paths:
         except within 60 seconds of its rotation while the family still holds a live token: that is
         treated as a client retrying a rotation whose response it lost, and returns a new pair (every
         other token of the family stops working). Clients should refresh with a single in-flight
-        request, and keep their tokens on network errors and 5xx.
+        request, and keep their tokens on network errors, 429 and 5xx. Limited to 60 requests per
+        minute per client IP, shared with logout.
       requestBody:
         required: true
         content:
@@ -144,7 +147,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/auth/logout:
     post:
       operationId: logout
@@ -152,7 +157,7 @@ paths:
       summary: Revoke a refresh token family
       description: >
         Idempotent; unknown tokens also return 204. The access token stays valid until it expires
-        (default 15 minutes).
+        (default 15 minutes). Shares the refresh rate limit.
       requestBody:
         required: true
         content:
@@ -161,7 +166,9 @@ paths:
       responses:
         '204': { description: Logged out }
         '400': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/me:
     get:
       operationId: getMe
@@ -182,6 +189,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/me/onboarding:
     post:
       operationId: completeOnboarding
@@ -219,6 +227,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/join:
     post:
       operationId: joinRoom
@@ -234,7 +243,9 @@ paths:
         the original reward codes (no second reward, no second seat); it neither counts as a failure
         nor resets the count. A used code that has since expired, or a user who is no longer seated,
         gets CODE_INVALID.
-        Each client IP may make 30 attempts per hour (429 RATE_LIMITED with Retry-After).
+        Limits (429 RATE_LIMITED with Retry-After): 10 attempts per minute per user; per client IP
+        30 wrong codes or 300 attempts per hour. Under load the answer may be 503 NOT_READY; a retry
+        is safe.
         ROOM_FULL, ALREADY_MEMBER, ROOM_LIMIT and AGE_RESTRICTED do not consume the code.
         On success the caller may receive reward codes for their own room; `rewards` is [] when none.
       security: [{ bearerAuth: [] }]
@@ -260,6 +271,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/mine:
     get:
       operationId: listMyRooms
@@ -284,6 +296,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/members/{user_id}:
     delete:
       operationId: removeMember
@@ -317,6 +330,7 @@ paths:
         '403': { $ref: '#/components/responses/NotRoomOwner' }
         '404': { $ref: '#/components/responses/RoomNotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/dissolve:
     post:
       operationId: dissolveRoom
@@ -343,6 +357,7 @@ paths:
         '403': { $ref: '#/components/responses/NotRoomOwner' }
         '404': { $ref: '#/components/responses/RoomNotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/codes:
     post:
       operationId: regenCode
@@ -376,6 +391,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/leave:
     post:
       operationId: leaveRoom
@@ -400,6 +416,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/checkin:
     post:
       operationId: checkin
@@ -429,6 +446,7 @@ paths:
         '404': { $ref: '#/components/responses/RoomNotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/decor:
     get:
       operationId: listDecor
@@ -451,6 +469,7 @@ paths:
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '404': { $ref: '#/components/responses/RoomNotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/rooms/{id}/messages:
     post:
       operationId: sendMessage
@@ -511,6 +530,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
     get:
       operationId: listMessages
       tags: [messages]
@@ -526,7 +546,7 @@ paths:
         the two; empty values count as not given. The cursor and limit apply to the filtered list.
         The caller must be seated (else 404 ROOM_NOT_FOUND). A bad cursor, limit or filter (both
         given, a scope other than `room`, a `peer_id` that is not a uuid or is the caller) is 400
-        VALIDATION_FAILED with `error.details.fields`.
+        VALIDATION_FAILED with `error.details.fields`. Limited to 120 requests per minute per user.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -549,7 +569,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '404': { $ref: '#/components/responses/RoomNotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/blocks:
     get:
       operationId: listBlocks
@@ -570,6 +592,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
     post:
       operationId: blockUser
       tags: [safety]
@@ -595,6 +618,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/blocks/{user_id}:
     delete:
       operationId: unblockUser
@@ -610,6 +634,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/reports:
     post:
       operationId: reportUser
@@ -643,6 +668,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/deliveries/{id}/polish:
     post:
       operationId: polishDelivery
@@ -677,6 +703,7 @@ paths:
         '409': { $ref: '#/components/responses/PolishNotReady' }
         '429': { $ref: '#/components/responses/QuotaExceeded' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/codes:
     get:
       operationId: listCodes
@@ -701,6 +728,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/config/phrases:
     get:
       operationId: getPhrases
@@ -730,6 +758,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/ws:
     get:
       operationId: openWebSocket
@@ -753,7 +782,7 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
         '503':
-          description: NOT_READY, the server is restarting; reconnect after a random 1-10 s wait.
+          description: NOT_READY, the server is restarting or full; reconnect after a random 1-10 s wait.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -795,6 +824,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     ProviderUnavailable:
       description: NOT_READY. The login provider's signing keys could not be fetched; retry later.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Busy:
+      description: NOT_READY with Retry-After. The server is overloaded or the request took too long; retry later.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
