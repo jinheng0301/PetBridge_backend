@@ -43,10 +43,10 @@ func TestLoad_GeminiPriceHalfSetRejected(t *testing.T) {
 }
 
 func TestLoad_ProdClaudePolishModelNeedsPrice(t *testing.T) {
-	e := with(required(),
+	e := with(staging(),
 		"APP_ENV", "production",
 		"JWT_SIGNING_KEY", strings.Repeat("k", 32),
-		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=require",
+		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=verify-full",
 		"AI_PROVIDER", "live", "AI_PRIMARY", "claude", "ANTHROPIC_API_KEY", "sk-ant-x",
 		"CLAUDE_MODEL_POLISH", "claude-unpriced")
 	if p := problems(t, errOf(Load(env(e)))); !strings.Contains(p, "CLAUDE_MODEL_POLISH") {

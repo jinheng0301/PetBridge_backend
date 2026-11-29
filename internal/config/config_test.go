@@ -74,7 +74,7 @@ func TestLoad_BlankIsMissing(t *testing.T) {
 }
 
 func TestLoad_ProductionSelfCheck(t *testing.T) {
-	ok := with(required(), "APP_ENV", "production", "AI_PROVIDER", "live",
+	ok := with(staging(), "APP_ENV", "production", "AI_PROVIDER", "live",
 		"AI_PRIMARY", "claude", "ANTHROPIC_API_KEY", "sk-ant-x",
 		"DEV_LOGIN_ENABLED", "false", "JWT_SIGNING_KEY", strings.Repeat("k", 32))
 	if _, err := Load(env(ok)); err != nil {
@@ -103,7 +103,7 @@ func TestLoad_AppEnvIsRequired(t *testing.T) {
 }
 
 func TestLoad_NonLocalRequiresStrongKeyAndTLS(t *testing.T) {
-	good := with(required(), "APP_ENV", "staging", "JWT_SIGNING_KEY", strings.Repeat("k", 32))
+	good := with(staging(), "APP_ENV", "staging", "JWT_SIGNING_KEY", strings.Repeat("k", 32))
 	if _, err := Load(env(good)); err != nil {
 		t.Fatalf("valid staging config rejected: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestLoad_HostDefaults(t *testing.T) {
 	if c.AppHost != "127.0.0.1" {
 		t.Errorf("local host = %q, want 127.0.0.1", c.AppHost)
 	}
-	c, err := Load(env(with(required(), "APP_ENV", "staging", "JWT_SIGNING_KEY", strings.Repeat("k", 32))))
+	c, err := Load(env(with(staging(), "APP_ENV", "staging", "JWT_SIGNING_KEY", strings.Repeat("k", 32))))
 	if err != nil || c.AppHost != "0.0.0.0" {
 		t.Errorf("staging host = %v, err %v", c, err)
 	}
@@ -135,14 +135,14 @@ func TestLoad_HostDefaults(t *testing.T) {
 }
 
 func TestLoad_DevLoginOnlyInLocal(t *testing.T) {
-	_, err := Load(env(with(required(), "APP_ENV", "staging", "DEV_LOGIN_ENABLED", "true")))
+	_, err := Load(env(with(staging(), "APP_ENV", "staging", "DEV_LOGIN_ENABLED", "true")))
 	if p := problems(t, err); !strings.Contains(p, "DEV_LOGIN_ENABLED") {
 		t.Fatalf("not reported: %s", p)
 	}
 }
 
 func TestLoad_ErrorNeverContainsSecrets(t *testing.T) {
-	m := with(required(), "APP_ENV", "production", "AI_PROVIDER", "fake",
+	m := with(staging(), "APP_ENV", "production", "AI_PROVIDER", "fake",
 		"JWT_SIGNING_KEY", "super-secret-value",
 		"DATABASE_URL", "postgres://u:hunter2@h/db", "APP_PORT", "hunter2")
 	_, err := Load(env(m))
@@ -328,10 +328,10 @@ func TestLoad_AIDefaults(t *testing.T) {
 }
 
 func TestLoad_AIValidation(t *testing.T) {
-	prod := with(required(),
+	prod := with(staging(),
 		"APP_ENV", "production",
 		"JWT_SIGNING_KEY", strings.Repeat("k", 32),
-		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=require",
+		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=verify-full",
 		"AI_PROVIDER", "live")
 	cases := []struct {
 		name string
@@ -379,10 +379,10 @@ func TestLoad_AIValidation(t *testing.T) {
 }
 
 func TestLoad_ProductionPaidGeminiPriced(t *testing.T) {
-	e := with(required(),
+	e := with(staging(),
 		"APP_ENV", "production",
 		"JWT_SIGNING_KEY", strings.Repeat("k", 32),
-		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=require",
+		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=verify-full",
 		"AI_PROVIDER", "live", "GEMINI_API_KEY", "g", "GEMINI_MODEL_TRANSLATE", "gemini-x", "GEMINI_MODEL_POLISH", "gemini-x",
 		"GEMINI_FREE_TIER", "false", "GEMINI_PRICE_IN_USD_PER_M", "0.1", "GEMINI_PRICE_OUT_USD_PER_M", "0.4")
 	c, err := Load(env(e))
@@ -396,10 +396,10 @@ func TestLoad_ProductionPaidGeminiPriced(t *testing.T) {
 
 // Outside production a paid model without a price is allowed (cost 0 plus a warning).
 func TestLoad_StagingPaidGeminiUnpriced(t *testing.T) {
-	e := with(required(),
+	e := with(staging(),
 		"APP_ENV", "staging",
 		"JWT_SIGNING_KEY", strings.Repeat("k", 32),
-		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=require",
+		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=verify-full",
 		"AI_PROVIDER", "live", "GEMINI_API_KEY", "g", "GEMINI_MODEL_TRANSLATE", "gemini-x", "GEMINI_MODEL_POLISH", "gemini-x",
 		"GEMINI_FREE_TIER", "false", "ANTHROPIC_API_KEY", "a", "CLAUDE_MODEL_TRANSLATE", "claude-unpriced")
 	c, err := Load(env(e))
@@ -412,10 +412,10 @@ func TestLoad_StagingPaidGeminiUnpriced(t *testing.T) {
 }
 
 func TestLoad_ProductionClaudeOnly(t *testing.T) {
-	e := with(required(),
+	e := with(staging(),
 		"APP_ENV", "production",
 		"JWT_SIGNING_KEY", strings.Repeat("k", 32),
-		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=require",
+		"DATABASE_URL", "postgres://u:p@db/petbridge?sslmode=verify-full",
 		"AI_PROVIDER", "live", "AI_PRIMARY", "claude", "ANTHROPIC_API_KEY", "sk-ant-x")
 	if _, err := Load(env(e)); err != nil {
 		t.Fatal(err)

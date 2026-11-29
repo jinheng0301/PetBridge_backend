@@ -5,6 +5,7 @@ package config
 import (
 	"fmt"
 	"math"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -54,12 +55,16 @@ type Config struct {
 	AIPolishEnabled         bool // AI_POLISH_ENABLED: master switch for polishing
 	AIPolishDailyQuota      int  // AI_POLISH_DAILY_QUOTA: per user per local day; >= 0
 	FakeAILatency           time.Duration
-	FakeAIFailRate          float64 // 0..1, fake-primary
-	FakeAISecondaryFailRate float64 // 0..1, fake-secondary
-	AIDailyBudgetMicros     int64   // AI_DAILY_BUDGET_USD in millionths of a dollar; > 0
-	WorkerConcurrency       int     // 1..100
-	GoogleClientID          string  // OAuth Web client ID; empty keeps Google login not configured
-	MinAppVersion           string  // sent in the WebSocket hello as min_app_version
+	FakeAIFailRate          float64  // 0..1, fake-primary
+	FakeAISecondaryFailRate float64  // 0..1, fake-secondary
+	AIDailyBudgetMicros     int64    // AI_DAILY_BUDGET_USD in millionths of a dollar; > 0
+	WorkerConcurrency       int      // 1..100
+	GoogleClientID          string   // OAuth Web client ID; empty keeps Google login not configured
+	MinAppVersion           string   // sent in the WebSocket hello as min_app_version
+	TrustedProxies          []string // IPs or CIDRs whose X-Forwarded-For is believed; empty trusts none
+	RedisAllowPlaintext     bool     // REDIS_ALLOW_PLAINTEXT: accept redis:// outside local (private network)
+	APIMetricsAddr          string   // API_METRICS_ADDR: private metrics listener; empty = off
+	WorkerMetricsAddr       string   // WORKER_METRICS_ADDR: private metrics listener; empty = off
 }
 
 // ValidationError lists every configuration problem found. Problems contain
@@ -244,6 +249,24 @@ func Load(getenv func(string) string) (*Config, error) {
 		add("MIN_APP_VERSION must be a version such as 1.2.0")
 	}
 
+	proxies, ok := parseProxies(get("TRUSTED_PROXIES", ""))
+	if !ok {
+		add("TRUSTED_PROXIES must be a list of IPs or CIDRs, or none")
+	}
+	c.TrustedProxies = proxies
+	// Behind an untrusted proxy every user shares the proxy's IP and its rate
+	// limits, so forgetting this must not pass silently.
+	if c.AppEnv != "" && c.AppEnv != "local" && get("TRUSTED_PROXIES", "") == "" {
+		add(`TRUSTED_PROXIES is required unless APP_ENV=local (use "none" when directly exposed)`)
+	}
+	plainRedis, err := strconv.ParseBool(get("REDIS_ALLOW_PLAINTEXT", "false"))
+	if err != nil {
+		add("REDIS_ALLOW_PLAINTEXT must be true or false")
+	}
+	c.RedisAllowPlaintext = plainRedis
+	c.APIMetricsAddr = get("API_METRICS_ADDR", "")
+	c.WorkerMetricsAddr = get("WORKER_METRICS_ADDR", "")
+
 	dev, err := strconv.ParseBool(get("DEV_LOGIN_ENABLED", "false"))
 	if err != nil {
 		add("DEV_LOGIN_ENABLED must be true or false")
@@ -255,6 +278,10 @@ func Load(getenv func(string) string) (*Config, error) {
 		// instead of silently running without Redis.
 		if u, err := url.Parse(c.RedisURL); err != nil || (u.Scheme != "redis" && u.Scheme != "rediss" && u.Scheme != "unix") {
 			add("REDIS_URL must be a redis://, rediss:// or unix:// URL")
+		} else if c.AppEnv != "" && c.AppEnv != "local" && u.Scheme == "redis" && !plainRedis {
+			add("REDIS_URL must use rediss:// or unix:// unless APP_ENV=local or REDIS_ALLOW_PLAINTEXT=true")
+		} else if c.AppEnv != "" && c.AppEnv != "local" && u.Query().Has("skip_verify") {
+			add("REDIS_URL must not set skip_verify unless APP_ENV=local")
 		}
 	}
 
@@ -300,8 +327,8 @@ func Load(getenv func(string) string) (*Config, error) {
 		if c.JWTSigningKey != "" && len(c.JWTSigningKey) < 32 {
 			add("JWT_SIGNING_KEY must be at least 32 characters unless APP_ENV=local")
 		}
-		if strings.Contains(strings.ToLower(c.DatabaseURL), "sslmode=disable") {
-			add("DATABASE_URL must not use sslmode=disable unless APP_ENV=local")
+		if c.DatabaseURL != "" && !verifiesServer(c.DatabaseURL) {
+			add(problemDBTLS)
 		}
 	}
 
@@ -309,6 +336,50 @@ func Load(getenv func(string) string) (*Config, error) {
 		return nil, &ValidationError{Problems: problems}
 	}
 	return c, nil
+}
+
+const problemDBTLS = "DATABASE_URL must be a postgres:// URL with sslmode=verify-full unless APP_ENV=local"
+
+// verifiesServer reports whether dsn is a URL asking for sslmode=verify-full,
+// the only mode that checks both the certificate and the host name, exactly
+// once. The keyword form is refused: its quoting can hide a second sslmode.
+func verifiesServer(dsn string) bool {
+	u, err := url.Parse(dsn)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
+		return false
+	}
+	modes := u.Query()["sslmode"]
+	return len(modes) == 1 && modes[0] == "verify-full"
+}
+
+// Shortest proxy ranges accepted: anything wider would let most clients spoof
+// their address.
+const (
+	minProxyBits4 = 8
+	minProxyBits6 = 16
+)
+
+// parseProxies reads TRUSTED_PROXIES: comma-separated IPs or CIDRs, or "none".
+// It refuses what gin would (zones) and ranges that cover much of the internet,
+// including IPv4 written as IPv6.
+func parseProxies(v string) ([]string, bool) {
+	if v == "" || v == "none" {
+		return nil, true
+	}
+	var out []string
+	for _, f := range strings.Split(v, ",") {
+		f = strings.TrimSpace(f)
+		if pfx, err := netip.ParsePrefix(f); err == nil {
+			a := pfx.Addr()
+			if a.Is4In6() || (a.Is4() && pfx.Bits() < minProxyBits4) || (a.Is6() && pfx.Bits() < minProxyBits6) {
+				return nil, false
+			}
+		} else if a, err := netip.ParseAddr(f); err != nil || a.Zone() != "" {
+			return nil, false
+		}
+		out = append(out, f)
+	}
+	return out, true
 }
 
 // DBConfig is the subset of configuration that database tooling needs, so
@@ -331,8 +402,8 @@ func LoadDB(getenv func(string) string) (*DBConfig, error) {
 	}
 	if c.DatabaseURL == "" {
 		problems = append(problems, "DATABASE_URL is required")
-	} else if c.AppEnv != "" && c.AppEnv != "local" && strings.Contains(strings.ToLower(c.DatabaseURL), "sslmode=disable") {
-		problems = append(problems, "DATABASE_URL must not use sslmode=disable unless APP_ENV=local")
+	} else if c.AppEnv != "" && c.AppEnv != "local" && !verifiesServer(c.DatabaseURL) {
+		problems = append(problems, problemDBTLS)
 	}
 	if len(problems) > 0 {
 		return nil, &ValidationError{Problems: problems}
