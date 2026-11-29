@@ -174,3 +174,53 @@ func TestServerRedisOpt(t *testing.T) {
 		t.Fatalf("portless opt %+v", o)
 	}
 }
+
+func TestSizes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("needs redis")
+	}
+	rdb, err := pbredis.New(testRedisURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rdb.Close()
+	sizes := Sizes(rdb)
+	before, err := sizes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := fmt.Sprint("sizes-", time.Now().UnixNano())
+	if err := New(rdb).EnqueueTranslate(context.Background(), id, ""); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = asynq.NewInspectorFromRedisClient(rdb).DeleteTask(QueueTranslate, "translate:"+id)
+	})
+	after, err := sizes()
+	if err != nil || after[QueueTranslate] != before[QueueTranslate]+1 || len(after) != 2 {
+		t.Fatalf("before %v after %v err %v", before, after, err)
+	}
+
+	dead, _ := pbredis.New("redis://127.0.0.1:1/0")
+	defer dead.Close()
+	if _, err := Sizes(dead)(); err == nil {
+		t.Fatal("a dead Redis must be an error, not empty queues")
+	}
+}
+
+// On a fresh Redis no queue exists yet; that is zero tasks, not an error.
+func TestSizes_QueueNeverUsed(t *testing.T) {
+	if testing.Short() {
+		t.Skip("needs redis")
+	}
+	rdb, err := pbredis.New(testRedisURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rdb.Close()
+	name := fmt.Sprint("never-used-", time.Now().UnixNano())
+	got, err := sizes(rdb, name)()
+	if n, ok := got[name]; err != nil || !ok || n != 0 {
+		t.Fatalf("sizes = %v, %v; want %s: 0", got, err, name)
+	}
+}

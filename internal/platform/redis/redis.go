@@ -26,7 +26,8 @@ func New(url string) (*goredis.Client, error) {
 	opt.DialTimeout = pingTimeout
 	opt.ReadTimeout = pingTimeout
 	opt.WriteTimeout = pingTimeout
-	opt.MaxRetries = -1 // -1 disables retries
+	opt.MaxRetries = -1   // -1 disables retries
+	opt.DialerRetries = 1 // one attempt; the default of 5 costs half a second while Redis is down
 	return goredis.NewClient(opt), nil
 }
 

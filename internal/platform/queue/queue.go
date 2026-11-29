@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/hibiken/asynq"
@@ -102,3 +103,33 @@ func RetryDelay(n int, _ error, _ *asynq.Task) time.Duration {
 // Close is a no-op: the Redis connection is shared and closed by its owner
 // (asynq refuses to close a shared client).
 func (q *Queue) Close() error { return nil }
+
+// Sizes returns a function reporting how many tasks each queue holds (pending,
+// active, scheduled and retrying). A queue nothing was ever put in counts 0.
+func Sizes(rdb *goredis.Client) func() (map[string]int, error) {
+	return sizes(rdb, QueueTranslate, QueuePolish)
+}
+
+func sizes(rdb *goredis.Client, names ...string) func() (map[string]int, error) {
+	ins := asynq.NewInspectorFromRedisClient(rdb)
+	return func() (map[string]int, error) {
+		// GetQueueInfo fails with an untyped error on a queue that does not exist.
+		existing, err := ins.Queues()
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]int{}
+		for _, name := range names {
+			out[name] = 0
+			if !slices.Contains(existing, name) {
+				continue
+			}
+			info, err := ins.GetQueueInfo(name)
+			if err != nil {
+				return nil, err
+			}
+			out[name] = info.Pending + info.Active + info.Scheduled + info.Retry
+		}
+		return out, nil
+	}
+}
