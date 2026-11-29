@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // nopQueue accepts every enqueue; the handler tests check HTTP mapping only.
@@ -194,9 +195,24 @@ func TestChatHandler_ListFilters(t *testing.T) {
 func TestSend_NoticeDaily429(t *testing.T) {
 	a := newApp(t, nil)
 	owner := a.onboarded(t, "a@local", "18_plus")
+	// The handler runs on the real clock and the user's zone is the one of
+	// onboardBody (Asia/Tokyo). Do not straddle the end of its day: wait.
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Skipf("no tz data: %v", err)
+	}
+	now := time.Now().In(tokyo)
+	nextDay := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, tokyo)
+	if wait := nextDay.Sub(now); wait < time.Minute {
+		time.Sleep(wait + time.Second)
+		now = time.Now().In(tokyo)
+	}
+	// Seeded at the start of that day, whatever the database clock says.
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, tokyo)
 	for i := 0; i < 10; i++ {
-		a.exec(t, `insert into messages(id, room_id, sender_id, scope, kind, src_lang, body, client_msg_id)
-			values(gen_random_uuid(), $1, $2, 'room', 'text', 'ja', 'x', gen_random_uuid()::text)`, owner.roomID, owner.id)
+		a.exec(t, `insert into messages(id, room_id, sender_id, scope, kind, src_lang, body, client_msg_id, created_at)
+			values(gen_random_uuid(), $1, $2, 'room', 'text', 'ja', 'x', gen_random_uuid()::text, $3)`,
+			owner.roomID, owner.id, dayStart)
 	}
 	w := call(a.r, "POST", msgPath(owner.roomID),
 		sendBody(map[string]any{"client_msg_id": "c-11", "kind": "text", "text": "hello"}), owner.token)
