@@ -22,6 +22,7 @@ import (
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
 	"github.com/jinheng0301/petbridge/internal/platform/logid"
 	"github.com/jinheng0301/petbridge/internal/platform/metrics"
+	"github.com/jinheng0301/petbridge/internal/platform/pushstore"
 	"github.com/jinheng0301/petbridge/internal/platform/queue"
 	"github.com/jinheng0301/petbridge/internal/platform/ratelimit"
 	"github.com/jinheng0301/petbridge/internal/platform/realtime"
@@ -108,6 +109,8 @@ func main() {
 	}
 	flags := repository.NewModFlagRepo(pool)
 	blocks := repository.NewBlockRepo(pool)
+	// Push: committed events are handed to the worker as one job per receiver (B7a spec 6).
+	notifier := service.NewPushDispatcher(users, blocks, queue.New(rdb), pushstore.New(rdb, ""), time.Now, log)
 	checkins := repository.NewCheckinRepo(pool)
 	issuer := service.NewIssuer(cfg.JWTSigningKey, cfg.AccessTokenTTL, time.Now)
 	devices := repository.NewDeviceRepo(pool)
@@ -147,7 +150,7 @@ func main() {
 			CodeTTLDays:       cfg.CodeTTLDays,
 			RewardCount:       cfg.RewardCodeCount,
 			RewardLifetimeCap: cfg.RewardCodeLifetimeCap,
-		}, time.Now)
+		}, time.Now).WithNotifier(notifier)
 
 	authn := middleware.Auth(issuer, userSvc)
 	var googleVerifier idtoken.Verifier = idtoken.NotConfiguredVerifier{}
@@ -165,7 +168,7 @@ func main() {
 			CodeTTLDays:     cfg.CodeTTLDays,
 			RegenDailyLimit: cfg.OwnerRegenDailyLimit,
 			LifetimeCap:     cfg.RewardCodeLifetimeCap,
-		}, time.Now)
+		}, time.Now).WithNotifier(notifier)
 	roomHandler := handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, cfg.OwnerRegenDailyLimit, time.Now), authn).WithManage(manageSvc).
 		WithJoinLimit(middleware.InFlight(8, 2*time.Second, rejected("join")))
 	codeHandler := handler.NewCodeHandler(service.NewCodeService(codes, time.Now), authn)
@@ -210,7 +213,7 @@ func main() {
 	quota := service.NewQuotaService(ratelimit.NewPolishGuard(counter, 6, cfg.AIPolishDailyQuota), meter,
 		service.QuotaConfig{Enabled: cfg.AIPolishEnabled, DailyBudgetMicros: cfg.AIDailyBudgetMicros}, time.Now)
 	chatSvc := service.NewChatService(tx, users, members, msgs, mod, q, inline, pub, time.Now, log).
-		WithPolish(quota, q).WithModFlags(flags).WithBlocks(blocks)
+		WithPolish(quota, q).WithModFlags(flags).WithBlocks(blocks).WithNotifier(notifier)
 	chatHandler := handler.NewChatHandler(chatSvc, authn,
 		middleware.RateLimitUser(counter, "msg", 20, time.Minute),
 		middleware.RateLimitUser(counter, "msgday", 1000, 24*time.Hour)).
@@ -226,7 +229,7 @@ func main() {
 		handler.NewConfigHandler(authn), chatHandler, wsHandler,
 		handler.NewBlockHandler(service.NewBlockService(users, blocks), authn),
 		handler.NewReportHandler(service.NewReportService(users, members, repository.NewReportRepo(pool), time.Now, log), authn),
-		handler.NewCheckinHandler(service.NewCheckinService(retryTx, users, rooms, members, checkins, pub, time.Now), authn,
+		handler.NewCheckinHandler(service.NewCheckinService(retryTx, users, rooms, members, checkins, pub, time.Now).WithNotifier(notifier), authn,
 			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)),
 		handler.NewDeviceHandler(service.NewDeviceService(devices, time.Now), authn,
 			middleware.RateLimitUser(counter, "device", 10, time.Minute)))

@@ -67,13 +67,20 @@ type JoinService struct {
 	cfg     JoinConfig
 	now     func() time.Time
 	newCode func() (string, error) // tests replace it to force collisions
+	notify  Notifier
+}
+
+// WithNotifier tells n about every committed join (push, B7a spec 6.1).
+func (s *JoinService) WithNotifier(n Notifier) *JoinService {
+	s.notify = n
+	return s
 }
 
 func NewJoinService(users UserStore, rooms RoomStore, members RoomMemberStore, codes InviteCodeStore,
 	bans BanStore, rewards RewardStore, tx TxRunner, guard JoinGuard, pub Publisher,
 	cfg JoinConfig, now func() time.Time) *JoinService {
 	return &JoinService{users: users, rooms: rooms, members: members, codes: codes, bans: bans, rewards: rewards,
-		tx: tx, guard: guard, pub: pub, cfg: cfg, now: now, newCode: NewCode}
+		tx: tx, guard: guard, pub: pub, cfg: cfg, now: now, newCode: NewCode, notify: NopNotifier{}}
 }
 
 // Join seats userID in the room of rawCode. Limits are checked before the
@@ -114,7 +121,29 @@ func (s *JoinService) Join(ctx context.Context, userID, ip, rawCode string) (mod
 	for _, e := range events {
 		s.pub.Publish(post, e)
 	}
+	s.notifyJoined(post, userID, res, events)
 	return res, nil
+}
+
+// notifyJoined passes a committed join to the notifier: the other members,
+// and the holders of codes the join voided.
+func (s *JoinService) notifyJoined(ctx context.Context, userID string, res model.JoinResult, events []Event) {
+	var owner string
+	var others, holders []string
+	for _, m := range res.Members {
+		if m.Role == "owner" {
+			owner = m.UserID
+		}
+		if m.UserID != userID {
+			others = append(others, m.UserID)
+		}
+	}
+	for _, e := range events {
+		if e.Type == EventCodeInvalidated {
+			holders = append(holders, e.To...)
+		}
+	}
+	s.notify.Joined(ctx, res.Room.ID, owner, userID, others, holders, s.now())
 }
 
 // joinTx runs inside the transaction; replayed reports a repeat of an

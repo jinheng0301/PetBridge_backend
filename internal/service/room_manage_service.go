@@ -32,12 +32,19 @@ type ManageService struct {
 	cfg     ManageConfig
 	now     func() time.Time
 	newCode func() (string, error) // tests replace it to force collisions
+	notify  Notifier
+}
+
+// WithNotifier tells n about committed removals, leaves and dissolves (push, B7a spec 6.1, 8.1).
+func (s *ManageService) WithNotifier(n Notifier) *ManageService {
+	s.notify = n
+	return s
 }
 
 func NewManageService(users UserStore, rooms RoomStore, members RoomMemberStore, codes InviteCodeStore,
 	bans BanStore, tx TxRunner, pub Publisher, cfg ManageConfig, now func() time.Time) *ManageService {
 	return &ManageService{users: users, rooms: rooms, members: members, codes: codes, bans: bans,
-		tx: tx, pub: pub, cfg: cfg, now: now, newCode: NewCode}
+		tx: tx, pub: pub, cfg: cfg, now: now, newCode: NewCode, notify: NopNotifier{}}
 }
 
 // publish sends events after commit on a context that outlives the request:
@@ -114,8 +121,10 @@ func (s *ManageService) Remove(ctx context.Context, ownerID, roomID, targetID st
 	targetID = strings.ToLower(targetID)
 	var res model.RoomSummary
 	var events []Event
+	var kickedFrom string // set when the target was seated and is now out
+	var stayed []string
 	err := s.tx.WithTx(ctx, func(ctx context.Context) error {
-		res, events = model.RoomSummary{}, nil
+		res, events, kickedFrom, stayed = model.RoomSummary{}, nil, "", nil
 		room, err := s.lockRoom(ctx, ownerID, roomID)
 		if err != nil {
 			return err
@@ -152,7 +161,8 @@ func (s *ManageService) Remove(ctx context.Context, ownerID, roomID, targetID st
 			return err
 		}
 		res = summaryOf(room, n)
-		events = append([]Event{memberLeftEvent(room.ID, targetID, "kicked", userIDs(remaining))},
+		kickedFrom, stayed = room.ID, userIDs(remaining)
+		events = append([]Event{memberLeftEvent(room.ID, targetID, "kicked", stayed)},
 			roomKickedEvents(room.ID, "kicked", []string{targetID})...)
 		return nil
 	})
@@ -160,6 +170,9 @@ func (s *ManageService) Remove(ctx context.Context, ownerID, roomID, targetID st
 		return model.RoomSummary{}, err
 	}
 	s.publish(ctx, events)
+	if kickedFrom != "" {
+		s.notify.Kicked(context.WithoutCancel(ctx), kickedFrom, ownerID, targetID, stayed, s.now())
+	}
 	return res, nil
 }
 
@@ -169,8 +182,10 @@ func (s *ManageService) Remove(ctx context.Context, ownerID, roomID, targetID st
 // success, so a removed member cannot tell a removal from a leave.
 func (s *ManageService) Leave(ctx context.Context, userID, roomID string) error {
 	var events []Event
+	var leftFrom string
+	var stayed []string
 	err := s.tx.WithTx(ctx, func(ctx context.Context) error {
-		events = nil
+		events, leftFrom, stayed = nil, "", nil
 		locked, err := s.rooms.LockRooms(ctx, roomID)
 		if err != nil {
 			return err
@@ -207,7 +222,8 @@ func (s *ManageService) Leave(ctx context.Context, userID, roomID string) error 
 		if err != nil {
 			return err
 		}
-		events = []Event{memberLeftEvent(room.ID, userID, "left", userIDs(remaining))}
+		leftFrom, stayed = room.ID, userIDs(remaining)
+		events = []Event{memberLeftEvent(room.ID, userID, "left", stayed)}
 		// The leaver's other devices learn they are out of the room.
 		events = append(events, roomKickedEvents(room.ID, "left", []string{userID})...)
 		return nil
@@ -216,6 +232,9 @@ func (s *ManageService) Leave(ctx context.Context, userID, roomID string) error 
 		return err
 	}
 	s.publish(ctx, events)
+	if leftFrom != "" {
+		s.notify.Left(context.WithoutCancel(ctx), leftFrom, userID, stayed, s.now())
+	}
 	return nil
 }
 
@@ -235,8 +254,9 @@ func (s *ManageService) Dissolve(ctx context.Context, ownerID, roomID string) (m
 
 	var res model.RoomSummary
 	var events []Event
+	var out []string
 	err = s.tx.WithTx(ctx, func(ctx context.Context) error {
-		res, events = model.RoomSummary{}, nil
+		res, events, out = model.RoomSummary{}, nil, nil
 		if err := s.codes.LockUnusedForRoom(ctx, peek.ID); err != nil {
 			return err
 		}
@@ -256,6 +276,7 @@ func (s *ManageService) Dissolve(ctx context.Context, ownerID, roomID string) (m
 			return err
 		}
 		res = model.RoomSummary{ID: room.ID, Status: "open", MemberCount: 1, Capacity: room.Capacity}
+		out = removed
 		events = roomKickedEvents(room.ID, "dissolved", removed)
 		// The owner, still seated, sees each removed member leave.
 		for _, u := range removed {
@@ -271,6 +292,9 @@ func (s *ManageService) Dissolve(ctx context.Context, ownerID, roomID string) (m
 		return model.RoomSummary{}, err
 	}
 	s.publish(ctx, events)
+	if len(out) > 0 {
+		s.notify.Dissolved(context.WithoutCancel(ctx), res.ID, ownerID, out, s.now())
+	}
 	return res, nil
 }
 

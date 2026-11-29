@@ -58,8 +58,15 @@ type ChatService struct {
 	pq      PolishQueue
 	flags   ModFlagStore // nil: no review-queue rows are written
 	blocks  BlockStore   // nil: blocks are not applied
+	notify  Notifier
 	now     func() time.Time
 	log     *slog.Logger
+}
+
+// WithNotifier tells n about every new message (push, B7a spec 6.1).
+func (s *ChatService) WithNotifier(n Notifier) *ChatService {
+	s.notify = n
+	return s
 }
 
 // WithModFlags records flagged outgoing messages in the review queue (spec 5.3).
@@ -88,7 +95,7 @@ func (s *ChatService) WithPolish(quota PolishQuota, pq PolishQueue) *ChatService
 func NewChatService(tx TxRunner, users UserStore, members RoomMemberStore, msgs MessageStore, mod Moderator,
 	q TranslateQueue, inline *InlinePool, pub Publisher, now func() time.Time, log *slog.Logger) *ChatService {
 	return &ChatService{tx: tx, users: users, members: members, msgs: msgs, mod: mod, q: q, inline: inline,
-		pub: pub, now: now, log: log}
+		pub: pub, notify: NopNotifier{}, now: now, log: log}
 }
 
 // Send stores the message with one delivery per receiver and returns the sender's view.
@@ -267,6 +274,13 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		}
 	}
 	s.pub.Publish(ctx, messageEvent(EventMessageNew, views.Sender, userID))
+	if len(receivers) > 0 {
+		ids := make([]string, len(receivers))
+		for i, r := range receivers {
+			ids[i] = r.UserID
+		}
+		s.notify.Letter(ctx, roomID, m.ID, userID, ids, in.Scope == model.ScopeDM)
+	}
 
 	s.startTranslation(ctx, m.ID, ds)
 	if polishOn {
