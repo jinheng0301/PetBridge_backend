@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -136,7 +137,8 @@ func (r *MessageRepo) ViewsOf(ctx context.Context, messageID string) (model.Mess
 // ListForViewer returns one page of the viewer's messages in the room, ascending by id.
 func (r *MessageRepo) ListForViewer(ctx context.Context, roomID, viewerID string, q model.PageQuery) ([]model.MessageView, bool, error) {
 	if !uuidRE.MatchString(roomID) || !uuidRE.MatchString(viewerID) ||
-		(q.Before != "" && !uuidRE.MatchString(q.Before)) || (q.After != "" && !uuidRE.MatchString(q.After)) {
+		(q.Before != "" && !uuidRE.MatchString(q.Before)) || (q.After != "" && !uuidRE.MatchString(q.After)) ||
+		(q.PeerID != "" && !uuidRE.MatchString(q.PeerID)) {
 		return nil, false, nil
 	}
 	limit := q.Limit
@@ -155,6 +157,15 @@ func (r *MessageRepo) ListForViewer(ctx context.Context, roomID, viewerID string
 	case q.Before != "":
 		cond = " and m.id < $4::uuid"
 		args = append(args, q.Before)
+	}
+	// Filters only add conditions; the visibility clauses above stay as they are.
+	if q.Scope == model.ScopeRoom {
+		cond += " and m.scope = 'room'"
+	}
+	if q.PeerID != "" {
+		args = append(args, q.PeerID)
+		n := len(args)
+		cond += fmt.Sprintf(" and m.scope = 'dm' and ((m.sender_id = $2 and m.to_user_id = $%[1]d::uuid) or (m.sender_id = $%[1]d::uuid and m.to_user_id = $2))", n)
 	}
 	rows, err := conn(ctx, r.pool).Query(ctx, `
 		select `+messageCols+`, d.id::text, d.target_lang, d.base_text, d.translation_status, d.polished_text, d.polish_status

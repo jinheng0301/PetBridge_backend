@@ -56,6 +56,9 @@ type MessageViews struct {
 type PageQuery struct {
 	Before, After string
 	Limit         int
+	// Scope "room" keeps only room notices; PeerID keeps only the DMs with that user.
+	// At most one is set; the service validates them.
+	Scope, PeerID string
 }
 
 // MessagePage is one page of message history.

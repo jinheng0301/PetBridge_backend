@@ -330,3 +330,150 @@ func TestActiveRecipients_SkipsBanned(t *testing.T) {
 		t.Fatalf("rs=%+v err=%v", rs, err)
 	}
 }
+
+// filterFixture seats a, b, c and stores, in id order: room(a), dm(a>b), dm(b>a), dm(a>c), room(b).
+type filterFixture struct {
+	p       *pgxpool.Pool
+	repo    *repository.MessageRepo
+	room    string
+	a, b, c string
+	ids     []string
+}
+
+func newFilterFixture(t *testing.T) *filterFixture {
+	t.Helper()
+	p := dbtest.Reset(t)
+	f := &filterFixture{p: p, repo: repository.NewMessageRepo(p)}
+	f.a, f.b, f.c = mkUser(t, p), mkUser(t, p), mkUser(t, p)
+	f.room = mkRoom(t, p, f.a)
+	seat(t, p, f.room, f.b, 2)
+	seat(t, p, f.room, f.c, 3)
+	all := []string{f.a, f.b, f.c}
+	type spec struct {
+		sender string
+		to     string // "" = room
+	}
+	for i, s := range []spec{{f.a, ""}, {f.a, f.b}, {f.b, f.a}, {f.a, f.c}, {f.b, ""}} {
+		m := textMsg(t, p, s.sender, s.sender, fmt.Sprintf("c%d", i+1))
+		m.RoomID = f.room
+		m.ID = fmt.Sprintf("00000000-0000-7000-8000-%012d", i+1) // ascending, so list order is known
+		var recv []string
+		if s.to == "" {
+			for _, u := range all {
+				if u != s.sender {
+					recv = append(recv, u)
+				}
+			}
+		} else {
+			m.Scope, m.ToUserID = model.ScopeDM, &s.to
+			recv = []string{s.to}
+		}
+		if ok, err := f.repo.InsertMessage(bg, m); err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		var ds []model.NewDelivery
+		for _, r := range recv {
+			ds = append(ds, model.NewDelivery{ReceiverID: r, TargetLang: "ko", TranslationStatus: model.TranslationPending, PolishStatus: model.PolishNone})
+		}
+		if err := f.repo.InsertDeliveries(bg, m.ID, ds); err != nil {
+			t.Fatal(err)
+		}
+		f.ids = append(f.ids, m.ID)
+	}
+	return f
+}
+
+func (f *filterFixture) list(t *testing.T, viewer string, q model.PageQuery) ([]string, bool) {
+	t.Helper()
+	items, more, err := f.repo.ListForViewer(bg, f.room, viewer, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return idsOf(items), more
+}
+
+func sameIDs(got []string, want ...string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestMessageRepo_ListForViewer_Filters(t *testing.T) {
+	f := newFilterFixture(t)
+	id := f.ids
+	if got, _ := f.list(t, f.a, model.PageQuery{Scope: "room"}); !sameIDs(got, id[0], id[4]) {
+		t.Fatalf("scope room: %v", got)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.b}); !sameIDs(got, id[1], id[2]) {
+		t.Fatalf("peer b: %v", got)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.c}); !sameIDs(got, id[3]) {
+		t.Fatalf("peer c: %v", got)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: newUUID(t, f.p)}); len(got) != 0 {
+		t.Fatalf("stranger peer: %v", got)
+	}
+	if got, _ := f.list(t, f.c, model.PageQuery{PeerID: f.a}); !sameIDs(got, id[3]) {
+		t.Fatalf("c with a: %v", got)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.b, Before: id[2]}); !sameIDs(got, id[1]) {
+		t.Fatalf("peer b before: %v", got)
+	}
+	if got, more := f.list(t, f.a, model.PageQuery{PeerID: f.b, Limit: 1}); !sameIDs(got, id[2]) || !more {
+		t.Fatalf("peer b limit 1: %v %v", got, more)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.b, After: id[1]}); !sameIDs(got, id[2]) {
+		t.Fatalf("peer b after: %v", got)
+	}
+}
+
+func TestMessageRepo_ListForViewer_FiltersKeepVisibility(t *testing.T) {
+	f := newFilterFixture(t)
+	id := f.ids
+	// A message with mod_status 'block' and its blocked delivery never come back.
+	if _, err := f.p.Exec(bg, `update messages set mod_status='block' where id=$1`, id[4]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.p.Exec(bg, `update deliveries set mod_status='block' where message_id=$1`, id[4]); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{Scope: "room"}); !sameIDs(got, id[0]) {
+		t.Fatalf("blocked room msg leaked: %v", got)
+	}
+	if _, err := f.p.Exec(bg, `update deliveries set mod_status='block' where message_id=$1`, id[2]); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.b}); !sameIDs(got, id[1]) {
+		t.Fatalf("blocked dm leaked: %v", got)
+	}
+	// b leaves: a still reads the history with b.
+	if _, err := f.p.Exec(bg, `update room_members set left_at=now(), left_reason='left' where room_id=$1 and user_id=$2`, f.room, f.b); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.b}); !sameIDs(got, id[1]) {
+		t.Fatalf("after b left: %v", got)
+	}
+	// A block between a and b hides the other side's messages under both filters.
+	if _, err := f.p.Exec(bg, `update deliveries set mod_status='ok' where message_id=$1`, id[2]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.p.Exec(bg, `insert into blocks(blocker_id, blocked_id) values($1,$2)`, f.a, f.b); err != nil {
+		t.Fatal(err)
+	}
+	// Each side keeps only what it sent itself (existing block rule); the other side's messages are gone.
+	if got, _ := f.list(t, f.a, model.PageQuery{PeerID: f.b}); !sameIDs(got, id[1]) {
+		t.Fatalf("blocked peer: %v", got)
+	}
+	if got, _ := f.list(t, f.b, model.PageQuery{PeerID: f.a}); !sameIDs(got, id[2]) {
+		t.Fatalf("blocked peer, other side: %v", got)
+	}
+	if got, _ := f.list(t, f.a, model.PageQuery{Scope: "room"}); !sameIDs(got, id[0]) {
+		t.Fatalf("room scope with block: %v", got)
+	}
+}

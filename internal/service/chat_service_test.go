@@ -523,3 +523,34 @@ func TestList_BadQuery(t *testing.T) {
 		t.Fatalf("empty page: %+v %v", p, err)
 	}
 }
+
+func TestChatList_FilterValidation(t *testing.T) {
+	e := newChatEnv(t, 2)
+	k := e.seat(t, "k@example.com", "ko", "18_plus", 2)
+	cases := []struct {
+		name  string
+		q     model.PageQuery
+		field string // "" = valid
+	}{
+		{"both", model.PageQuery{Scope: "room", PeerID: k}, "peer_id"},
+		{"unknown scope", model.PageQuery{Scope: "dm"}, "scope"},
+		{"peer not uuid", model.PageQuery{PeerID: "nope"}, "peer_id"},
+		{"self", model.PageQuery{PeerID: e.owner}, "peer_id"},
+		{"self upper", model.PageQuery{PeerID: strings.ToUpper(e.owner)}, "peer_id"},
+		{"scope room", model.PageQuery{Scope: "room"}, ""},
+		{"peer", model.PageQuery{PeerID: k}, ""},
+	}
+	for _, c := range cases {
+		_, err := e.svc.List(bg, e.owner, e.room, c.q)
+		if c.field == "" {
+			if err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
+			continue
+		}
+		var ve *ValidationError
+		if !errors.As(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0] != c.field {
+			t.Errorf("%s: err = %v, want field %s", c.name, err, c.field)
+		}
+	}
+}

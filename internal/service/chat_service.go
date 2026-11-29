@@ -510,6 +510,12 @@ func (s *ChatService) List(ctx context.Context, userID, roomID string, q model.P
 		return bad("after")
 	case q.Limit < 0 || q.Limit > model.MaxPageLimit:
 		return bad("limit")
+	case q.Scope != "" && q.PeerID != "":
+		return bad("peer_id")
+	case q.Scope != "" && q.Scope != model.ScopeRoom:
+		return bad("scope")
+	case q.PeerID != "" && (!isUUID(q.PeerID) || strings.EqualFold(q.PeerID, userID)):
+		return bad("peer_id")
 	}
 	if q.Limit == 0 {
 		q.Limit = model.DefaultPageLimit

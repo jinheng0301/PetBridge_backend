@@ -66,7 +66,8 @@ func (h *ChatHandler) send(c *gin.Context) {
 }
 
 func (h *ChatHandler) list(c *gin.Context) {
-	q := model.PageQuery{Before: c.Query("before"), After: c.Query("after")}
+	q := model.PageQuery{Before: c.Query("before"), After: c.Query("after"),
+		Scope: c.Query("scope"), PeerID: c.Query("peer_id")}
 	if s := c.Query("limit"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil || n < 1 {

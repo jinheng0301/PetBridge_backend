@@ -141,3 +141,51 @@ func TestSend_ContentBlocked422(t *testing.T) {
 		t.Fatal("message text found in logs")
 	}
 }
+
+func TestChatHandler_ListFilters(t *testing.T) {
+	a := newApp(t, nil)
+	owner := a.onboarded(t, "a@local", "18_plus")
+	b := a.onboarded(t, "b@local", "18_plus")
+	if w := a.join(b, owner.code); w.Code != 200 {
+		t.Fatalf("join: %d %s", w.Code, w.Body.String())
+	}
+	bID := b.id
+	send := func(cmid, scope, to string) {
+		t.Helper()
+		body := map[string]any{"client_msg_id": cmid, "kind": "text", "text": "hi " + cmid}
+		if scope != "" {
+			body["scope"], body["to_user_id"] = scope, to
+		}
+		if w := call(a.r, "POST", msgPath(owner.roomID), sendBody(body), owner.token); w.Code != 202 {
+			t.Fatalf("send: %d %s", w.Code, w.Body.String())
+		}
+	}
+	send("c-room", "", "")
+	send("c-dm", "dm", bID)
+	count := func(query string) int {
+		t.Helper()
+		w := call(a.r, "GET", msgPath(owner.roomID)+query, "", owner.token)
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+		return len(data(t, w)["items"].([]any))
+	}
+	if n := count(""); n != 2 {
+		t.Fatalf("no filter: %d", n)
+	}
+	if n := count("?scope=room"); n != 1 {
+		t.Fatalf("scope=room: %d", n)
+	}
+	if n := count("?peer_id=" + bID); n != 1 {
+		t.Fatalf("peer_id: %d", n)
+	}
+	if n := count("?scope=&peer_id="); n != 2 {
+		t.Fatalf("empty values: %d", n)
+	}
+	for _, q := range []string{"?scope=dm", "?scope=room&peer_id=" + bID, "?peer_id=zzz"} {
+		w := call(a.r, "GET", msgPath(owner.roomID)+q, "", owner.token)
+		if w.Code != 400 || errCode(t, w) != "VALIDATION_FAILED" {
+			t.Fatalf("%s: %d %s", q, w.Code, w.Body.String())
+		}
+	}
+}

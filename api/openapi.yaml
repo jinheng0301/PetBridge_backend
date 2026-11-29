@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PetBridge API
-  version: 0.6.0
+  version: 0.7.0
   description: >
     B3: health probes, authentication (dev login, Apple/Google stubs, refresh, logout),
     onboarding, joining a room by invite code, listing my codes and my rooms, and room management
@@ -509,7 +509,11 @@ paths:
         it (use it to catch up after reconnecting); not both. `limit` defaults to 30, at most 100.
         Receivers are fixed when a message is sent, so later joiners do not see earlier messages.
         Messages from users the caller has blocked, or who have blocked the caller, are left out.
-        The caller must be seated (else 404 ROOM_NOT_FOUND). A bad cursor or limit is 400
+        `scope=room` keeps only room notices; `peer_id` keeps only the direct messages between the
+        caller and that user, both directions (also after either left the room). Give at most one of
+        the two; empty values count as not given. The cursor and limit apply to the filtered list.
+        The caller must be seated (else 404 ROOM_NOT_FOUND). A bad cursor, limit or filter (both
+        given, a scope other than `room`, a `peer_id` that is not a uuid or is the caller) is 400
         VALIDATION_FAILED with `error.details.fields`.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -517,6 +521,8 @@ paths:
         - { name: before, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: after, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: scope, in: query, required: false, description: Only room notices., schema: { type: string, enum: [room] } }
+        - { name: peer_id, in: query, required: false, description: Only the DMs with this user; not with `scope`., schema: { type: string, format: uuid } }
       responses:
         '200':
           description: One page of messages
