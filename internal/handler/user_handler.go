@@ -62,7 +62,6 @@ func (h *UserHandler) fail(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrUserNotFound):
 		Fail(c, http.StatusUnauthorized, model.CodeUnauthorized, "unauthorized")
 	default:
-		_ = c.Error(err)
-		Fail(c, http.StatusInternalServerError, model.CodeInternal, "internal error")
+		FailInternal(c, err)
 	}
 }

@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -199,14 +200,13 @@ func TestJoin_CooldownAfterFiveWrongCodes(t *testing.T) {
 }
 
 func TestJoin_IPRateLimited(t *testing.T) {
-	a := newApp(t, nil)
+	counter := ratelimit.NewMemory(time.Now)
+	a := newApp(t, counter)
 	c := a.onboarded(t, "c@local", "18_plus")
-	// Bare-user attempts count towards the IP limit but never cool down.
-	n := a.bare(t, "n@local")
+	// 30 wrong codes by other users behind the same address.
+	g := ratelimit.NewJoinGuard(counter)
 	for i := 0; i < 30; i++ {
-		if w := a.join(n, "ZZZZ2345"); w.Code != 403 {
-			t.Fatalf("attempt %d: %d %s", i, w.Code, w.Body.String())
-		}
+		g.RecordFailure(bg, fmt.Sprint("other", i), "192.0.2.1")
 	}
 	w := a.join(c, "ZZZZ2345")
 	if w.Code != 429 || errOf(t, w)["code"] != "RATE_LIMITED" {

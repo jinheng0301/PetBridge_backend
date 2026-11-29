@@ -19,6 +19,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/jinheng0301/petbridge/internal/model"
+	"github.com/jinheng0301/petbridge/internal/platform/db"
+	"github.com/jinheng0301/petbridge/internal/platform/safego"
 	"github.com/jinheng0301/petbridge/internal/service"
 )
 
@@ -52,7 +54,11 @@ type WsHandler struct {
 	usrLimit gin.HandlerFunc // optional, runs after authn
 	log      *slog.Logger
 
+	maxConns int    // 0 = no limit
+	onReject func() // may be nil; an upgrade refused for maxConns
+
 	mu     sync.Mutex
+	conns  int            // connections being served
 	down   bool           // Shutdown started; new upgrades are refused
 	active sync.WaitGroup // running connections; Add only under mu while !down
 }
@@ -67,6 +73,20 @@ func NewWsHandler(hub *service.Hub, presence *service.PresenceService, rt *servi
 func (h *WsHandler) WithUpgradeLimit(perIP, perUser gin.HandlerFunc) *WsHandler {
 	h.ipLimit, h.usrLimit = perIP, perUser
 	return h
+}
+
+// WithMaxConns refuses upgrades with 503 while n connections are open.
+// onReject (may be nil) hears each refusal.
+func (h *WsHandler) WithMaxConns(n int, onReject func()) *WsHandler {
+	h.maxConns, h.onReject = n, onReject
+	return h
+}
+
+// Conns is the number of open connections.
+func (h *WsHandler) Conns() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.conns
 }
 
 // WithLogger sets where server-side failures (internal errors, panics) go.
@@ -102,8 +122,7 @@ func (h *WsHandler) serve(c *gin.Context) {
 	uid := UserID(c)
 	_, onboarded, err := h.users.State(c.Request.Context(), uid)
 	if err != nil {
-		_ = c.Error(err)
-		Fail(c, http.StatusInternalServerError, model.CodeInternal, "internal error")
+		FailInternal(c, err)
 		return
 	}
 	if !onboarded {
@@ -123,13 +142,27 @@ func (h *WsHandler) serve(c *gin.Context) {
 		Fail(c, http.StatusServiceUnavailable, model.CodeNotReady, "server restarting")
 		return
 	}
+	if h.maxConns > 0 && h.conns >= h.maxConns {
+		h.mu.Unlock()
+		if h.onReject != nil {
+			h.onReject()
+		}
+		FailBusy(c)
+		return
+	}
+	h.conns++
 	h.active.Add(1)
 	h.mu.Unlock()
-	defer h.active.Done()
+	defer func() {
+		h.mu.Lock()
+		h.conns--
+		h.mu.Unlock()
+		h.active.Done()
+	}()
 
-	// http.Server.ReadTimeout does not cut the socket: net/http clears the
-	// connection's deadlines when Accept hijacks it
-	// (TestWS_IdleConnSurvivesReadTimeout).
+	// Neither http.Server.ReadTimeout nor middleware.WriteDeadline cuts the
+	// socket: net/http clears the connection's deadlines when Accept hijacks it
+	// (TestWS_IdleConnSurvivesReadTimeout, TestWS_SurvivesWriteDeadline...).
 	ws, err := websocket.Accept(c.Writer, c.Request, nil)
 	if err != nil {
 		return // Accept has already written the HTTP error
@@ -176,6 +209,7 @@ func (h *WsHandler) serve(c *gin.Context) {
 func (h *WsHandler) guard(conn *wsConn, loop string, f func()) {
 	defer func() {
 		if r := recover(); r != nil {
+			safego.OnPanic("ws")
 			h.log.Error("websocket goroutine panicked", "loop", loop, "panic", fmt.Sprint(r))
 			conn.Close(int(websocket.StatusInternalError), "internal error")
 			conn.ws.CloseNow()
@@ -343,6 +377,10 @@ func (h *WsHandler) petTap(ctx context.Context, conn *wsConn, f model.ClientFram
 func (h *WsHandler) errCode(op string, err error) string {
 	if errors.Is(err, service.ErrRoomNotFound) {
 		return model.CodeRoomNotFound
+	}
+	if db.IsOverload(err) {
+		h.log.Warn("websocket request timed out", "op", op, "error", err.Error())
+		return model.CodeRateLimited // the app retries room.sub only after this code
 	}
 	h.log.Error("websocket request failed", "op", op, "error", err.Error())
 	return model.CodeInternal

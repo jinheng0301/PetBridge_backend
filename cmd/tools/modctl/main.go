@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinheng0301/petbridge/internal/config"
 	"github.com/jinheng0301/petbridge/internal/platform/db"
+	"github.com/jinheng0301/petbridge/internal/platform/logid"
 )
 
 func main() {
@@ -25,7 +26,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer pool.Close()
-	if err := Run(ctx, pool, os.Args[1:], os.Stdout, time.Now); err != nil {
+	if err := Run(ctx, pool, os.Args[1:], os.Stdout, time.Now, logid.New(cfg.JWTSigningKey)); err != nil {
 		fmt.Fprintln(os.Stderr, "modctl:", err)
 		os.Exit(1)
 	}

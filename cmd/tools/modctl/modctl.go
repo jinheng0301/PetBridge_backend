@@ -20,7 +20,8 @@ const usage = `usage:
   modctl reports resolve <id> [-note N]
   modctl reports dismiss <id> [-note N]
   modctl ban <user_id>
-  modctl unban <user_id>`
+  modctl unban <user_id>
+  modctl whois <logged user_id>`
 
 func usageErr(msg string) error {
 	if msg == "" {
@@ -29,8 +30,10 @@ func usageErr(msg string) error {
 	return fmt.Errorf("%s\n%s", msg, usage)
 }
 
-// Run executes one modctl command and writes its result to out.
-func Run(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer, now func() time.Time) error {
+// Run executes one modctl command and writes its result to out. hashID is the
+// hash the logs use for user ids.
+func Run(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer, now func() time.Time,
+	hashID func(string) string) error {
 	if len(args) == 0 {
 		return usageErr("")
 	}
@@ -50,6 +53,8 @@ func Run(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer, 
 		return setBan(ctx, pool, true, rest, out, now)
 	case "unban":
 		return setBan(ctx, pool, false, rest, out, now)
+	case "whois":
+		return whois(ctx, pool, rest, out, hashID)
 	}
 	return usageErr("unknown command " + args[0])
 }

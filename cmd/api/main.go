@@ -20,15 +20,20 @@ import (
 	"github.com/jinheng0301/petbridge/internal/platform/aistore"
 	"github.com/jinheng0301/petbridge/internal/platform/db"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
+	"github.com/jinheng0301/petbridge/internal/platform/logid"
+	"github.com/jinheng0301/petbridge/internal/platform/metrics"
 	"github.com/jinheng0301/petbridge/internal/platform/queue"
 	"github.com/jinheng0301/petbridge/internal/platform/ratelimit"
 	"github.com/jinheng0301/petbridge/internal/platform/realtime"
 	pbredis "github.com/jinheng0301/petbridge/internal/platform/redis"
+	"github.com/jinheng0301/petbridge/internal/platform/safego"
 	"github.com/jinheng0301/petbridge/internal/repository"
 	"github.com/jinheng0301/petbridge/internal/server"
 	"github.com/jinheng0301/petbridge/internal/service"
 	"github.com/jinheng0301/petbridge/pkg/idtoken"
 )
+
+var errCountersFull = errors.New("counter cap reached")
 
 func main() {
 	cfg, err := config.LoadFromProcess()
@@ -45,17 +50,21 @@ func main() {
 		os.Exit(1)
 	}
 
-	log := logger.New(cfg.LogLevel, os.Stdout)
+	log := logger.NewHashed(cfg.LogLevel, os.Stdout, logid.New(cfg.JWTSigningKey))
 	slog.SetDefault(log) // services that log through slog.Default() carry the configured handler
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	pool, err := db.OpenService(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Error("database unavailable", "error", err.Error())
 		os.Exit(1)
 	}
 	defer pool.Close()
+
+	if cfg.RedisAllowPlaintext && cfg.AppEnv != "local" {
+		log.Warn("redis traffic is not encrypted (REDIS_ALLOW_PLAINTEXT=true)")
+	}
 
 	// Redis is optional at startup: the service degrades instead of failing (TRD 12.2).
 	// A malformed URL is a config error and stops startup; only a failed
@@ -66,6 +75,14 @@ func main() {
 		os.Exit(1)
 	}
 	defer rdb.Close()
+	// Only the api: its callers are users waiting. The worker just retries.
+	pbredis.WithBreaker(rdb, func(open bool) {
+		log.Warn("redis breaker state change", "open", open)
+		metrics.RedisBreakerOpen.Set(0)
+		if open {
+			metrics.RedisBreakerOpen.Set(1)
+		}
+	})
 	if err := pbredis.Ping(ctx, rdb); err != nil {
 		log.Warn("redis unavailable, starting degraded", "error", err.Error())
 	}
@@ -74,6 +91,9 @@ func main() {
 		func(c context.Context) error { return db.Ping(c, pool) },
 		func(c context.Context) error { return pbredis.Ping(c, rdb) },
 	)
+
+	go safego.Do(log, "metrics", func() { metrics.Serve(ctx, cfg.APIMetricsAddr, log) })
+	metrics.RegisterPool(pool)
 
 	// repository -> service -> handler
 	tx := repository.NewTxManager(pool)
@@ -96,7 +116,12 @@ func main() {
 		WithRoomCapacity(cfg.RoomCapacity).WithModeration(mod, flags)
 
 	// Rate limits live in Redis and fall back to in-process counters while it is down.
-	counter := ratelimit.NewFallback(ratelimit.NewRedis(rdb), ratelimit.NewMemory(time.Now),
+	memFull := newFallbackLogger(log, "in-process rate limit counters are full, new keys are not limited", 30*time.Second, time.Now)
+	memCounter := ratelimit.NewMemory(time.Now)
+	memCounter.WithCap(100_000, func() { memFull(errCountersFull) })
+	metrics.RegisterGauge("petbridge_ratelimit_memory_keys", "In-process rate limit counters.",
+		func() float64 { return float64(memCounter.Len()) })
+	counter := ratelimit.NewFallback(ratelimit.NewRedis(rdb), memCounter,
 		newFallbackLogger(log, "redis unavailable, rate limits use in-process counters", 30*time.Second, time.Now))
 
 	// Realtime: room seqs and ws:events in Redis; while Redis is down, events
@@ -129,7 +154,10 @@ func main() {
 		googleVerifier = idtoken.NewGoogleVerifier(cfg.GoogleClientID)
 	}
 	authHandler := handler.NewAuthHandler(authSvc, cfg.DevLoginEnabled, idtoken.NotConfiguredVerifier{}, googleVerifier).
-		WithLoginLimit(middleware.RateLimitIP(counter, "login", 10, time.Minute))
+		WithLoginLimit(middleware.RateLimitIP(counter, "login", 30, time.Minute)).
+		// A slow identity provider must not take every request slot.
+		WithLoginLimit(middleware.InFlight(40, 2*time.Second, rejected("login"))).
+		WithRefreshLimit(middleware.RateLimitIP(counter, "refresh", 60, time.Minute))
 	userHandler := handler.NewUserHandler(userSvc, authn)
 	manageSvc := service.NewManageService(users, rooms, members, codes, bans, retryTx, pub,
 		service.ManageConfig{
@@ -137,7 +165,8 @@ func main() {
 			RegenDailyLimit: cfg.OwnerRegenDailyLimit,
 			LifetimeCap:     cfg.RewardCodeLifetimeCap,
 		}, time.Now)
-	roomHandler := handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, cfg.OwnerRegenDailyLimit, time.Now), authn).WithManage(manageSvc)
+	roomHandler := handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, cfg.OwnerRegenDailyLimit, time.Now), authn).WithManage(manageSvc).
+		WithJoinLimit(middleware.InFlight(8, 2*time.Second, rejected("join")))
 	codeHandler := handler.NewCodeHandler(service.NewCodeService(codes, time.Now), authn)
 	// Upgrades are limited per IP (generous: carrier NAT shares IPs) and per
 	// user; the socket itself closes when the access token expires.
@@ -145,6 +174,7 @@ func main() {
 		users, issuer, rtCfg, authn).
 		WithUpgradeLimit(middleware.RateLimitIP(counter, "ws", 60, time.Minute),
 			middleware.RateLimitUser(counter, "ws", 20, time.Minute)).
+		WithMaxConns(10_000, rejected("ws")).
 		WithLogger(log)
 
 	// Messages: translations go to the queue; when enqueueing fails this
@@ -156,6 +186,7 @@ func main() {
 	}
 	// One meter for the gateway and the polish quota, so both see the same spend.
 	meter := aistore.NewCostMeter(rdb, newFallbackLogger(log, "redis unavailable, ai cost meter uses local counters", 30*time.Second, time.Now))
+	registerCost(meter)
 	gw := service.NewAIGateway(providers, aistore.NewCache(rdb), meter,
 		service.GatewayConfig{
 			TranslateTimeout:  3 * time.Second,
@@ -164,6 +195,7 @@ func main() {
 			DailyBudgetMicros: cfg.AIDailyBudgetMicros,
 			ZeroCost:          bootstrap.ZeroCost(cfg),
 			Prices:            bootstrap.Prices(cfg),
+			OnCall:            metrics.ObserveAI,
 		}, time.Now, log)
 	msgs := repository.NewMessageRepo(pool)
 	q := queue.New(rdb) // shares rdb's fail-fast timeouts; rdb is closed above
@@ -180,9 +212,16 @@ func main() {
 		WithPolish(quota, q).WithModFlags(flags).WithBlocks(blocks)
 	chatHandler := handler.NewChatHandler(chatSvc, authn,
 		middleware.RateLimitUser(counter, "msg", 20, time.Minute),
-		middleware.RateLimitUser(counter, "msgday", 1000, 24*time.Hour))
+		middleware.RateLimitUser(counter, "msgday", 1000, 24*time.Hour)).
+		WithListLimit(middleware.RateLimitUser(counter, "msglist", 120, time.Minute))
 
-	router := server.NewRouter(log, health, authHandler, userHandler, roomHandler, codeHandler,
+	metrics.RegisterGauge("petbridge_ws_connections", "Open WebSocket connections.",
+		func() float64 { return float64(wsHandler.Conns()) })
+
+	router := server.NewRouterWith(log, server.Options{
+		TrustedProxies: cfg.TrustedProxies,
+		OnReject:       func(reason string) { metrics.Rejected.WithLabelValues(reason).Inc() },
+	}, health, authHandler, userHandler, roomHandler, codeHandler,
 		handler.NewConfigHandler(authn), chatHandler, wsHandler,
 		handler.NewBlockHandler(service.NewBlockService(users, blocks), authn),
 		handler.NewReportHandler(service.NewReportService(users, members, repository.NewReportRepo(pool), time.Now, log), authn),
@@ -194,4 +233,19 @@ func main() {
 		log.Error("server stopped", "error", err.Error())
 		os.Exit(1)
 	}
+}
+
+// rejected counts requests refused for reason.
+func rejected(reason string) func() {
+	return func() { metrics.Rejected.WithLabelValues(reason).Inc() }
+}
+
+// registerCost exposes today's AI spend as the budget sees it.
+func registerCost(meter service.CostMeter) {
+	metrics.RegisterGauge("petbridge_ai_cost_micros_today", "AI spend of the UTC day in micro-USD.", func() float64 {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		n, _ := meter.Total(ctx, time.Now().UTC().Format("20060102"))
+		return float64(n)
+	})
 }

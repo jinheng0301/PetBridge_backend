@@ -10,7 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jinheng0301/petbridge/internal/platform/db/dbtest"
+	"github.com/jinheng0301/petbridge/internal/platform/logid"
 )
+
+const testLogKey = "log-key"
 
 var bg = context.Background()
 
@@ -37,7 +40,7 @@ func mkRoom(t *testing.T, p *pgxpool.Pool, owner string) string {
 func run(t *testing.T, p *pgxpool.Pool, args ...string) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
-	err := Run(bg, p, args, &buf, fixedNow)
+	err := Run(bg, p, args, &buf, fixedNow, logid.New(testLogKey))
 	return buf.String(), err
 }
 

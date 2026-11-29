@@ -148,6 +148,9 @@ type wsOpts struct {
 	cfg         *service.RealtimeConfig
 	readTimeout time.Duration
 	userLimit   int // upgrades per user per minute
+
+	maxConns     int
+	writeTimeout time.Duration
 }
 
 // wsApp is the full router with realtime wired as main.go does it, served
@@ -202,9 +205,10 @@ func newWSApp(t *testing.T, o wsOpts) *wsApp {
 	authn := middleware.Auth(iss, userSvc)
 	ws := handler.NewWsHandler(hub, presence, rt, users, exp, cfg, authn).
 		WithUpgradeLimit(middleware.RateLimitIP(counter, "ws", 1000, time.Minute),
-			middleware.RateLimitUser(counter, "ws", o.userLimit, time.Minute))
+			middleware.RateLimitUser(counter, "ws", o.userLimit, time.Minute)).
+		WithMaxConns(o.maxConns, nil)
 	logs := &bytes.Buffer{}
-	r := server.NewRouter(logger.New("debug", logs), handler.NewHealthHandler(okProbe, okProbe),
+	r := server.NewRouterWith(logger.New("debug", logs), server.Options{WriteTimeout: o.writeTimeout}, handler.NewHealthHandler(okProbe, okProbe),
 		handler.NewAuthHandler(authSvc, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}).
 			WithLoginLimit(middleware.RateLimitIP(counter, "login", 10, time.Minute)),
 		handler.NewUserHandler(userSvc, authn),
@@ -641,7 +645,6 @@ func TestWS_DeadClientGoesOffline(t *testing.T) {
 		t.Fatalf("presence %v", p.D)
 	}
 }
-
 
 func TestWS_ShutdownWaitsForConnections(t *testing.T) {
 	a := defaultWSApp(t)

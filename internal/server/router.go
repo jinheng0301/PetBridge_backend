@@ -3,6 +3,7 @@ package server
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -15,18 +16,81 @@ type Module interface {
 	Routes(v1 *gin.RouterGroup)
 }
 
-// NewRouter wires middleware (RequestID -> AccessLog -> Recovery), the probe
-// routes and every module's routes under /api/v1.
+// Options tunes the router; zero fields take the defaults, and no proxy is
+// trusted.
+type Options struct {
+	TrustedProxies []string // IPs or CIDRs, validated by config
+	MaxInFlight    int      // ordinary requests served at once; 200
+	MaxInFlightIP  int      // the same from one address; 50
+	// MaxPendingIP bounds all requests of one address, including those whose
+	// body is still arriving (each holds up to handler.MaxBodyBytes); 200.
+	MaxPendingIP   int
+	RequestTimeout time.Duration // 8s: below the app's 10s, so it sees the 503
+	WriteTimeout   time.Duration // 15s to send a response
+	// OnReject hears why a request was refused or cut: global, ip or timeout.
+	OnReject func(reason string)
+}
+
+func (o Options) withDefaults() Options {
+	if o.MaxInFlight == 0 {
+		o.MaxInFlight = 200
+	}
+	if o.MaxInFlightIP == 0 {
+		o.MaxInFlightIP = 50
+	}
+	if o.MaxPendingIP == 0 {
+		o.MaxPendingIP = 200
+	}
+	if o.RequestTimeout == 0 {
+		o.RequestTimeout = 8 * time.Second
+	}
+	if o.WriteTimeout == 0 {
+		o.WriteTimeout = 15 * time.Second
+	}
+	if o.OnReject == nil {
+		o.OnReject = func(string) {}
+	}
+	return o
+}
+
+// wsRoute holds its connection for minutes: it has its own limits and takes no
+// part in those of ordinary requests.
+const wsRoute = "/api/v1/ws"
+
+// NewRouter is NewRouterWith with the zero Options.
 func NewRouter(l *slog.Logger, h *handler.HealthHandler, mods ...Module) *gin.Engine {
+	return NewRouterWith(l, Options{}, h, mods...)
+}
+
+// NewRouterWith wires middleware (RequestID -> AccessLog -> Metrics ->
+// Recovery -> WriteDeadline), the probe routes and every module's routes under /api/v1
+// (InFlightIP -> BufferBody -> InFlightIP -> InFlight -> Deadline, except the
+// WebSocket).
+// The probes stay outside the limits, so they answer under overload.
+func NewRouterWith(l *slog.Logger, o Options, h *handler.HealthHandler, mods ...Module) *gin.Engine {
+	o = o.withDefaults()
 	r := gin.New()
-	// Trust no proxy: X-Forwarded-For is client-controlled, so ClientIP must be
-	// the socket peer or per-IP rate limits can be bypassed. Behind Caddy, set
-	// the proxy's address here at deploy time.
-	_ = r.SetTrustedProxies(nil)
-	r.Use(middleware.RequestID(), middleware.AccessLog(l), middleware.Recovery(l))
+	r.RemoteIPHeaders = []string{"X-Forwarded-For"} // not X-Real-IP, which a proxy may pass through
+	// X-Forwarded-For is client-controlled: it is believed only from the listed
+	// proxies, or per-IP rate limits could be bypassed. A bad list trusts none.
+	if err := r.SetTrustedProxies(o.TrustedProxies); err != nil {
+		l.Error("invalid trusted proxies, trusting none", "error", err.Error())
+		_ = r.SetTrustedProxies(nil)
+	}
+	r.Use(middleware.JoinForwardedFor(), middleware.RequestID(), middleware.AccessLog(l), middleware.Metrics(wsRoute), middleware.Recovery(l),
+		middleware.WriteDeadline(o.WriteTimeout))
 	r.GET("/healthz", h.Healthz)
 	r.GET("/readyz", h.Readyz)
 	v1 := r.Group("/api/v1")
+	for _, mw := range []gin.HandlerFunc{
+		middleware.InFlightIP(o.MaxPendingIP, func() { o.OnReject("ip") }),
+		middleware.BufferBody(),
+		middleware.InFlightIP(o.MaxInFlightIP, func() { o.OnReject("ip") }),
+		middleware.InFlight(o.MaxInFlight, 0, func() { o.OnReject("global") }),
+		middleware.Deadline(o.RequestTimeout, func() { o.OnReject("timeout") }),
+	} {
+		v1.Use(middleware.Except(wsRoute, mw))
+	}
 	for _, m := range mods {
 		m.Routes(v1)
 	}

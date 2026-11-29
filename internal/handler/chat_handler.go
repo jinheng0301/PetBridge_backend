@@ -13,9 +13,10 @@ import (
 
 // ChatHandler serves sending and listing room messages and the polish button (backend TRD 7.4).
 type ChatHandler struct {
-	chat   *service.ChatService
-	authn  gin.HandlerFunc
-	limits []gin.HandlerFunc
+	chat      *service.ChatService
+	authn     gin.HandlerFunc
+	limits    []gin.HandlerFunc
+	listLimit gin.HandlerFunc // optional; runs after authn on the list route
 }
 
 // NewChatHandler builds the handler; limits run after authn on the send route only.
@@ -23,12 +24,22 @@ func NewChatHandler(chat *service.ChatService, authn gin.HandlerFunc, limits ...
 	return &ChatHandler{chat: chat, authn: authn, limits: limits}
 }
 
+// WithListLimit puts mw in front of the list route. Call it before Routes.
+func (h *ChatHandler) WithListLimit(mw gin.HandlerFunc) *ChatHandler {
+	h.listLimit = mw
+	return h
+}
+
 // Routes implements server.Module.
 func (h *ChatHandler) Routes(v1 *gin.RouterGroup) {
 	g := v1.Group("/rooms/:id/messages", h.authn)
 	send := append(append([]gin.HandlerFunc{}, h.limits...), h.send)
 	g.POST("", send...)
-	g.GET("", h.list)
+	if h.listLimit != nil {
+		g.GET("", h.listLimit, h.list)
+	} else {
+		g.GET("", h.list)
+	}
 	v1.POST("/deliveries/:id/polish", h.authn, h.polish)
 }
 

@@ -49,7 +49,7 @@ func count(t *testing.T, p *pgxpool.Pool, q string, args ...any) int {
 // newServices builds the real repository -> service stack on a clean test database.
 func newServices(t *testing.T) (*service.AuthService, *service.UserService, *service.Issuer, *pgxpool.Pool) {
 	t.Helper()
-	pool := dbtest.Reset(t)
+	pool := resetPool(t)
 	tx := repository.NewTxManager(pool)
 	users := repository.NewUserRepo(pool)
 	iss := service.NewIssuer(testKey, 15*time.Minute, time.Now)
@@ -60,6 +60,9 @@ func newServices(t *testing.T) (*service.AuthService, *service.UserService, *ser
 		WithModeration(testModerator(), repository.NewModFlagRepo(pool))
 	return authSvc, userSvc, iss, pool
 }
+
+// resetPool makes the clean database of newServices; a test may swap it.
+var resetPool = dbtest.Reset
 
 // testModerator blocks "bad" and flags "meh" for review.
 func testModerator() *service.WordlistModerator {
@@ -125,7 +128,8 @@ func newAppQuota(t *testing.T, counter ratelimit.Counter, polishDaily int) *app 
 		handler.NewAuthHandler(authSvc, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}).
 			WithLoginLimit(middleware.RateLimitIP(counter, "login", 10, time.Minute)),
 		handler.NewUserHandler(userSvc, authn),
-		handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, 3, time.Now), authn).WithManage(manageSvc),
+		handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, 3, time.Now), authn).WithManage(manageSvc).
+			WithJoinLimit(middleware.InFlight(8, 2*time.Second, nil)),
 		handler.NewCodeHandler(service.NewCodeService(codes, time.Now), authn),
 		handler.NewConfigHandler(authn),
 		handler.NewChatHandler(chatSvc, authn,

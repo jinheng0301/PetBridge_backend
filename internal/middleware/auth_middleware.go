@@ -47,8 +47,7 @@ func Auth(p TokenParser, a AccountChecker) gin.HandlerFunc {
 			handler.Fail(c, http.StatusUnauthorized, model.CodeUnauthorized, "unauthorized")
 			return
 		case err != nil:
-			_ = c.Error(err) // logged by AccessLog; never echoed to the client
-			handler.Fail(c, http.StatusInternalServerError, model.CodeInternal, "internal error")
+			handler.FailInternal(c, err)
 			return
 		case status != "active":
 			handler.Fail(c, http.StatusForbidden, model.CodeAccountDisabled, "account disabled")

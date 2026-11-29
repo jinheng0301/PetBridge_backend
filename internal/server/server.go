@@ -24,9 +24,10 @@ func Run(ctx context.Context, addr string, handler http.Handler, l *slog.Logger,
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second, // slow request bodies must not hold a connection
+		ReadTimeout:       10 * time.Second, // slow request bodies must not hold a connection
 		IdleTimeout:       120 * time.Second,
-		// No WriteTimeout: it would also cut WebSocket connections.
+		MaxHeaderBytes:    32 << 10,
+		// No WriteTimeout: middleware.WriteDeadline sets one per request.
 	}
 
 	serveErr := make(chan error, 1)

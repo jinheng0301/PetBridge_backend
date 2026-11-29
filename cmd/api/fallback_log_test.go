@@ -52,7 +52,9 @@ var errDialTimeout = func() error {
 func (dialTimeoutCounter) Incr(context.Context, string, time.Duration) (ratelimit.Hit, error) {
 	return ratelimit.Hit{}, errDialTimeout
 }
-func (dialTimeoutCounter) SetFlag(context.Context, string, time.Duration) error { return errDialTimeout }
+func (dialTimeoutCounter) SetFlag(context.Context, string, time.Duration) error {
+	return errDialTimeout
+}
 func (dialTimeoutCounter) FlagTTL(context.Context, string) (time.Duration, error) {
 	return 0, errDialTimeout
 }

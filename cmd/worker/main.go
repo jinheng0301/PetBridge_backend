@@ -17,9 +17,12 @@ import (
 	"github.com/jinheng0301/petbridge/internal/platform/aistore"
 	"github.com/jinheng0301/petbridge/internal/platform/db"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
+	"github.com/jinheng0301/petbridge/internal/platform/logid"
+	"github.com/jinheng0301/petbridge/internal/platform/metrics"
 	"github.com/jinheng0301/petbridge/internal/platform/queue"
 	"github.com/jinheng0301/petbridge/internal/platform/realtime"
 	pbredis "github.com/jinheng0301/petbridge/internal/platform/redis"
+	"github.com/jinheng0301/petbridge/internal/platform/safego"
 	"github.com/jinheng0301/petbridge/internal/repository"
 	"github.com/jinheng0301/petbridge/internal/service"
 	"github.com/jinheng0301/petbridge/internal/task"
@@ -40,11 +43,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	log := logger.New(cfg.LogLevel, os.Stdout)
+	log := logger.NewHashed(cfg.LogLevel, os.Stdout, logid.New(cfg.JWTSigningKey))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	pool, err := db.OpenService(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Error("database unavailable", "error", err.Error())
 		os.Exit(1)
@@ -88,6 +91,7 @@ func main() {
 		DailyBudgetMicros: cfg.AIDailyBudgetMicros,
 		ZeroCost:          bootstrap.ZeroCost(cfg),
 		Prices:            bootstrap.Prices(cfg),
+		OnCall:            metrics.ObserveAI,
 	}, time.Now, log)
 
 	store := repository.NewMessageRepo(pool)
@@ -115,6 +119,10 @@ func main() {
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(queue.TypeTranslate, task.NewTranslateHandler(translation.Process))
 	mux.HandleFunc(queue.TypePolish, task.NewPolishHandler(polish.Process))
+
+	go safego.Do(log, "metrics", func() { metrics.Serve(ctx, cfg.WorkerMetricsAddr, log) })
+	metrics.RegisterPool(pool)
+	metrics.RegisterQueue(queue.Sizes(rdb))
 
 	sweepCtx, cancelSweep := context.WithCancel(ctx)
 	defer cancelSweep()

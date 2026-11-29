@@ -23,17 +23,25 @@ type AuthHandler struct {
 	svc         *service.AuthService
 	devLogin    bool
 	apple, goog idtoken.Verifier
-	loginLimit  gin.HandlerFunc // optional; runs before the three login routes only
+	loginLimit  []gin.HandlerFunc // optional; run before the three login routes only
+	tokenLimit  gin.HandlerFunc   // optional; runs before refresh and logout
 }
 
 func NewAuthHandler(svc *service.AuthService, devLogin bool, apple, google idtoken.Verifier) *AuthHandler {
 	return &AuthHandler{svc: svc, devLogin: devLogin, apple: apple, goog: google}
 }
 
-// WithLoginLimit puts mw in front of the /auth/login/* routes (not refresh or
-// logout) and returns h. Call it before Routes.
+// WithLoginLimit adds mw in front of the /auth/login/* routes (not refresh or
+// logout, see WithRefreshLimit) and returns h. Call it before Routes.
 func (h *AuthHandler) WithLoginLimit(mw gin.HandlerFunc) *AuthHandler {
-	h.loginLimit = mw
+	h.loginLimit = append(h.loginLimit, mw)
+	return h
+}
+
+// WithRefreshLimit puts mw in front of /auth/refresh and /auth/logout, which
+// take no access token. Call it before Routes.
+func (h *AuthHandler) WithRefreshLimit(mw gin.HandlerFunc) *AuthHandler {
+	h.tokenLimit = mw
 	return h
 }
 
@@ -45,13 +53,18 @@ func (h *AuthHandler) Routes(v1 *gin.RouterGroup) {
 	}
 	h.login(g, "/login/apple", h.loginWith("apple", h.apple))
 	h.login(g, "/login/google", h.loginWith("google", h.goog))
-	g.POST("/refresh", h.refresh)
-	g.POST("/logout", h.logout)
+	postLimited(g, "/refresh", h.tokenLimit, h.refresh)
+	postLimited(g, "/logout", h.tokenLimit, h.logout)
 }
 
 func (h *AuthHandler) login(g *gin.RouterGroup, path string, fn gin.HandlerFunc) {
-	if h.loginLimit != nil {
-		g.POST(path, h.loginLimit, fn)
+	g.POST(path, append(append([]gin.HandlerFunc{}, h.loginLimit...), fn)...)
+}
+
+// postLimited registers fn behind limit when there is one.
+func postLimited(g *gin.RouterGroup, path string, limit, fn gin.HandlerFunc) {
+	if limit != nil {
+		g.POST(path, limit, fn)
 		return
 	}
 	g.POST(path, fn)
@@ -167,7 +180,6 @@ func (h *AuthHandler) fail(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrRefreshInvalid):
 		Fail(c, http.StatusUnauthorized, model.CodeRefreshInvalid, "refresh token invalid")
 	default:
-		_ = c.Error(err) // logged by AccessLog; never echoed to the client
-		Fail(c, http.StatusInternalServerError, model.CodeInternal, "internal error")
+		FailInternal(c, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/jinheng0301/petbridge/internal/model"
+	"github.com/jinheng0301/petbridge/internal/platform/metrics"
 	"github.com/jinheng0301/petbridge/internal/service"
 )
 
@@ -17,16 +18,25 @@ type RoomHandler struct {
 	rooms  *service.RoomService
 	manage *service.ManageService
 	authn  gin.HandlerFunc
+	joinMW []gin.HandlerFunc // optional; runs after authn on the join route
 }
 
 func NewRoomHandler(join *service.JoinService, rooms *service.RoomService, authn gin.HandlerFunc) *RoomHandler {
 	return &RoomHandler{join: join, rooms: rooms, authn: authn}
 }
 
+// WithJoinLimit puts mw in front of the join route. Joins by one popular code
+// queue on its row, each holding a database connection; mw caps how many.
+// Call it before Routes.
+func (h *RoomHandler) WithJoinLimit(mw gin.HandlerFunc) *RoomHandler {
+	h.joinMW = append(h.joinMW, mw)
+	return h
+}
+
 // Routes implements server.Module.
 func (h *RoomHandler) Routes(v1 *gin.RouterGroup) {
 	g := v1.Group("/rooms", h.authn)
-	g.POST("/join", h.joinRoom)
+	g.POST("/join", append(append([]gin.HandlerFunc{}, h.joinMW...), h.joinRoom)...)
 	g.GET("/mine", h.mine)
 	g.DELETE("/:id/members/:user_id", h.removeMember)
 	g.POST("/:id/dissolve", h.dissolve)
@@ -47,7 +57,8 @@ func (h *RoomHandler) joinRoom(c *gin.Context) {
 		Fail(c, http.StatusBadRequest, model.CodeValidationFailed, "code is required")
 		return
 	}
-	res, err := h.join.Join(c.Request.Context(), UserID(c), c.ClientIP(), *in.Code)
+	res, err := h.join.Join(c.Request.Context(), UserID(c), LimitIP(c), *in.Code)
+	metrics.Join.WithLabelValues(joinResult(err)).Inc()
 	if err != nil {
 		failRoom(c, err)
 		return
@@ -59,6 +70,35 @@ func (h *RoomHandler) joinRoom(c *gin.Context) {
 		res.Rewards = []model.CodeInfo{}
 	}
 	OK(c, http.StatusOK, res)
+}
+
+// joinResult names a join's outcome for the metrics.
+func joinResult(err error) string {
+	var already *service.AlreadyMemberError
+	var cooldown *service.CooldownError
+	var limited *service.RateLimitedError
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, service.ErrCodeInvalid):
+		return "invalid"
+	case errors.As(err, &cooldown):
+		return "cooldown"
+	case errors.As(err, &limited):
+		return "limited"
+	case errors.Is(err, service.ErrRoomFull):
+		return "full"
+	case errors.As(err, &already):
+		return "already"
+	case errors.Is(err, service.ErrAgeRestricted):
+		return "age"
+	case errors.Is(err, service.ErrRoomLimit):
+		return "room_limit"
+	case errors.Is(err, service.ErrOnboardingRequired), errors.Is(err, service.ErrAccountDisabled), errors.Is(err, service.ErrUserNotFound):
+		return "other"
+	default:
+		return "error"
+	}
 }
 
 func (h *RoomHandler) mine(c *gin.Context) {
@@ -116,7 +156,6 @@ func failRoom(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrUserNotFound):
 		Fail(c, http.StatusUnauthorized, model.CodeUnauthorized, "unauthorized")
 	default:
-		_ = c.Error(err)
-		Fail(c, http.StatusInternalServerError, model.CodeInternal, "internal error")
+		FailInternal(c, err)
 	}
 }
