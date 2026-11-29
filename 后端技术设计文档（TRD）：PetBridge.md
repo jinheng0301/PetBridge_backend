@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.16（草案，待自评审）<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
-| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.12》 |
-| 配套文档 | 《前端 TRD（Flutter）v1.14》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
-| 语言 / 运行时 | Go 1.26（以 `go.mod` 为准） |
+| 版本 | v1.17（草案，待自评审）<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
+| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.13》 |
+| 配套文档 | 《前端 TRD（Flutter）v1.15》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
+| 语言 / 运行时 | Go 1.26（以 `go.mod` 为准；v1.17 起不低于 1.26.11，修复 1.26.2 标准库的已知漏洞） |
 | 开发模式 | **单人全栈开发**，所有选型以“一个人能长期维护”为第一约束 |
 | 目标区域 | 日本东京区域起步（覆盖 JP / KR / TW 延迟；中国大陆暂不首发） |
 
@@ -577,7 +577,7 @@ ALTER TABLE room_bans ADD CONSTRAINT pk_room_ban PRIMARY KEY (room_id, user_id);
 
 **统一加锁顺序（防死锁）**：凡是同时涉及多张表的事务（入房、踢人、解散、补码、退出），一律按 `users → invite_codes → rooms → room_members` 的顺序加锁，不得反向；打卡接在后面 `→ checkins → room_progress → room_decor`，不锁 `users`（v1.15，见 7.5）。入房事务是“码 → 房间”，所以解散房间时也必须先作废码、再改房间，且“先作废码”要按与入房相同的顺序锁定：先把该房间全部 unused 码按 code 排序 `FOR UPDATE`，再锁房间，不得直接 `UPDATE invite_codes ... WHERE room_id=...`（按扫描顺序加锁会与入房成环）。同一事务需要锁多间房时（入房：目标房 + 自己的小屋），按房间 id 升序一次锁定。
 
-**限流顺序与失败计数**：事务前依次为 ①用户冷却检查（命中即 CODE_COOLDOWN，不计入 IP 次数）→ ②IP 计数 +1，超限 RATE_LIMITED → ③onboarding 检查 → 事务。只有 CODE_INVALID（含格式错误的码）计入 10 分钟 5 次的失败；ROOM_FULL、ALREADY_MEMBER、ROOM_LIMIT、AGE_RESTRICTED 不计入，也不消耗码。Redis 不可用时改用进程内计数，IP 上限收紧为每小时 15 次。
+**限流顺序与失败计数**（v1.17 改）：事务前依次为 ①用户冷却检查（命中即 CODE_COOLDOWN，不计任何次数）→ ②IP 输错已满的标记 → ③用户每分钟 10 次（并发提交错码也越不过冷却检查）→ ④IP 每小时总尝试 300 次，②③④ 超限都是 RATE_LIMITED → ⑤onboarding 检查 → 事务。入房同时处理最多 8 个，其余最多等 2 秒，再返回 503 `NOT_READY`：热门验证码的请求都在排队等同一行锁，不能占满连接池。只有 CODE_INVALID（含格式错误的码）计入 10 分钟 5 次的失败；ROOM_FULL、ALREADY_MEMBER、ROOM_LIMIT、AGE_RESTRICTED 不计入，也不消耗码。每次 CODE_INVALID 也计入该 IP 每小时 30 次的输错数。Redis 不可用时改用进程内计数，IP 上限收紧为每小时输错 15 次、总尝试 150 次。
 
 **测试要求**：集成测试里 100 个协程同时抢同一房间最后一个席位，断言恰好 1 人成功、member\_count 不超限、奖励只发 1 次；同一用户并发用两个不同的码加入两间不同的房间，断言最多只成功到“自己的 + 1 间”。
 
@@ -590,7 +590,7 @@ ALTER TABLE room_bans ADD CONSTRAINT pk_room_ban PRIMARY KEY (room_id, user_id);
 - **Redis 故障时本机兜底（v1.4）**：`INCR` 或 `PUBLISH` 任一步失败，事件由本进程的 Hub 直接推送，不带 seq，客户端收到即应用（成员事件按 `user_id` 幂等）。单节点阶段实时功能不中断；多节点时兜底只覆盖本机，其他节点的客户端在下次订阅时由快照修正。Redis 订阅断开后重连成功，向本机所有连接发一次 `resync`，客户端重新订阅拿新快照（Redis 重启后 seq 会从头开始，也由此恢复）。
 - **断线重放**：v1.4 起不做。早于快照 seq 的事件客户端会丢弃，补发没有收益；`room.sub` 的 `last_seq` 保留但暂不使用。v1.9：消息也不做 Redis Stream 重放，重新订阅后客户端用 `GET /rooms/{id}/messages?after=` 从数据库补齐（见 7.4）。
 - **Presence（v1.4）**：只有 `online` / `offline` 两种，前端把离线成员画成宠物在睡觉。`presence:u:{uid}` 为 ZSET（成员是连接 id，分数是过期时间），服务端每 25 秒对每条连接发 WS ping，成功即刷新（过期时间 = 现在 + 70 秒），10 秒无回应则关闭连接。用户在线连接数 0→1 时广播 `online`，降到 0 时广播 `offline`，发给他所有在席房间的其他成员，状态持续实时更新：离线的人回到 App，同屋在线的人立刻看到他的宠物醒来。新成员入房时，`member.joined` 里带上他当前的 presence。Redis 不可用时退化为进程内连接计数。进程被强杀时，它持有的连接不会走正常的关闭流程：其他节点每 35 秒扫描一次 `presence:u:*`，清掉过期成员，清掉某用户最后一条连接的那个节点负责广播 `offline`（v1.8，取代 v1.4 的“已知局限：不广播 offline”）。键本身保留 140 秒（成员的两倍），保证扫描时还看得到过期成员；查询在线状态只计数、不清理，清理只由连接关闭和扫描来做。Redis 不可用时不扫描。
-- **连接保护**：单用户最多 3 条并发连接，超出时关闭最旧的一条（关闭码 4001）；读帧上限 4KB；每连接每秒最多 10 个客户端帧；每条连接一个容量 64 的发送队列，队列满或写超时 5 秒即断开（慢客户端）；`pet.tap` 每连接每秒最多 2 次，超出静默丢弃；`room.sub` 每连接每 10 秒最多 10 次，超出回 `error{RATE_LIMITED}`，`room_id` 不是 UUID 的直接回 `ROOM_NOT_FOUND`；订阅等待快照期间暂存的事件超过 64 条即以 1008 断开；每个客户端请求背后的数据库与 Redis 操作 5 秒超时（v1.5）。
+- **连接保护**：单用户最多 3 条并发连接，超出时关闭最旧的一条（关闭码 4001）；读帧上限 4KB；每连接每秒最多 10 个客户端帧；每条连接一个容量 64 的发送队列，队列满或写超时 5 秒即断开（慢客户端）；`pet.tap` 每连接每秒最多 2 次，超出静默丢弃；`room.sub` 每连接每 10 秒最多 10 次，超出回 `error{RATE_LIMITED}`，`room_id` 不是 UUID 的直接回 `ROOM_NOT_FOUND`；订阅等待快照期间暂存的事件超过 64 条即以 1008 断开；每个客户端请求背后的数据库与 Redis 操作 5 秒超时（v1.5），`room.sub` 因此失败时回 `error{RATE_LIMITED}`，客户端会自动重订（v1.17）；单进程最多 10000 条连接，超出时升级返回 503（v1.17）。
 - **优雅重启**：收到 SIGTERM 先向所有连接下发 `server.restart` 帧，随即以 1001 断开全部连接，再关闭 HTTP 服务；客户端随机等待 1–10 秒后重连（v1.4：不再等待 30 秒）。
 
 ### 7.4 消息发送与 AI 信使
@@ -1133,8 +1133,8 @@ MVP 的礼貌等级固定如上；PRD 8.2 提到的“用户可设置敬语等�
 | `presence:u:{uid}` | zset | 在线状态：成员为连接 id，分数为过期时间；未过期成员数 > 0 即在线（v1.4） | 成员 70 秒，心跳刷新；键 140 秒，留给离线扫描（v1.8） |
 | `room:{rid}:seq` | counter | 房间事件序号 | 无 |
 | `ws:events` | pub/sub | 跨节点事件分发 | — |
-| `rl:join:u:{uid}`、`rl:join:ip:{ip}` | 令牌桶 / 计数 | 验证码输入限流 | 滑动窗口 |
-| `cd:join:u:{uid}` | string | 输错冷却标记 | 30 分钟 |
+| `rl:join:u:{uid}`、`rl:join:um:{uid}`、`rl:join:ip:{ip}`、`rl:join:ipf:{ip}` | 计数 | 验证码输入限流：用户输错、用户每分钟、IP 总尝试、IP 输错（v1.17） | 固定窗口 |
+| `cd:join:u:{uid}`、`cd:join:ip:{ip}` | string | 输错冷却标记；IP 输错已满标记（v1.17） | 30 分钟；到该 IP 窗口结束 |
 | `rl:msg:u:{uid}`、`rl:polish:u:{uid}` | 令牌桶 | 消息与润色限流 | — |
 | `quota:polish:{uid}:{yyyymmdd}` | counter | 每日润色配额（日期按用户时区） | 到次日 |
 | `ai:cost:{yyyymmdd}` | counter | 当日（UTC）AI 估算成本，单位微美元；润色关闭线与翻译硬上限（v1.9） | 2 天 |
@@ -1154,14 +1154,18 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 
 | 对象 | 规则 |
 | :-- | :-- |
-| 验证码输入 | 同一用户 10 分钟内连续输错 5 次，冷却 30 分钟（PRD R8）；同一设备/IP 每小时上限 30 次；房间已满不计入失败 |
-| 登录 | 同一 IP 每分钟 10 次 |
+| 验证码输入 | 同一用户 10 分钟内连续输错 5 次，冷却 30 分钟（PRD R8）；每用户每分钟 10 次；同一 IP 每小时输错 30 次、总尝试 300 次（v1.17：原为所有尝试合计 30 次，会误拦同校或同运营商的真实用户）；房间已满不计入失败 |
+| 登录 | 同一 IP 每分钟 30 次（v1.17，原 10 次） |
+| 刷新与登出（v1.17） | 同一 IP 每分钟合计 60 次 |
+| 拉消息（v1.17） | 每用户每分钟 120 次 |
 | 发消息 | 每用户每分钟 20 条、每日 1000 条；小屋通知另限每人每间小屋每天 10 条（发送者时区，数据库计数），超出 429 `RATE_LIMITED`，`details.reason = notice_daily`（v1.16，见 7.4） |
 | 润色 | 见 10.2 配额 |
 | 举报与屏蔽（v1.14） | 举报每人每个 UTC 日 20 次，数据库计数，超出 429 `RATE_LIMITED`；屏蔽每人最多 500 人（409 `BLOCK_LIMIT`）；两者都不另设每分钟上限 |
 | 打卡（v1.15） | 每用户每分钟 10 次，超出 429 `RATE_LIMITED` |
 | WebSocket | 每用户最多 3 条连接；每连接每秒最多 10 帧；升级请求按 IP 每分钟 60 次、按用户每分钟 20 次；`room.sub` 每连接每 10 秒 10 次（v1.5） |
-| 全局 | 网关层总 QPS 上限，超出返回 503 + `Retry-After`，宁可部分用户稍后重试，也要保住核心链路 |
+| 全局（v1.17） | 普通请求同时处理最多 200 个、单个 IP 最多 50 个、入房最多 8 个、登录最多 40 个，超出返回 503 `NOT_READY` + `Retry-After: 3`，宁可部分用户稍后重试，也要保住核心链路；探活与 WS 不占名额。先读完请求体（64KB、10 秒）再占名额，慢速上传占不到；单个 IP 连同还在上传的请求最多 200 个；响应写时限 15 秒。数值写成代码常量，B8 压测后再调 |
+
+> IP 限流的“一个 IP”：IPv4 为完整地址，IPv6 为 /64 网段（v1.17）。进程内计数每 30 秒清理一次过期项，最多 10 万条；满了不再跟踪新键（放行），已有的计数照常生效（v1.17）。
 
 ### 12.2 降级矩阵
 
@@ -1169,9 +1173,9 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 | :-- | :-- | :-- |
 | 主 LLM 超时/熔断 | 翻译变慢 | 切备用供应商 → 都失败则原文 + “暂无法翻译”，后台自动重试 24 小时（v1.9：不接机翻，不提供手动重试） |
 | AI 日预算耗尽 | — | 关闭润色，保留基础翻译与短语；超过 2 倍预算连翻译也停止，新消息显示原文（v1.9） |
-| Redis 故障 | 限流与缓存失效，跨节点事件分发中断，asynq 停止 | 限流、润色配额、预算改用进程内计数（偏严）；缓存直通；WS 事件由本机 Hub 直接推送（不带 seq），presence 改用进程内连接计数，单节点下实时功能不受影响；Redis 恢复后向本机连接发 `resync`（v1.4）；**消息收发不受影响**：无法入队时 api 在本进程内翻译并本机推送，积下的由 worker 补偿扫描补上（v1.9） |
+| Redis 故障 | 限流与缓存失效，跨节点事件分发中断，asynq 停止 | 限流、润色配额、预算改用进程内计数（偏严）；缓存直通；WS 事件由本机 Hub 直接推送（不带 seq），presence 改用进程内连接计数，单节点下实时功能不受影响；Redis 恢复后向本机连接发 `resync`（v1.4）；**消息收发不受影响**：无法入队时 api 在本进程内翻译并本机推送，积下的由 worker 补偿扫描补上（v1.9）。api 的 Redis 客户端带熔断：连续 5 次连接或超时失败后立即走兜底，每 2 秒放一个请求试探（v1.17；此前 Redis 卡死时每次调用要等 2 秒） |
 | 队列积压 | 译文延迟 | 接收者已经先看到原文卡片（标记翻译中），译文到达后以 `message.translated` 更新（v1.9） |
-| 数据库慢 | 全面变慢 | 只读路径加超时；拒绝非核心写入（打卡、装扮）并提示稍后再试 |
+| 数据库慢 | 全面变慢 | 普通请求总时限 8 秒（短于前端的 10 秒）；api 与 worker 的连接设语句超时 5 秒、锁等待 3 秒、事务空闲 15 秒；超时返回 503 `NOT_READY`（v1.17）。拒绝非核心写入仍未做 |
 | 推送通道故障 | 无推送 | 不影响应用内消息，记录失败，重试 3 次后放弃 |
 
 降级开关全部放在 `app_config`，**不需要发版即可切换**，这是单人运维时最重要的应急能力。v1.9：B5 还没有 `app_config` 表，润色总开关先用环境变量 `AI_POLISH_ENABLED`（改后重启生效），需要热切换时再建表。
@@ -1183,15 +1187,15 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 | 事项 | 实现 |
 | :-- | :-- |
 | 令牌 | access token 15 分钟；refresh token 30 天，每次使用轮换，检测到旧 token 重放则吊销整条链（轮换后 60 秒内、族内仍有可用 token 的视为客户端重试，发新 token 并吊销族内其余 token，v1.8）；refresh 只存哈希 |
-| 传输 | 全程 TLS；证书由 Caddy 自动续期 |
+| 传输 | 全程 TLS；证书由 Caddy 自动续期。非 local 时数据库必须是 `postgres://` URL 且 `sslmode=verify-full`，Redis 必须 `rediss://`（不得带 `skip_verify`）或 unix socket，只有内网明文时才设 `REDIS_ALLOW_PLAINTEXT=true`（v1.17） |
 | 敏感数据 | 数据库与磁盘启用静态加密（云厂商能力）；密钥、供应商 API Key 走环境变量/密钥服务，不进仓库、不进日志 |
-| 日志脱敏 | 日志中不记录消息正文与译文，只记长度、语言、耗时；v1.14：润色文、昵称、命中的词条也不记，审核日志只记 id、语言、verdict、命中词数量 |
+| 日志脱敏 | 日志中不记录消息正文与译文，只记长度、语言、耗时；v1.14：润色文、昵称、命中的词条也不记，审核日志只记 id、语言、verdict、命中词数量；v1.17：访问日志记 IP、路由和哈希后的用户 id（路径里的用户 id 也替换掉，未匹配路由的路径隐去所有 UUID），日志里的 `user_id` 由日志器统一哈希，`modctl whois <哈希>` 反查；**IP 是个人数据，日志最长保留 30 天**，隐私政策需写明 |
 | 消息保留 | 消息正文与译文保留 30 天，之后脱敏为元数据【假设，对应 PRD 数据保留】 |
 | 账号删除 | `DELETE /me` 先软删除并立即吊销全部 token，30 天后由定时任务硬删除个人数据，消息按匿名化处理 |
 | 区域与数据主体权利 | 提供数据导出、删除入口；隐私政策按 JP / KR / TW 分别准备；若运营主体在马来西亚，另需评估马来西亚 PDPA（法律结论需法务确认） |
 | 未成年人 | 注册收集年龄区间；未满 13 岁拒绝注册；未满 18 岁禁用私聊，只能用小屋通知（v1.16）；**未成年人与成年人双向隔离**：未成年人只能加入全员未成年的房间，成年人也不能加入含未成年成员的房间【假设】，该规则在入房事务（7.2 第 1a 步）与发消息校验中服务端强制 |
 | 内容安全 | v1.14（B6a，熟人内测阶段）：本地五语种词库 + 模型返回的 `risk` 两层审核（发送前、译文与润色后），不接外部审核 API（送审前再作为新的 `Moderator` 实现接入）；疑似与高危都写入 `mod_flags`，由 `modctl` 人工复核；举报只落库、由 `modctl` 处理；屏蔽即时生效、对方无感知；封禁用 `modctl ban`。细节见 7.9 |
-| 防刷 | 设备标识、IP、邀请关系树异常检测（短时间大量新号涌入同一房间则暂停奖励发放）；后续接入 App Attest / Play Integrity（P2） |
+| 防刷 | IP 与账号限流已做（12.1）；设备标识、邀请关系树异常检测（短时间大量新号涌入同一房间则暂停奖励发放）；后续接入 App Attest / Play Integrity（P2） |
 | 输入校验 | 所有入参用 validator 校验；昵称做敏感词过滤（v1.14，onboarding 时，见 7.1）；消息长度、频率限制 |
 
 ---
@@ -1201,9 +1205,10 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 | 类别 | 内容 | 告警阈值（初版） |
 | :-- | :-- | :-- |
 | 指标 | QPS、错误率、P95 延迟、WS 在线连接数、队列积压、AI 成功率/延迟/成本、缓存命中率、验证码成功率与失败原因分布 | 5xx > 1% 持续 5 分钟；队列积压 > 1000；AI 成功率 < 90% |
-| 日志 | slog JSON，带 `request_id`、`user_id`（哈希）、`room_id` | — |
-| 错误 | Sentry，按版本与区域分组 | 新增错误类型即时通知 |
+| 日志 | slog JSON，带 `request_id`、`user_id`（哈希）、`room_id`；5xx 为 ERROR，过载的 503 为 WARN（v1.17） | — |
+| 错误 | Sentry，按版本与区域分组（B8 接入，在 `logger` 处加 slog handler） | 新增错误类型即时通知 |
 | 可用性 | 外部探活（`/healthz`、`/readyz`） | 连续 3 次失败通知手机 |
+| 指标端口（v1.17） | Prometheus 格式，`API_METRICS_ADDR` / `WORKER_METRICS_ADDR`，单独监听、不对公网，空为关闭；标签只用路由模板、状态码、供应商等有限取值，不放用户、IP、房间；后台任务的 panic 被接住并计数 | — |
 | 看板 | 一页 Grafana：流量、AI 成本、裂变漏斗（注册→入房→发码→被用） | 每日人工看一次 |
 
 ---
@@ -1247,6 +1252,10 @@ MIN_APP_VERSION=0.0.0          # WS hello 下发的 App 最低版本（v1.4）
 # ===== 数据库 / 缓存（必填）=====
 DATABASE_URL=postgres://petbridge:petbridge@localhost:5432/petbridge?sslmode=disable
 REDIS_URL=redis://localhost:6379/0
+REDIS_ALLOW_PLAINTEXT=false     # v1.17：非 local 时允许 redis:// 明文，仅限内网
+TRUSTED_PROXIES=                # v1.17：代理 IP 或 CIDR；非 local 必填，直接对外写 none
+API_METRICS_ADDR=127.0.0.1:9091
+WORKER_METRICS_ADDR=127.0.0.1:9092
 
 # ===== 登录与令牌 =====
 JWT_SIGNING_KEY=local-dev-only-change-me   # 必填；线上必须是随机长密钥
@@ -1307,15 +1316,15 @@ OWNER_REGEN_DAILY_LIMIT=3       # 房主每日自助补码上限
 - 密钥不进日志、不进镜像。
 - 启动自检，任一不满足就拒绝启动：
   - `APP_ENV` 必填且只能是 `local | staging | production`，**不设默认值**（缺失时若默认成 local 会悄悄放宽下面的检查）。
-  - 非 local：`DEV_LOGIN_ENABLED` 必须为 false、`JWT_SIGNING_KEY` 不少于 32 位、`DATABASE_URL` 不得使用 `sslmode=disable`。
+  - 非 local：`DEV_LOGIN_ENABLED` 必须为 false、`JWT_SIGNING_KEY` 不少于 32 位、`DATABASE_URL` 必须 `sslmode=verify-full`、`REDIS_URL` 必须加密（除非 `REDIS_ALLOW_PLAINTEXT=true`）、`TRUSTED_PROXIES` 必填（v1.17）。
   - `production`：`AI_PROVIDER` 必须为 live；Gemini 在链上时 `GEMINI_FREE_TIER` 必须为 false（v1.9）；链上每家付费供应商都要查得到价格：付费 Gemini 必须配齐两个 `GEMINI_PRICE_*`，Claude 的 `CLAUDE_MODEL_TRANSLATE` 必须在内置价目表里（v1.11），`CLAUDE_MODEL_POLISH` 也一样（v1.12）。
   - 任何环境：`GEMINI_PRICE_IN_USD_PER_M` 与 `GEMINI_PRICE_OUT_USD_PER_M` 必须同时配或同时不配；`AI_POLISH_DAILY_QUOTA` 为 0–10000 的整数（v1.12）。
   - `AI_PROVIDER=live`：主供应商（`AI_PRIMARY`）的 key 与模型名必填；备用的 key 可空（v1.9）；配了 `GEMINI_API_KEY` 时 `GEMINI_MODEL_POLISH` 也必填（v1.12）。
 - API key 只来自环境变量，不进日志、不进仓库；`.env.example` 只放空值（v1.9）。
 - 监听地址 `APP_HOST`：local 默认 `127.0.0.1`（开发登录无需密码，不应暴露到局域网），其余环境默认 `0.0.0.0`。
 - 鉴权：每个受保护请求在验签后都会查一次 `users.status`，被封号或删除的账号立即失效（返回 403 `ACCOUNT_DISABLED`），不等 access token 过期。
-- 反向代理：路由默认**不信任任何代理**（`X-Forwarded-For` 可被客户端伪造）。部署到 Caddy 后面时必须把代理地址加入可信列表，否则按 IP 限流会把所有用户算成同一个 IP。
-- HTTP 服务设置了 `ReadTimeout` 与 `IdleTimeout`，刻意不设 `WriteTimeout`（会切断 WebSocket）；实现 WebSocket 时需确认被接管连接上的读超时已清除。
+- 反向代理：路由默认**不信任任何代理**（`X-Forwarded-For` 可被客户端伪造）。部署到 Caddy 后面时用 `TRUSTED_PROXIES` 写明代理的 IP 或 CIDR，否则按 IP 限流会把所有用户算成同一个 IP；非 local 必填，直接对外写 `none`，不接受过宽的网段（IPv4 短于 /8、IPv6 短于 /16）；只认 `X-Forwarded-For`，不认 `X-Real-IP`（v1.17）。
+- HTTP 服务设置了 `ReadTimeout`（10 秒）、`IdleTimeout` 与请求头上限 32KB，不设全局 `WriteTimeout`（会切断 WebSocket），改由中间件给每个请求设 15 秒写时限（v1.17）；实现 WebSocket 时需确认被接管连接上的读超时已清除。
 
 ### 15.5 本地开发环境
 
@@ -1451,8 +1460,9 @@ volumes:
 | B4 | WS Hub、presence（在线 / 离线）、事件分发与 Redis 故障兜底、订阅快照、`pet.tap`；断线重放改为每次订阅下发快照（v1.4） | 小屋实时同步 |
 | B5 | 消息收发、短语模板、AI 网关（缓存/熔断/降级/配额）；v1.9 分两段：**B5a** 消息与翻译（迁移 0004、短语、发送与拉取、`message.new` / `message.translated`、worker、Gemini + Claude 翻译网关、重试与补偿扫描、成本累加与翻译硬上限），**B5b** 润色与成本（两个润色入口、`message.polished`、10.3 提示词与校验、配额与预算、`ai_usage_daily`、评测工具）；审核、屏蔽、推送、已读不在 B5。v1.12：B5b 完成。v1.16：为前端 F3 补会话筛选、小屋通知上限与 `delivery` 可空契约，无迁移 | 跨语言消息可用 |
 | B6 | 内容审核、举报屏蔽、未成年人规则、打卡与装扮（房主解散已提前到 B3）；v1.14 分两段：**B6a** 合规（本地词库与 `pkg/wordfilter`、发送前与译后审核、`mod_flags`、缓存存 `risk`、昵称过滤、屏蔽、举报、`message.removed`、关闭码 4403、`modctl`，迁移 0006），**B6b** 养成（打卡与装扮，另写设计）；未成年人规则已在 B3（入房隔离）与 B5（私聊仅限成年人）完成。v1.14：B6a 完成；v1.15：B6b 完成（迁移 0007、打卡与全员奖励、12 件装扮、快照字段、两个 WS 事件），打卡提醒推送在 B7 | 合规与养成 |
-| B7 | 推送、Widget 快照、分享卡片数据、账号删除 | 功能补齐 |
-| B8 | 压测、故障演练、监控告警、备份恢复演练、灰度准备 | 可灰度上线 |
+| B6c | 稳定性与安全加固（v1.17）：代理、过载保护、时限、Redis 熔断、限流调整、日志与指标、漏洞扫描；设计见 `docs/superpowers/specs/2026-11-25-b6c-hardening-design.md` | 过载不卡死、出事可追查 |
+| B7 | 推送、Widget 快照、分享卡片数据、账号删除、消息 30 天清理（v1.17 列入） | 功能补齐 |
+| B8 | 压测、故障演练、监控告警、备份恢复演练、灰度准备。**公开上线的硬门槛**：全部通过才能对外（v1.17） | 可灰度上线 |
 
 前端开发与后端交错进行，整体里程碑见前端 TRD 第 20 章。上表为估算，建议每周末对照实际进度调整，**优先砍的是装扮、手机号登录、MBTI 修改功能，不砍验证码与 AI 降级**。
 

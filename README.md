@@ -29,6 +29,14 @@ Redis 不是系统服务，**重启电脑后需要重新执行 `task up`**。
 | `task test-int` | 全部测试（需要 PostgreSQL 与 Redis） |
 | `task lint` | `go vet` |
 | `task down` | 停掉 Redis |
+| `task modctl -- whois <哈希>` | 由日志里的 `user_id` 哈希反查用户 |
+
+## 部署必填（非 local）
+
+- `TRUSTED_PROXIES`：反向代理的 IP 或 CIDR，直接对外写 `none`。漏填拒绝启动。
+- `DATABASE_URL` 用 `postgres://…?sslmode=verify-full`；`REDIS_URL` 用 `rediss://`，只有内网明文时才设 `REDIS_ALLOW_PLAINTEXT=true`。
+- `API_METRICS_ADDR`、`WORKER_METRICS_ADDR`：Prometheus 指标端口，**不要对公网开放**，空为关闭。
+- CI 用 `govulncheck` 扫描已知漏洞，扫出即失败。Go 不低于 1.26.11（`go.mod`），本机较旧的 Go 会自动下载该版本。
 
 ## 探活
 
