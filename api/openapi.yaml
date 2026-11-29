@@ -1211,8 +1211,9 @@ components:
         polish_requested: { type: boolean, description: 'The sender asked for polish and it was accepted (false when the quota refused it).' }
         created_at: { type: string, format: date-time }
         delivery:
-          allOf: [{ $ref: '#/components/schemas/DeliveryView' }]
-          nullable: true
+          oneOf: # not allOf + nullable: the reference alone rejects null
+            - { $ref: '#/components/schemas/DeliveryView' }
+            - { enum: [null] }
           description: "Null in the sender's view; the receiver's own delivery otherwise."
     MessagePage:
       type: object
