@@ -60,6 +60,18 @@ func (r *InviteCodeRepo) LockByCode(ctx context.Context, code string) (model.Inv
 	return c, err
 }
 
+// GetByCode reads a code without locking; an unknown code returns model.ErrNotFound.
+func (r *InviteCodeRepo) GetByCode(ctx context.Context, code string) (model.InviteCode, error) {
+	var c model.InviteCode
+	err := conn(ctx, r.pool).QueryRow(ctx, `select code, room_id::text, issued_to::text, used_by::text, source, status, expires_at
+		from invite_codes where code=$1`, code).
+		Scan(&c.Code, &c.RoomID, &c.IssuedTo, &c.UsedBy, &c.Source, &c.Status, &c.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.InviteCode{}, model.ErrNotFound
+	}
+	return c, err
+}
+
 // RoomIDOf returns the code's room without locking; an unknown code returns model.ErrNotFound.
 func (r *InviteCodeRepo) RoomIDOf(ctx context.Context, code string) (string, error) {
 	var roomID string

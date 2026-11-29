@@ -171,7 +171,8 @@ func main() {
 		}, time.Now).WithNotifier(notifier)
 	roomHandler := handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, cfg.OwnerRegenDailyLimit, time.Now), authn).WithManage(manageSvc).
 		WithJoinLimit(middleware.InFlight(8, 2*time.Second, rejected("join")))
-	codeHandler := handler.NewCodeHandler(service.NewCodeService(codes, time.Now), authn)
+	codeHandler := handler.NewCodeHandler(service.NewCodeService(codes, time.Now).WithShare(rooms, members, users), authn).
+		WithShareLimit(middleware.RateLimitUser(counter, "sharecard", 30, time.Minute))
 	// Upgrades are limited per IP (generous: carrier NAT shares IPs) and per
 	// user; the socket itself closes when the access token expires.
 	wsHandler := handler.NewWsHandler(hub, presence, service.NewRealtimeService(rooms, members, presence, pub, pub).WithCheckins(checkins, time.Now),
@@ -231,6 +232,8 @@ func main() {
 		handler.NewReportHandler(service.NewReportService(users, members, repository.NewReportRepo(pool), time.Now, log), authn),
 		handler.NewCheckinHandler(service.NewCheckinService(retryTx, users, rooms, members, checkins, pub, time.Now).WithNotifier(notifier), authn,
 			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)),
+		handler.NewWidgetHandler(service.NewWidgetService(users, rooms, msgs, presence, time.Now), authn,
+			middleware.RateLimitUser(counter, "widget", 30, time.Minute)),
 		handler.NewDeviceHandler(service.NewDeviceService(devices, time.Now), authn,
 			middleware.RateLimitUser(counter, "device", 10, time.Minute)))
 

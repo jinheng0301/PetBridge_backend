@@ -130,7 +130,9 @@ func newAppQuota(t *testing.T, counter ratelimit.Counter, polishDaily int) *app 
 		handler.NewUserHandler(userSvc, authn),
 		handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, 3, time.Now), authn).WithManage(manageSvc).
 			WithJoinLimit(middleware.InFlight(8, 2*time.Second, nil)),
-		handler.NewCodeHandler(service.NewCodeService(codes, time.Now), authn),
+		handler.NewCodeHandler(service.NewCodeService(codes, time.Now).
+			WithShare(rooms, repository.NewRoomMemberRepo(pool), users), authn).
+			WithShareLimit(middleware.RateLimitUser(counter, "sharecard", 30, time.Minute)),
 		handler.NewConfigHandler(authn),
 		handler.NewChatHandler(chatSvc, authn,
 			middleware.RateLimitUser(counter, "msg", 20, time.Minute),
@@ -141,6 +143,8 @@ func newAppQuota(t *testing.T, counter ratelimit.Counter, polishDaily int) *app 
 		handler.NewCheckinHandler(service.NewCheckinService(repository.NewTxManager(pool), users, rooms,
 			repository.NewRoomMemberRepo(pool), repository.NewCheckinRepo(pool), service.NopPublisher{}, time.Now), authn,
 			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)),
+		handler.NewWidgetHandler(service.NewWidgetService(users, rooms, repository.NewMessageRepo(pool), offlineStatus{}, time.Now), authn,
+			middleware.RateLimitUser(counter, "widget", 30, time.Minute)),
 		handler.NewDeviceHandler(service.NewDeviceService(repository.NewDeviceRepo(pool), time.Now), authn,
 			middleware.RateLimitUser(counter, "device", 10, time.Minute)))
 	return &app{r: r, pool: pool, logs: logs}
@@ -216,3 +220,8 @@ func do(r http.Handler, method, target, body string, hdr map[string]string) *htt
 	r.ServeHTTP(w, req)
 	return w
 }
+
+// offlineStatus reports everyone offline (the test app runs no WebSocket hub).
+type offlineStatus struct{}
+
+func (offlineStatus) Status(context.Context, string) string { return "offline" }

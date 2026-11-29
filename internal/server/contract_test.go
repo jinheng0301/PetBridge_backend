@@ -52,7 +52,8 @@ func TestOpenAPI_RoutesMatchDocument(t *testing.T) {
 		handler.NewChatHandler(nil, authn),
 		handler.NewWsHandler(nil, nil, nil, nil, nil, service.DefaultRealtimeConfig("0.0.0"), authn),
 		handler.NewBlockHandler(nil, authn), handler.NewReportHandler(nil, authn),
-		handler.NewCheckinHandler(nil, authn))
+		handler.NewCheckinHandler(nil, authn),
+		handler.NewDeviceHandler(nil, authn), handler.NewWidgetHandler(nil, authn))
 
 	routes := map[string]bool{}
 	for _, ri := range r.Routes() {

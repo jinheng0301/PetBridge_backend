@@ -81,6 +81,8 @@ type InviteCodeStore interface {
 	LockUnusedForRoom(ctx context.Context, roomID string) error
 	// LockByCode selects FOR UPDATE; an unknown code returns model.ErrNotFound.
 	LockByCode(ctx context.Context, code string) (model.InviteCode, error)
+	// GetByCode reads a code without locking, or model.ErrNotFound.
+	GetByCode(ctx context.Context, code string) (model.InviteCode, error)
 	MarkUsed(ctx context.Context, code, userID string, at time.Time) error
 	// VoidUnusedForRoom voids unused codes and returns the distinct non-empty issued_to of those codes.
 	VoidUnusedForRoom(ctx context.Context, roomID string) (holders []string, err error)
@@ -136,6 +138,8 @@ type MessageStore interface {
 	ViewsOf(ctx context.Context, messageID string) (model.MessageViews, error)
 	// ListForViewer returns only messages the viewer sent or received, items ordered by id ascending.
 	ListForViewer(ctx context.Context, roomID, viewerID string, q model.PageQuery) (items []model.MessageView, hasMore bool, err error)
+	// LatestLetter is the newest letter viewerID received in roomID that is not hidden from them; nil when none.
+	LatestLetter(ctx context.Context, roomID, viewerID string) (*model.LatestLetter, error)
 	// TranslationWork reads the message and all its non-done deliveries; Pending is empty when nothing is left.
 	TranslationWork(ctx context.Context, messageID string) (model.TranslationWork, error)
 	// SetTranslation only touches non-done rows: writes base_text and status, translate_attempts+1, updated_at=now; changed=false means already done.

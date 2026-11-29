@@ -430,3 +430,31 @@ func (r *MessageRepo) GiveUpPolishes(ctx context.Context, now time.Time, giveUpA
 	}
 	return out, rows.Err()
 }
+
+// LatestLetter is the newest letter viewerID received in roomID that is
+// still shown to them: neither the delivery nor the message withdrawn, and no
+// block either way with the sender (as in ListForViewer). It
+// carries the sender's nickname but no text. Nil when there is none.
+func (r *MessageRepo) LatestLetter(ctx context.Context, roomID, viewerID string) (*model.LatestLetter, error) {
+	if !uuidRE.MatchString(roomID) || !uuidRE.MatchString(viewerID) {
+		return nil, nil
+	}
+	var l model.LatestLetter
+	err := conn(ctx, r.pool).QueryRow(ctx, `
+		select u.nickname, m.scope, m.created_at
+		from deliveries d
+		join messages m on m.id = d.message_id
+		join users u on u.id = m.sender_id
+		where d.receiver_id = $2 and m.room_id = $1 and d.mod_status <> 'block' and m.mod_status <> 'block'
+		  and not exists (select 1 from blocks b where (b.blocker_id = $2 and b.blocked_id = m.sender_id)
+		                                          or (b.blocker_id = m.sender_id and b.blocked_id = $2))
+		order by m.created_at desc, m.id desc
+		limit 1`, roomID, viewerID).Scan(&l.FromNickname, &l.Scope, &l.SentAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &l, nil
+}

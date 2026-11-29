@@ -16,6 +16,7 @@ var (
 
 	ErrOnboardingRequired = errors.New("onboarding required")
 	ErrCodeInvalid        = errors.New("invite code invalid")
+	ErrCodeNotFound       = errors.New("invite code not found") // not the caller's, or no such code
 	ErrRoomFull           = errors.New("room full")
 	ErrRoomLimit          = errors.New("room limit reached")
 	ErrAgeRestricted      = errors.New("age restricted")

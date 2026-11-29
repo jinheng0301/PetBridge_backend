@@ -18,6 +18,7 @@ const (
 
 	CodeOnboardingRequired = "ONBOARDING_REQUIRED"
 	CodeCodeInvalid        = "CODE_INVALID"
+	CodeCodeNotFound       = "CODE_NOT_FOUND"
 	CodeRoomFull           = "ROOM_FULL"
 	CodeAlreadyMember      = "ALREADY_MEMBER"
 	CodeRoomLimit          = "ROOM_LIMIT"

@@ -133,6 +133,8 @@ func failRoom(c *gin.Context, err error) {
 		Fail(c, http.StatusBadRequest, model.CodeValidationFailed, "cannot remove the room owner")
 	case errors.As(err, &issue):
 		FailDetails(c, http.StatusConflict, model.CodeCodeIssueLimit, "cannot issue another code", gin.H{"reason": issue.Reason})
+	case errors.Is(err, service.ErrCodeNotFound):
+		Fail(c, http.StatusNotFound, model.CodeCodeNotFound, "invite code not found")
 	case errors.Is(err, service.ErrCodeInvalid):
 		Fail(c, http.StatusNotFound, model.CodeCodeInvalid, "invite code invalid")
 	case errors.Is(err, service.ErrRoomFull):

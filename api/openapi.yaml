@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: PetBridge API
-  version: 0.7.0
+  version: 0.8.0
   description: >
     B3: health probes, authentication (dev login, Apple/Google stubs, refresh, logout),
     onboarding, joining a room by invite code, listing my codes and my rooms, and room management
-    (owner removes a member, dissolves the room or issues a code; members leave), (B5a) the phrase book and sending and listing room messages, and (B6b) daily check-ins and room decorations.
+    (owner removes a member, dissolves the room or issues a code; members leave), (B5a) the phrase book and sending and listing room messages, (B6b) daily check-ins and room decorations, and (B7a) device registration for push, the Widget snapshot and invite-code share cards.
     Every business path lives under /api/v1; probes do not.
     Success bodies are {"data": ...}; failures are {"error": {code, message, request_id, details?}}.
     Login routes are limited to 10 requests per minute per client IP (429 RATE_LIMITED with Retry-After).
@@ -729,6 +729,95 @@ paths:
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/codes/{code}/share-card:
+    get:
+      operationId: getShareCard
+      tags: [codes]
+      summary: Poster data for one of my codes
+      description: >
+        The pet, code and room fill for a share poster; no nicknames, user ids or other personal data.
+        A code that is not the caller's, or does not exist, is 404 CODE_NOT_FOUND. A code that is no
+        longer usable still returns 200 with status used, expired or void. Limited to 30 a minute per user.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The share card
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ShareCard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '404': { $ref: '#/components/responses/CodeNotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/devices/current:
+    put:
+      operationId: registerDevice
+      tags: [devices]
+      summary: Register this installation for push
+      description: >
+        Login is enough; onboarding is not required. install_id must equal the device_id sent at login,
+        so logout can stop pushes to this device. push_token null (or empty) means this device takes no
+        pushes, e.g. the user turned notifications off. A locale outside ja, ko, zh-Hant, zh-Hans and en is
+        stored as null. Another account's registration of the same installation, and any other row holding
+        the same token, are removed. Limited to 10 a minute per user.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceRegistration' }
+      responses:
+        '204': { description: Registered }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/widget/snapshot:
+    get:
+      operationId: getWidgetSnapshot
+      tags: [widget]
+      summary: What the desktop Widget shows
+      description: >
+        The rooms the caller sits in (own room first), the other members with presence, and the sender and
+        time of the newest letter in each room, never its text. Send the previous ETag in If-None-Match to
+        get 304 when nothing changed (generated_at alone does not change the ETag). Limited to 30 a minute per user.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: The snapshot
+          headers:
+            ETag:
+              description: Weak tag of the snapshot's content.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/WidgetSnapshot' }
+        '304':
+          description: Unchanged since the ETag in If-None-Match
+          headers:
+            ETag:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
   /api/v1/config/phrases:
     get:
       operationId: getPhrases
@@ -860,6 +949,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     NotRoomOwner:
       description: NOT_ROOM_OWNER. The caller is seated in the room but does not own it.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CodeNotFound:
+      description: CODE_NOT_FOUND (no such code, or it is not the caller's)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1163,6 +1257,68 @@ components:
           type: array
           description: Item ids this check-in unlocked, in catalog order; [] when none (never null).
           items: { type: string, example: wall_clock }
+    DeviceRegistration:
+      type: object
+      required: [install_id, platform]
+      properties:
+        install_id: { type: string, minLength: 1, maxLength: 128, description: The device_id sent at login. }
+        platform: { type: string, enum: [ios, android] }
+        push_token: { type: string, maxLength: 4096, nullable: true, description: null means no pushes to this device. }
+        locale: { type: string, nullable: true, description: 'UI language: ja, ko, zh-Hant, zh-Hans or en.' }
+        widget_installed: { type: boolean, default: false }
+    WidgetSnapshot:
+      type: object
+      required: [generated_at, me, rooms]
+      properties:
+        generated_at: { type: string, format: date-time }
+        me:
+          type: object
+          required: [pet_type]
+          properties:
+            pet_type: { type: string, nullable: true }
+        rooms:
+          type: array
+          items: { $ref: '#/components/schemas/WidgetRoom' }
+    WidgetRoom:
+      type: object
+      required: [room_id, is_own, members, latest_letter]
+      properties:
+        room_id: { type: string, format: uuid }
+        is_own: { type: boolean }
+        members:
+          type: array
+          description: The other seated members; empty while the caller is alone.
+          items: { $ref: '#/components/schemas/WidgetMember' }
+        latest_letter:
+          type: object
+          nullable: true
+          required: [from_nickname, scope, sent_at]
+          properties:
+            from_nickname: { type: string, nullable: true }
+            scope: { type: string, enum: [room, dm] }
+            sent_at: { type: string, format: date-time }
+    WidgetMember:
+      type: object
+      required: [user_id, nickname, pet_type, presence]
+      properties:
+        user_id: { type: string, format: uuid }
+        nickname: { type: string, nullable: true }
+        pet_type: { type: string, nullable: true }
+        presence: { type: string, enum: [online, offline] }
+    ShareCard:
+      type: object
+      required: [code, status, expires_at, pet_type, member_count, capacity, member_pets]
+      properties:
+        code: { type: string }
+        status: { type: string, enum: [unused, used, expired, void] }
+        expires_at: { type: string, format: date-time }
+        pet_type: { type: string, nullable: true, description: The caller's own pet. }
+        member_count: { type: integer, minimum: 1 }
+        capacity: { type: integer, minimum: 1 }
+        member_pets:
+          type: array
+          description: Pets of the seated members, for drawing who is already in.
+          items: { type: string }
     DecorList:
       type: object
       required: [energy_total, next_threshold, items]
