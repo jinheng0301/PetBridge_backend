@@ -1,4 +1,4 @@
-// Command worker runs the asynq translation and polish worker and the compensating sweep.
+// Command worker runs the asynq translation, polish and push worker and the compensating sweep.
 package main
 
 import (
@@ -19,6 +19,7 @@ import (
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
 	"github.com/jinheng0301/petbridge/internal/platform/logid"
 	"github.com/jinheng0301/petbridge/internal/platform/metrics"
+	"github.com/jinheng0301/petbridge/internal/platform/pushstore"
 	"github.com/jinheng0301/petbridge/internal/platform/queue"
 	"github.com/jinheng0301/petbridge/internal/platform/realtime"
 	pbredis "github.com/jinheng0301/petbridge/internal/platform/redis"
@@ -26,6 +27,7 @@ import (
 	"github.com/jinheng0301/petbridge/internal/repository"
 	"github.com/jinheng0301/petbridge/internal/service"
 	"github.com/jinheng0301/petbridge/internal/task"
+	"github.com/jinheng0301/petbridge/pkg/fcm"
 )
 
 func main() {
@@ -111,14 +113,31 @@ func main() {
 		WithModFlags(flags).WithBlocks(blocks)
 	sweep := service.NewSweepService(store, q, time.Now, log).WithPolish(q, polish.GiveUp)
 
+	// Push: FCM when credentials are configured, otherwise pushes are only logged (B7a spec 7.3).
+	var sender fcm.Sender
+	if cfg.FCMCredentialsFile == "" {
+		if cfg.AppEnv == "production" {
+			log.Warn("FCM_CREDENTIALS_FILE is empty: pushes are only logged")
+		}
+		sender = fcm.NewLogSender(log)
+	} else if sender, err = fcm.NewFromFile(ctx, cfg.FCMCredentialsFile, cfg.FCMEndpoint); err != nil {
+		log.Error("fcm credentials unusable", "error", err.Error())
+		os.Exit(1)
+	}
+	pushes := service.NewPushService(repository.NewUserRepo(pool), members, repository.NewCheckinRepo(pool),
+		realtime.NewPresenceStore(rdb, "", rtCfg.PresenceTTL), pushstore.New(rdb, ""), repository.NewDeviceRepo(pool),
+		sender, func(kind, result string) { metrics.Push.WithLabelValues(kind, result).Inc() }, time.Now, log)
+
 	srv := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:    cfg.WorkerConcurrency,
-		Queues:         map[string]int{queue.QueueTranslate: 6, queue.QueuePolish: 3, "default": 1},
+		Queues:         map[string]int{queue.QueueTranslate: 6, queue.QueuePush: 4, queue.QueuePolish: 3, "default": 1},
 		RetryDelayFunc: queue.RetryDelay,
 	})
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(queue.TypeTranslate, task.NewTranslateHandler(translation.Process))
 	mux.HandleFunc(queue.TypePolish, task.NewPolishHandler(polish.Process))
+	mux.HandleFunc(queue.TypePushSend, task.NewPushHandler(pushes.Send))
+	mux.HandleFunc(queue.TypePushWidget, task.NewWidgetHandler(pushes.Widget))
 
 	go safego.Do(log, "metrics", func() { metrics.Serve(ctx, cfg.WorkerMetricsAddr, log) })
 	metrics.RegisterPool(pool)

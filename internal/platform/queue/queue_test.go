@@ -197,7 +197,7 @@ func TestSizes(t *testing.T) {
 		_ = asynq.NewInspectorFromRedisClient(rdb).DeleteTask(QueueTranslate, "translate:"+id)
 	})
 	after, err := sizes()
-	if err != nil || after[QueueTranslate] != before[QueueTranslate]+1 || len(after) != 2 {
+	if err != nil || after[QueueTranslate] != before[QueueTranslate]+1 || len(after) != 3 {
 		t.Fatalf("before %v after %v err %v", before, after, err)
 	}
 

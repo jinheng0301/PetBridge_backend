@@ -1,4 +1,4 @@
-// Package queue is the asynq client that hands translation and polish work to the worker.
+// Package queue is the asynq client that hands translation, polish and push work to the worker.
 package queue
 
 import (
@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/hibiken/asynq"
 	goredis "github.com/redis/go-redis/v9"
+
+	"github.com/jinheng0301/petbridge/internal/model"
 )
 
 const (
@@ -18,7 +21,13 @@ const (
 	QueueTranslate = "translate"
 	TypePolish     = "polish"
 	QueuePolish    = "polish"
+	TypePushSend   = "push:send"
+	TypePushWidget = "push:widget"
+	QueuePush      = "push"
 	maxRetry       = 2
+
+	pushTimeout   = 10 * time.Second
+	pushRetention = 10 * time.Minute
 )
 
 // TranslatePayload is the task body. It carries only the id, never text.
@@ -81,6 +90,40 @@ func (q *Queue) EnqueuePolish(ctx context.Context, deliveryID, dedupe string) er
 	return nil
 }
 
+// EnqueuePush adds one notification job under taskID. A task with the same
+// id still kept by asynq counts as success.
+func (q *Queue) EnqueuePush(ctx context.Context, j model.PushJob, taskID string) error {
+	payload, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	return q.enqueuePush(ctx, asynq.NewTask(TypePushSend, payload), taskID)
+}
+
+// EnqueueWidget adds one widget-refresh job under taskID; a zero at runs it
+// now, otherwise at that time.
+func (q *Queue) EnqueueWidget(ctx context.Context, j model.WidgetJob, taskID string, at time.Time) error {
+	payload, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	var opts []asynq.Option
+	if !at.IsZero() {
+		opts = append(opts, asynq.ProcessAt(at))
+	}
+	return q.enqueuePush(ctx, asynq.NewTask(TypePushWidget, payload), taskID, opts...)
+}
+
+func (q *Queue) enqueuePush(ctx context.Context, t *asynq.Task, taskID string, extra ...asynq.Option) error {
+	opts := append([]asynq.Option{asynq.TaskID(taskID), asynq.Queue(QueuePush), asynq.MaxRetry(maxRetry),
+		asynq.Timeout(pushTimeout), asynq.Retention(pushRetention)}, extra...)
+	_, err := q.c.EnqueueContext(ctx, t, opts...)
+	if err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
+		return fmt.Errorf("queue: enqueue %s: %w", t.Type(), err)
+	}
+	return nil
+}
+
 // ServerRedisOpt builds the asynq server's connection options from the
 // process's go-redis client, so the worker reads exactly the address,
 // credentials, DB and TLS the api's go-redis parsed from REDIS_URL. The server
@@ -93,7 +136,14 @@ func ServerRedisOpt(rdb *goredis.Client) asynq.RedisClientOpt {
 
 // RetryDelay is the asynq RetryDelayFunc. n is the number of earlier retries
 // (asynq passes msg.Retried: 0 for the first retry): 15s first, 60s after.
-func RetryDelay(n int, _ error, _ *asynq.Task) time.Duration {
+// Push tasks retry sooner (10s, then 30s): a late notification is worth little.
+func RetryDelay(n int, _ error, t *asynq.Task) time.Duration {
+	if t != nil && strings.HasPrefix(t.Type(), "push:") {
+		if n <= 0 {
+			return 10 * time.Second
+		}
+		return 30 * time.Second
+	}
 	if n <= 0 {
 		return 15 * time.Second
 	}
@@ -107,7 +157,7 @@ func (q *Queue) Close() error { return nil }
 // Sizes returns a function reporting how many tasks each queue holds (pending,
 // active, scheduled and retrying). A queue nothing was ever put in counts 0.
 func Sizes(rdb *goredis.Client) func() (map[string]int, error) {
-	return sizes(rdb, QueueTranslate, QueuePolish)
+	return sizes(rdb, QueueTranslate, QueuePolish, QueuePush)
 }
 
 func sizes(rdb *goredis.Client, names ...string) func() (map[string]int, error) {

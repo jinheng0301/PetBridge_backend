@@ -1,0 +1,91 @@
+package service
+
+import (
+	"strings"
+	"time"
+)
+
+// Push kinds (B7a spec 6.1). They are also the FCM data "type".
+const (
+	PushMessage      = "message"
+	PushMemberJoined = "member_joined"
+	PushKicked       = "kicked"
+	PushDissolved    = "dissolved"
+	PushCodeVoid     = "code_void"
+	PushCheckinNudge = "checkin_nudge"
+
+	// PushDailyLimit is how many notifications one user gets per local day.
+	PushDailyLimit = 10
+)
+
+// InQuietHours reports whether now is in [23:00, 08:00) local time in tz.
+// A missing or unknown zone means UTC, as for LocalDayBounds.
+func InQuietHours(now time.Time, tz *string) bool {
+	h := now.In(loadZone(tz)).Hour()
+	return h >= 23 || h < 8
+}
+
+// PushLang picks the notification language: the device's locale, else the
+// user's native language, else English.
+func PushLang(deviceLocale, nativeLang *string) string {
+	for _, l := range []*string{deviceLocale, nativeLang} {
+		if l != nil && uiLangs[*l] {
+			return *l
+		}
+	}
+	return "en"
+}
+
+// pushCopy is spec 7.1; {name} is the actor's nickname. dissolved shares kicked's sentence.
+var pushCopy = map[string]map[string]string{
+	"zh-Hans": {
+		PushMessage:      "{name} 给你寄来一封信 ✉️",
+		PushMemberJoined: "{name} 进了小屋 🏠",
+		PushKicked:       "你已离开该小屋",
+		PushCodeVoid:     "小屋已满，你的邀请码已失效",
+		PushCheckinNudge: "{name} 打卡了，一起来吧 ✨",
+	},
+	"zh-Hant": {
+		PushMessage:      "{name} 寄給你一封信 ✉️",
+		PushMemberJoined: "{name} 進了小屋 🏠",
+		PushKicked:       "你已離開該小屋",
+		PushCodeVoid:     "小屋已滿，你的邀請碼已失效",
+		PushCheckinNudge: "{name} 打卡了，一起來吧 ✨",
+	},
+	"ja": {
+		PushMessage:      "{name}さんから手紙が届いたよ ✉️",
+		PushMemberJoined: "{name}さんが小屋に来たよ 🏠",
+		PushKicked:       "小屋から退出しました",
+		PushCodeVoid:     "小屋が満員になり、招待コードは無効になりました",
+		PushCheckinNudge: "{name}さんがチェックインしたよ。一緒にしよう ✨",
+	},
+	"ko": {
+		PushMessage:      "{name}님이 편지를 보냈어요 ✉️",
+		PushMemberJoined: "{name}님이 오두막에 들어왔어요 🏠",
+		PushKicked:       "오두막에서 나왔어요",
+		PushCodeVoid:     "오두막이 가득 차서 초대 코드가 만료됐어요",
+		PushCheckinNudge: "{name}님이 출석했어요. 같이 해요 ✨",
+	},
+	"en": {
+		PushMessage:      "{name} sent you a letter ✉️",
+		PushMemberJoined: "{name} joined your cabin 🏠",
+		PushKicked:       "You've left the cabin",
+		PushCodeVoid:     "The cabin is full, so your invite code no longer works",
+		PushCheckinNudge: "{name} checked in. Come join them ✨",
+	},
+}
+
+// pushNoName stands in for a missing nickname.
+var pushNoName = map[string]string{"zh-Hans": "搭子", "zh-Hant": "搭子", "ja": "なかま", "ko": "친구", "en": "A friend"}
+
+// PushText is the notification body for kind in lang (one of the five UI
+// languages). An unknown kind or language gives "".
+func PushText(kind, lang, name string) string {
+	if kind == PushDissolved {
+		kind = PushKicked
+	}
+	if name == "" {
+		name = pushNoName[lang]
+	}
+	return strings.ReplaceAll(pushCopy[lang][kind], "{name}", name)
+}

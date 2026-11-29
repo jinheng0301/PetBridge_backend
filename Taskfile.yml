@@ -31,7 +31,7 @@ tasks:
       - go run ./cmd/api
 
   worker:
-    desc: Run the translation worker
+    desc: Run the worker (translation, polish, push)
     cmds:
       - go run ./cmd/worker
 

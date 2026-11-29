@@ -7,14 +7,19 @@ import "time"
 // The next midnight is built from calendar fields, not now+24h, so days with a
 // daylight-saving shift are 23 or 25 hours long.
 func LocalDayBounds(now time.Time, tz *string) (from, to time.Time) {
-	loc := time.UTC
-	if tz != nil && *tz != "" {
-		if l, err := time.LoadLocation(*tz); err == nil {
-			loc = l
-		}
-	}
+	loc := loadZone(tz)
 	y, m, d := now.In(loc).Date()
 	return startOfDay(y, m, d, loc), startOfDay(y, m, d+1, loc)
+}
+
+// loadZone is the IANA zone tz, or UTC when it is missing or unknown.
+func loadZone(tz *string) *time.Location {
+	if tz != nil && *tz != "" {
+		if l, err := time.LoadLocation(*tz); err == nil {
+			return l
+		}
+	}
+	return time.UTC
 }
 
 // startOfDay is the first instant of a calendar day in loc. Where clocks skip

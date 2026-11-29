@@ -60,6 +60,8 @@ type Config struct {
 	AIDailyBudgetMicros     int64    // AI_DAILY_BUDGET_USD in millionths of a dollar; > 0
 	WorkerConcurrency       int      // 1..100
 	GoogleClientID          string   // OAuth Web client ID; empty keeps Google login not configured
+	FCMCredentialsFile      string   // FCM_CREDENTIALS_FILE: service-account JSON; empty = pushes are only logged
+	FCMEndpoint             string   // FCM_ENDPOINT: FCM API host; tests point it at a fake server
 	MinAppVersion           string   // sent in the WebSocket hello as min_app_version
 	TrustedProxies          []string // IPs or CIDRs whose X-Forwarded-For is believed; empty trusts none
 	RedisAllowPlaintext     bool     // REDIS_ALLOW_PLAINTEXT: accept redis:// outside local (private network)
@@ -113,13 +115,15 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 
 	c := &Config{
-		AppEnv:         required("APP_ENV"), // no default: a missing value must not silently relax checks
-		LogLevel:       get("LOG_LEVEL", "info"),
-		AIProvider:     get("AI_PROVIDER", "fake"),
-		DatabaseURL:    required("DATABASE_URL"),
-		RedisURL:       required("REDIS_URL"),
-		JWTSigningKey:  required("JWT_SIGNING_KEY"),
-		GoogleClientID: get("GOOGLE_CLIENT_ID", ""),
+		AppEnv:             required("APP_ENV"), // no default: a missing value must not silently relax checks
+		LogLevel:           get("LOG_LEVEL", "info"),
+		AIProvider:         get("AI_PROVIDER", "fake"),
+		DatabaseURL:        required("DATABASE_URL"),
+		RedisURL:           required("REDIS_URL"),
+		JWTSigningKey:      required("JWT_SIGNING_KEY"),
+		GoogleClientID:     get("GOOGLE_CLIENT_ID", ""),
+		FCMCredentialsFile: get("FCM_CREDENTIALS_FILE", ""),
+		FCMEndpoint:        get("FCM_ENDPOINT", "https://fcm.googleapis.com"),
 	}
 	if c.AppEnv != "" {
 		oneOf("APP_ENV", c.AppEnv, "local", "staging", "production")

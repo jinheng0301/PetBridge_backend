@@ -29,6 +29,7 @@ var (
 	Rejected     = counter("petbridge_rejected_total", "Requests refused or cut by overload protection.", "reason")
 	RateLimited  = counter("petbridge_ratelimited_total", "Requests over a rate limit.", "name")
 	Join         = counter("petbridge_join_total", "Join-by-code attempts by outcome.", "result")
+	Push         = counter("petbridge_push_total", "Push and widget-refresh jobs by outcome.", "kind", "result")
 
 	RedisBreakerOpen = gauge("petbridge_redis_breaker_open", "1 while Redis calls are cut off.")
 

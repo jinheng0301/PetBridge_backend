@@ -219,3 +219,20 @@ type DeviceStore interface {
 	// ReleaseInstall drops other accounts' registrations of installID (a login on a shared phone).
 	ReleaseInstall(ctx context.Context, userID, installID string) error
 }
+
+// PushGate holds the Redis-side once-only and counting rules of push (B7a spec 6.3, 8.1).
+type PushGate interface {
+	// Merge is true for the first notification to userID about roomID in the 5-minute window.
+	Merge(ctx context.Context, userID, roomID string) (first bool, err error)
+	// NudgeOnce is true for the first check-in reminder to userID about roomID on localDay.
+	NudgeOnce(ctx context.Context, userID, roomID, localDay string) (first bool, err error)
+	// CountDaily counts one more notification to userID on localDay and returns the new total.
+	CountDaily(ctx context.Context, userID, localDay string) (n int64, err error)
+	// WidgetWindow opens the 5-minute widget-refresh window; when one is already
+	// open, first is false and endsAt is when it closes.
+	WidgetWindow(ctx context.Context, userID, roomID string, now time.Time) (first bool, endsAt time.Time, err error)
+	// MarkGated records that task taskID passed the merge, once-a-day and daily-count steps;
+	// Gated tells a retry of that task to skip them (they already counted it).
+	MarkGated(ctx context.Context, taskID string) error
+	Gated(ctx context.Context, taskID string) (bool, error)
+}
