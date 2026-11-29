@@ -87,7 +87,7 @@ func (s *JoinService) Join(ctx context.Context, userID, ip, rawCode string) (mod
 	if d := s.guard.Cooldown(ctx, userID); d > 0 {
 		return model.JoinResult{}, &CooldownError{RetryAfter: d}
 	}
-	if ok, retry := s.guard.Allow(ctx, ip); !ok {
+	if ok, retry := s.guard.Allow(ctx, userID, ip); !ok {
 		return model.JoinResult{}, &RateLimitedError{RetryAfter: retry}
 	}
 	code, wellFormed := NormalizeCode(rawCode)
@@ -103,7 +103,7 @@ func (s *JoinService) Join(ctx context.Context, userID, ip, rawCode string) (mod
 	post := context.WithoutCancel(ctx)
 	if err != nil {
 		if errors.Is(err, ErrCodeInvalid) {
-			s.guard.RecordFailure(post, userID)
+			s.guard.RecordFailure(post, userID, ip)
 		}
 		return model.JoinResult{}, err
 	}

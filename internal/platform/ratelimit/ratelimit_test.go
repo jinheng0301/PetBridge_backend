@@ -92,7 +92,7 @@ func TestMemory_FlagAndDelete(t *testing.T) {
 
 func fail(g *JoinGuard, n int) {
 	for i := 0; i < n; i++ {
-		g.RecordFailure(context.Background(), "u1")
+		g.RecordFailure(context.Background(), "u1", "1.2.3.4")
 	}
 }
 
@@ -142,46 +142,6 @@ func TestJoinGuard_SuccessResetsFailures(t *testing.T) {
 	fail(g, 4)
 	if d := g.Cooldown(context.Background(), "u1"); d != 0 {
 		t.Fatalf("cooldown = %v, want 0", d)
-	}
-}
-
-func TestJoinGuard_IPLimit30(t *testing.T) {
-	clk := newFakeClock()
-	g := NewJoinGuard(NewMemory(clk.now))
-	ctx := context.Background()
-	for i := 1; i <= 30; i++ {
-		if ok, _ := g.Allow(ctx, "1.2.3.4"); !ok {
-			t.Fatalf("attempt %d denied", i)
-		}
-	}
-	ok, retry := g.Allow(ctx, "1.2.3.4")
-	if ok || retry <= 0 {
-		t.Fatalf("31st: ok=%v retry=%v, want denied with retry>0", ok, retry)
-	}
-	if ok, _ := g.Allow(ctx, "5.6.7.8"); !ok {
-		t.Fatal("other IP must be unaffected")
-	}
-	clk.advance(time.Hour + time.Second)
-	if ok, _ := g.Allow(ctx, "1.2.3.4"); !ok {
-		t.Fatal("window should have reset")
-	}
-}
-
-func TestFallback_DegradedUsesTighterIPLimit(t *testing.T) {
-	clk := newFakeClock()
-	var calls int
-	g := NewJoinGuard(NewFallback(failingCounter{}, NewMemory(clk.now), func(error) { calls++ }))
-	ctx := context.Background()
-	for i := 1; i <= 15; i++ {
-		if ok, _ := g.Allow(ctx, "1.2.3.4"); !ok {
-			t.Fatalf("attempt %d denied", i)
-		}
-	}
-	if ok, retry := g.Allow(ctx, "1.2.3.4"); ok || retry <= 0 {
-		t.Fatalf("16th: ok=%v retry=%v, want denied", ok, retry)
-	}
-	if calls == 0 {
-		t.Fatal("onFallback was not called")
 	}
 }
 

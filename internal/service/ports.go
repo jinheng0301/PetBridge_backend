@@ -104,8 +104,8 @@ type BanStore interface {
 // JoinGuard applies the join-by-code limits (design 5.3); ratelimit.JoinGuard implements it.
 type JoinGuard interface {
 	Cooldown(ctx context.Context, userID string) time.Duration
-	Allow(ctx context.Context, ip string) (bool, time.Duration)
-	RecordFailure(ctx context.Context, userID string)
+	Allow(ctx context.Context, userID, ip string) (bool, time.Duration)
+	RecordFailure(ctx context.Context, userID, ip string)
 	RecordSuccess(ctx context.Context, userID string)
 }
 

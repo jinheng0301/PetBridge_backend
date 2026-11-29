@@ -41,14 +41,14 @@ func (g *fakeGuard) Cooldown(context.Context, string) time.Duration {
 	return g.cooldown
 }
 
-func (g *fakeGuard) Allow(context.Context, string) (bool, time.Duration) {
+func (g *fakeGuard) Allow(context.Context, string, string) (bool, time.Duration) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.allowCalls++
 	return !g.deny, g.retryAfter
 }
 
-func (g *fakeGuard) RecordFailure(ctx context.Context, _ string) {
+func (g *fakeGuard) RecordFailure(ctx context.Context, _, _ string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.failures++
