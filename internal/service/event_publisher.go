@@ -8,6 +8,7 @@ import (
 	"maps"
 
 	"github.com/jinheng0301/petbridge/internal/model"
+	"github.com/jinheng0301/petbridge/internal/platform/safego"
 )
 
 // EventPublisher is the production Publisher (backend TRD 7.3). Room state
@@ -109,8 +110,11 @@ func (p *EventPublisher) Run(ctx context.Context) {
 		// One bad message must not kill the subscriber goroutine, which runs
 		// outside any request recovery and would take the process down.
 		defer func() {
-			if r := recover(); r != nil && p.log != nil {
-				p.log.Error("realtime event delivery panicked", "panic", fmt.Sprint(r))
+			if r := recover(); r != nil {
+				safego.OnPanic("realtime")
+				if p.log != nil {
+					p.log.Error("realtime event delivery panicked", "panic", fmt.Sprint(r))
+				}
 			}
 		}()
 		var env envelope
@@ -119,6 +123,6 @@ func (p *EventPublisher) Run(ctx context.Context) {
 		}
 		p.hub.Deliver(Event{Type: env.Type, Kind: env.Kind, RoomID: env.RoomID, To: env.To, Data: env.Data}, env.Seq)
 	}, func() {
-		p.hub.Broadcast(model.Frame{T: model.FrameResync})
+		safego.Do(p.log, "realtime", func() { p.hub.Broadcast(model.Frame{T: model.FrameResync}) })
 	})
 }

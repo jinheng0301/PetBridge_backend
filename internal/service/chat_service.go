@@ -30,6 +30,11 @@ const noticeDailyLimit = 10
 // the send request; past it the message is translated inline instead.
 const enqueueTimeout = 1 * time.Second
 
+// afterCommitTimeout bounds what follows a stored message. It does not depend
+// on the request's own deadline: a retry of a stored message publishes nothing,
+// so events dropped here would never be sent.
+const afterCommitTimeout = 5 * time.Second
+
 var clientMsgIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // SendInput is the body of POST /rooms/{id}/messages. Polish (text only) asks
@@ -243,6 +248,8 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		}
 		return views.Sender, nil
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), afterCommitTimeout)
+	defer cancel()
 	if res.Verdict == ModReview {
 		f := newFlag(model.StageOutgoing, res, userID)
 		f.RoomID, f.MessageID = &roomID, &m.ID
@@ -251,6 +258,7 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 
 	views, err := s.msgs.ViewsOf(ctx, m.ID)
 	if err != nil {
+		s.startTranslation(ctx, m.ID, ds) // nothing to publish, but do not leave it to the sweep
 		return model.MessageView{}, fmt.Errorf("message views: %w", err)
 	}
 	for _, r := range receivers {
@@ -260,17 +268,7 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 	}
 	s.pub.Publish(ctx, messageEvent(EventMessageNew, views.Sender, userID))
 
-	if hasPending(ds) {
-		ectx, cancel := context.WithTimeout(ctx, enqueueTimeout)
-		err := s.q.EnqueueTranslate(ectx, m.ID, "")
-		cancel()
-		if err != nil {
-			if !s.inline.TryRun(m.ID) {
-				s.log.Warn("translation left for the sweep: enqueue failed and inline pool full",
-					"message_id", m.ID, "err", err)
-			}
-		}
-	}
+	s.startTranslation(ctx, m.ID, ds)
 	if polishOn {
 		for _, r := range receivers {
 			if v, ok := views.Receivers[r.UserID]; ok && v.Delivery != nil &&
@@ -280,6 +278,21 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		}
 	}
 	return views.Sender, nil
+}
+
+// startTranslation queues the message when a delivery needs AI, or translates
+// it in this process when the queue is unavailable.
+func (s *ChatService) startTranslation(ctx context.Context, messageID string, ds []model.NewDelivery) {
+	if !hasPending(ds) {
+		return
+	}
+	ectx, cancel := context.WithTimeout(ctx, enqueueTimeout)
+	err := s.q.EnqueueTranslate(ectx, messageID, "")
+	cancel()
+	if err != nil && !s.inline.TryRun(messageID) {
+		s.log.Warn("translation left for the sweep: enqueue failed and inline pool full",
+			"message_id", messageID, "err", err)
+	}
 }
 
 // dropBlocked removes the receivers that have a block with the sender in either direction.

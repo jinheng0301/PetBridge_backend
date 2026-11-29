@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"time"
 
 	"github.com/jinheng0301/petbridge/internal/model"
 	"github.com/jinheng0301/petbridge/pkg/wordfilter"
@@ -61,14 +62,19 @@ func newFlag(stage string, res ModResult, userID string) model.ModFlag {
 	return model.ModFlag{Stage: stage, Verdict: verdictStatus(res.Verdict), Source: res.Source, Terms: res.Terms, UserID: userID}
 }
 
+// flagWriteTimeout is a var only so tests can shorten it.
+var flagWriteTimeout = 3 * time.Second
+
 // recordFlag writes one review-queue row (spec 5.3). The verdict itself is
 // already stored elsewhere, so a failed write is only logged, and the write
-// outlives a cancelled request. flags == nil writes nothing.
+// outlives a cancelled request, though not by long. flags == nil writes nothing.
 func recordFlag(ctx context.Context, flags ModFlagStore, log *slog.Logger, f model.ModFlag) {
 	if flags == nil {
 		return
 	}
-	if err := flags.Insert(context.WithoutCancel(ctx), f); err != nil {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flagWriteTimeout)
+	defer cancel()
+	if err := flags.Insert(ctx, f); err != nil {
 		log.Warn("mod flag write failed", "stage", f.Stage, "verdict", f.Verdict, "err", err)
 	}
 }

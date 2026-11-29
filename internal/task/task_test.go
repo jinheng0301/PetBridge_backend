@@ -81,3 +81,25 @@ func TestPolishHandler(t *testing.T) {
 		}
 	}
 }
+
+func TestRunSweeper_PanicDoesNotStopLoop(t *testing.T) {
+	var n atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		RunSweeper(ctx, 5*time.Millisecond, func(context.Context) (int, error) {
+			n.Add(1)
+			panic("boom")
+		}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for n.Load() < 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("sweep ran %d times", n.Load())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	<-done
+}

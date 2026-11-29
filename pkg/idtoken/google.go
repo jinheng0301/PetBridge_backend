@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -33,8 +32,11 @@ const (
 	// minForcedRefetch bounds how often an unknown kid may trigger a JWKS
 	// download, so random kids cannot turn logins into a fetch storm.
 	minForcedRefetch = 30 * time.Second
-	clockLeeway      = 30 * time.Second
-	maxJWKSBody      = 1 << 20
+	// fetchRetryAfter is how long a failed download is taken as the answer, so
+	// that everyone waiting for it does not repeat it in turn.
+	fetchRetryAfter = 5 * time.Second
+	clockLeeway     = 30 * time.Second
+	maxJWKSBody     = 1 << 20
 )
 
 var googleIssuers = map[string]bool{
@@ -49,10 +51,11 @@ type GoogleVerifier struct {
 	client   *http.Client
 	now      func() time.Time
 
-	mu        sync.Mutex
+	lock      chan struct{} // holds one token: a mutex a caller can stop waiting for
 	keys      map[string]*rsa.PublicKey
 	expiresAt time.Time
 	fetchedAt time.Time
+	failedAt  time.Time // last failed download that was not the caller's doing
 }
 
 // GoogleOption customises a GoogleVerifier.
@@ -74,6 +77,7 @@ func NewGoogleVerifier(clientID string, opts ...GoogleOption) *GoogleVerifier {
 		jwksURL:  defaultGoogleJWKSURL,
 		client:   &http.Client{Timeout: jwksFetchTimeout},
 		now:      time.Now,
+		lock:     make(chan struct{}, 1),
 	}
 	for _, o := range opts {
 		o(v)
@@ -119,8 +123,12 @@ func (v *GoogleVerifier) Verify(ctx context.Context, idToken string) (string, er
 // key returns the public key for kid, refreshing the cached JWKS when it has
 // expired or, at most once per minForcedRefetch, when kid is unknown.
 func (v *GoogleVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
+	select {
+	case v.lock <- struct{}{}:
+		defer func() { <-v.lock }()
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, ctx.Err())
+	}
 
 	now := v.now()
 	if v.keys == nil || !now.Before(v.expiresAt) {
@@ -143,8 +151,22 @@ func (v *GoogleVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey, e
 	return nil, fmt.Errorf("unknown kid %q", kid)
 }
 
-// refresh downloads the JWKS. Callers hold v.mu.
+// refresh downloads the JWKS, unless that just failed. Callers hold v.lock.
 func (v *GoogleVerifier) refresh(ctx context.Context, now time.Time) error {
+	if !v.failedAt.IsZero() && now.Sub(v.failedAt) < fetchRetryAfter {
+		return fmt.Errorf("%w: failed a moment ago", ErrUnavailable)
+	}
+	err := v.download(ctx, now)
+	switch {
+	case err == nil:
+		v.failedAt = time.Time{}
+	case ctx.Err() == nil: // a caller that gave up says nothing about Google
+		v.failedAt = now
+	}
+	return err
+}
+
+func (v *GoogleVerifier) download(ctx context.Context, now time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, jwksFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.jwksURL, nil)

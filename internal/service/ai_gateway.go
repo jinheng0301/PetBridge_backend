@@ -40,6 +40,9 @@ type GatewayConfig struct {
 	// Prices are configured per-model prices (model name -> micro-USD per
 	// million tokens), consulted before llm's built-in table.
 	Prices map[string]llm.Price
+	// OnCall (may be nil) hears every provider call, and each request answered
+	// without one (provider "none": cached, budget). op is translate or polish.
+	OnCall func(provider, op, result string, d time.Duration)
 }
 
 // AIOutcome is one gateway call's result. It is valid even when err != nil:
@@ -181,7 +184,7 @@ func normalizeForCache(s string) string {
 // Translate runs the chain. A cache hit is served even over budget (it costs
 // nothing); a miss is refused once the day's spend reaches 2x the budget.
 func (g *AIGateway) Translate(ctx context.Context, req llm.TranslateRequest) (AIOutcome, error) {
-	return g.run(ctx, TranslateCacheKey(req), translateCacheTTL, 2*g.cfg.DailyBudgetMicros, g.cfg.TranslateTimeout,
+	return g.run(ctx, "translate", TranslateCacheKey(req), translateCacheTTL, 2*g.cfg.DailyBudgetMicros, g.cfg.TranslateTimeout,
 		func(ctx context.Context, p llm.Provider) (llm.Result, error) { return p.Translate(ctx, req) }, nil)
 }
 
@@ -190,16 +193,17 @@ func (g *AIGateway) Translate(ctx context.Context, req llm.TranslateRequest) (AI
 // for, not cached, and not retried on the next provider.
 func (g *AIGateway) Polish(ctx context.Context, req llm.PolishRequest) (AIOutcome, error) {
 	check := func(res llm.Result) string { return llm.CheckPolish(req.Text, res.Text, req.Tier) }
-	return g.run(ctx, PolishCacheKey(req), polishCacheTTL, g.cfg.DailyBudgetMicros, g.cfg.PolishTimeout,
+	return g.run(ctx, "polish", PolishCacheKey(req), polishCacheTTL, g.cfg.DailyBudgetMicros, g.cfg.PolishTimeout,
 		func(ctx context.Context, p llm.Provider) (llm.Result, error) { return p.Polish(ctx, req) }, check)
 }
 
 type providerCall func(ctx context.Context, p llm.Provider) (llm.Result, error)
 
-func (g *AIGateway) run(ctx context.Context, key string, ttl time.Duration, limit int64, timeout time.Duration,
+func (g *AIGateway) run(ctx context.Context, op, key string, ttl time.Duration, limit int64, timeout time.Duration,
 	do providerCall, check func(llm.Result) string) (AIOutcome, error) {
 	if v, ok, err := g.cache.Get(ctx, key); err == nil && ok {
 		if e, ok := decodeCacheEntry(v); ok {
+			g.onCall("none", op, "cached", 0)
 			return AIOutcome{Text: e.T, Risk: e.R, Cached: true}, nil
 		}
 	}
@@ -209,6 +213,7 @@ func (g *AIGateway) run(ctx context.Context, key string, ttl time.Duration, limi
 		total = 0
 	}
 	if total >= limit {
+		g.onCall("none", op, "budget", 0)
 		return AIOutcome{}, ErrAIBudgetExceeded
 	}
 
@@ -224,7 +229,9 @@ func (g *AIGateway) run(ctx context.Context, key string, ttl time.Duration, limi
 		if err := ctx.Err(); err != nil {
 			return AIOutcome{}, err
 		}
+		start := time.Now()
 		res, err := g.call(ctx, l, timeout, do)
+		g.onCall(l.p.Name(), op, callResult(ctx, err), time.Since(start))
 		if err == nil {
 			out := AIOutcome{Text: res.Text, Risk: res.Risk, Provider: l.p.Name(), Model: res.Model,
 				Calls: 1, Usage: res.Usage, CostMicros: g.costMicros(l.p.Name(), res)}
@@ -278,7 +285,25 @@ func (g *AIGateway) call(ctx context.Context, l gatewayLink, timeout time.Durati
 	})
 }
 
-// meter_ adds the cost; it outlives the caller (the money is spent once the
+func (g *AIGateway) onCall(provider, op, result string, d time.Duration) {
+	if g.cfg.OnCall != nil {
+		g.cfg.OnCall(provider, op, result, d)
+	}
+}
+
+// callResult is errorClass plus the outcomes that are not provider errors.
+func callResult(ctx context.Context, err error) string {
+	switch {
+	case err == nil:
+		return "ok"
+	case ctx.Err() != nil:
+		return "canceled"
+	default:
+		return errorClass(err)
+	}
+}
+
+// addCost adds the cost; it outlives the caller (the money is spent once the
 // provider answered).
 func (g *AIGateway) addCost(ctx context.Context, day string, micros int64) {
 	if micros <= 0 {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jinheng0301/petbridge/internal/model"
+	"github.com/jinheng0301/petbridge/internal/platform/safego"
 	"github.com/jinheng0301/petbridge/pkg/llm"
 )
 
@@ -317,6 +318,7 @@ func (p *InlinePool) TryRun(messageID string) bool {
 		defer func() { <-p.sem }()
 		defer func() {
 			if r := recover(); r != nil {
+				safego.OnPanic("inline_translation")
 				p.log.Error("inline translation panicked", "message_id", messageID, "panic", fmt.Sprint(r))
 			}
 		}()

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jinheng0301/petbridge/internal/model"
+	"github.com/jinheng0301/petbridge/internal/platform/safego"
 )
 
 // PresenceService decides when a user goes online or offline and tells their
@@ -98,7 +99,7 @@ func (p *PresenceService) RunSweeper(ctx context.Context, interval time.Duration
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			p.Sweep(ctx)
+			safego.Do(nil, "presence_sweep", func() { p.Sweep(ctx) })
 		}
 	}
 }

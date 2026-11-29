@@ -4,6 +4,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -29,8 +30,13 @@ type TxManager struct{ pool *pgxpool.Pool }
 
 func NewTxManager(pool *pgxpool.Pool) *TxManager { return &TxManager{pool: pool} }
 
+// commitTimeout bounds a commit, which does not depend on the caller's time.
+const commitTimeout = 5 * time.Second
+
 // WithTx runs fn in a transaction. fn returning an error rolls back and
-// returns that error; fn returning nil commits.
+// returns that error; fn returning nil commits, even if ctx has ended by then:
+// were the commit cut off, the server may have committed while the caller sees
+// an error and drops the events that belong to it.
 func (m *TxManager) WithTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	tx, err := m.pool.Begin(ctx)
 	if err != nil {
@@ -40,7 +46,9 @@ func (m *TxManager) WithTx(ctx context.Context, fn func(ctx context.Context) err
 	if err := fn(context.WithValue(ctx, txKey{}, tx)); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
+	defer cancel()
+	return tx.Commit(cctx)
 }
 
 // conn returns the transaction in ctx, or the pool when there is none.
