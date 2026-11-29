@@ -31,6 +31,16 @@ Redis 不是系统服务，**重启电脑后需要重新执行 `task up`**。
 | `task down` | 停掉 Redis |
 | `task modctl -- whois <哈希>` | 由日志里的 `user_id` 哈希反查用户 |
 
+## 推送与真机联调（B7a）
+
+- 推送由 worker 发出：另开终端运行 `task worker`。没配 `FCM_CREDENTIALS_FILE` 时只打日志（`push not sent: fcm not configured`）。
+- 要在手机上看到真通知（安卓）：
+  1. 在 Firebase 控制台新建项目，添加 Android 应用（包名与 Flutter 工程一致），把 `google-services.json` 交给前端。
+  2. 项目设置 → 服务账号 → 生成新的私钥，把 JSON 文件放在**仓库外**。
+  3. `.env` 里填 `FCM_CREDENTIALS_FILE=<该文件的完整路径>`，重启 worker。
+- 手机与电脑连同一个 Wi-Fi：`.env` 设 `APP_HOST=0.0.0.0`，Windows 防火墙放行 8090，前端 base URL 用电脑的局域网 IP。
+- iPhone 还需要 Apple 开发者账号的 APNs 密钥，目前不处理。
+
 ## 部署必填（非 local）
 
 - `TRUSTED_PROXIES`：反向代理的 IP 或 CIDR，直接对外写 `none`。漏填拒绝启动。

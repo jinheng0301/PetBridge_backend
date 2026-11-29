@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.17（草案，待自评审）<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
-| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.13》 |
-| 配套文档 | 《前端 TRD（Flutter）v1.15》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
+| 版本 | v1.18（草案，待自评审）<br>• v1.18 较 v1.17：B7a 触达落地：设备登记 `PUT /devices/current`（迁移 0008，登出清这台设备的 token）、FCM HTTP v1 真推送（没配凭据只打日志）、推送规则（在线不推、同屋 5 分钟合并、夜间丢弃、每天 10 条、屏蔽过滤、打卡提醒）、Widget 静默刷新与 `GET /widget/snapshot`、`GET /codes/{code}/share-card`、新错误码 `CODE_NOT_FOUND`；B7 拆为 B7a / B7b，已读继续延后；对齐 PRD v1.14。<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
+| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.14》 |
+| 配套文档 | 《前端 TRD（Flutter）v1.16》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
 | 语言 / 运行时 | Go 1.26（以 `go.mod` 为准；v1.17 起不低于 1.26.11，修复 1.26.2 标准库的已知漏洞） |
 | 开发模式 | **单人全栈开发**，所有选型以“一个人能长期维护”为第一约束 |
 | 目标区域 | 日本东京区域起步（覆盖 JP / KR / TW 延迟；中国大陆暂不首发） |
@@ -318,7 +318,7 @@ sequenceDiagram
 - **AI 网关与业务解耦**：`chat_service` 只依赖 `Translator` / `Polisher` 两个接口，不知道背后是哪家模型、是否命中缓存、是否已降级；换供应商、调提示词版本只改 `ai_gateway` 与 `pkg/llm`，不触及聊天流程（详见第 10 章）。
 - **实时分发与业务解耦**：业务代码只调用 `Publisher.Publish(event)`，不感知当前有几个 api 节点、目标用户连在哪台——这是“单节点起步、加节点零改动”的关键（原则 4）。
 - **审核与业务解耦**：本地词库（Aho-Corasick，`pkg/wordfilter`）与外部审核 API 都封装在 `moderation_service` 的 `Moderator` 接口后面，`chat_service` 只拿到“通过 / 拒绝 / 标记待审”三种结果。v1.14：MVP 的实现是 `WordlistModerator`（本地词库 + 模型 `risk`，见 7.9）；外部审核 API 以后作为新的 `Moderator` 实现接入，调用方不用改。
-- **推送策略与 FCM 解耦**：推送时机、合并与免打扰规则在 `push_service`，FCM 调用细节在 `pkg/fcm`。
+- **推送策略与 FCM 解耦**：推送时机、合并与免打扰规则在 `push_service`（v1.18：入队在 api 的 `push_dispatcher`，Redis 键在 `internal/platform/pushstore`），FCM 调用细节在 `pkg/fcm`。
 
 ---
 
@@ -380,7 +380,10 @@ petbridge/
 │   │   ├── modwords/                  # 五语种种子词库（go:embed 打进二进制，v1.14）
 │   │   ├── block_service.go           # 屏蔽（v1.14）
 │   │   ├── report_service.go          # 举报（v1.14）
-│   │   ├── push_service.go            # 推送策略（时机、合并、免打扰）
+│   │   ├── push_service.go            # worker 侧推送判断与发送（v1.18；在线、夜间、合并、每日上限）
+│   │   ├── push_dispatcher.go         # api 侧：算接收人、过滤屏蔽、入队（v1.18）
+│   │   ├── push_rules.go              # 夜间判断、语言选择、五语种文案（v1.18）
+│   │   ├── widget_service.go          # Widget 快照（v1.18）
 │   │   ├── hub_service.go             # WS Hub：本机连接池、订阅 ws:events、分发
 │   │   ├── presence_service.go        # presence 刷新与状态广播
 │   │   ├── event_publisher.go         # Publisher：房间 seq、写 ws:events 频道、Redis 故障时本机兜底
@@ -470,7 +473,7 @@ petbridge/
 | users | id(uuid), nickname, native\_lang, mbti, pet\_type, age\_band, tz, region, mbti\_changed\_at, status, deleted\_at | pet\_type 由 mbti 映射后落库，保证宠物形象长期稳定 |
 | auth\_identities | provider, subject, user\_id | 唯一键 (provider, subject)，一个用户可绑多种登录方式 |
 | refresh\_tokens | id, user\_id, token\_hash, device\_id, expires\_at, revoked\_at | 只存哈希 |
-| devices | id, user\_id, platform, push\_token, locale, widget\_installed, last\_seen\_at | 推送与 Widget 使用；`widget_installed` 由客户端通过 `PUT /devices/current` 上报，决定是否发送 `widget.refresh` |
+| devices | id, user\_id, install\_id, platform, push\_token, locale, widget\_installed, last\_seen\_at, updated\_at | 推送与 Widget 使用（v1.18，迁移 0008）：`install_id` 是客户端安装标识，等于登录时的 `device_id`；唯一键 (user\_id, install\_id)；`push_token` 非空时全表唯一；`locale` 只存五种 UI 语言之一，否则为 null；`widget_installed` 由 `PUT /devices/current` 上报，决定是否发送 `widget.refresh`；FCM 报 token 失效时置 null |
 | rooms | id, owner\_id, capacity(默认5), member\_count, status(open/full/closed) | 每个用户注册时自动拥有一间“自己的小屋” |
 | room\_members | room\_id, user\_id, seat\_no, role, joined\_at, left\_at, left\_reason(left/kicked/dissolved) | 在席唯一约束见 6.2 |
 | room\_bans | room\_id, user\_id, banned\_by, created\_at | 被房主移除者的黑名单，主键 (room\_id, user\_id)；入房时命中则按 CODE\_INVALID 处理 |
@@ -690,14 +693,53 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 
 ### 7.6 桌面 Widget 数据
 
-`GET /widget/snapshot`：一次返回“单人状态 / 小屋成员状态 + 最新一条信使消息摘要”，响应体控制在 2KB 内，带 `ETag`。Widget 由系统调度刷新，**不依赖 WebSocket**；消息正文是否展示由客户端隐私设置决定，服务端只返回摘要字段。
+v1.18 按 B7a 设计（`docs/superpowers/specs/2026-11-29-b7a-reach-design.md` 第 8 节）落地。
+
+`GET /widget/snapshot`（每用户每分钟 30 次）：`{generated_at, me: {pet_type}, rooms: [...]}`。`rooms` 是调用者所有在席小屋（最多 2 间），自己的小屋排第一，每间带 `room_id`、`is_own`、`members`（**不含调用者自己**，只有自己时为空数组，前端据此显示“打瞌睡 / 等待搭子”；每人 `user_id`、`nickname`、`pet_type`、`presence`）和 `latest_letter`（这间小屋里发给调用者、对其可见的最新一封信的 `from_nickname`、`scope`、`sent_at`，**不含正文和译文**，自己发的不算，与发信人有任一方向屏蔽的不算（与拉消息一致），没有为 null）。最大情况（2 间 × 5 人、昵称 20 字）响应体在 2KB 内。
+
+`ETag` 是去掉 `generated_at` 后内容的 SHA-256 前 16 字节（弱 ETag），`If-None-Match` 相同返回 304。Widget 由系统调度刷新，**不依赖 WebSocket**；Widget 显示发信人昵称，不显示内容（用户决定）。
 
 ### 7.7 推送策略
 
-- 触发：收到信使消息、有人加入小屋、打卡提醒、被房主移除（文案只写“你已离开该小屋”，不写原因）。
-- 规则：用户当前有活跃 WebSocket 连接则不推；同一房间 5 分钟内合并；按用户时区夜间（23:00–08:00）静默；每用户每日上限 10 条。
-- 推送内容只含摘要，不含完整译文。
-- **Widget 刷新推送（v1.2 新增）**：新信使消息、有人加入/离开小屋时，除普通推送外，向已安装 Widget 的设备（`devices` 记录 `widget_installed`）额外发一条 data-only 推送 `{type: "widget.refresh"}`，不显示通知，客户端收到后更新共享存储并刷新 Widget。该推送不受“每日 10 条”上限约束，但同一房间 5 分钟内合并。iOS 对静默推送有系统节流，**不保证送达**，前端文案不得承诺实时。
+v1.18 按 B7a 设计（同上，第 6、7 节）重写。
+
+**链路**：业务事务提交后，api 里的 `PushDispatcher` 算好接收人、过滤屏蔽、带上 actor 昵称，每个接收人入一个 asynq 任务（`push:send` / `push:widget`，队列 `push`，worker 权重 `translate 6、push 4、polish 3、default 1`，最多 3 次尝试，重试间隔 10 秒、30 秒，任务超时 10 秒）。一次通知的全部入队共用 1 秒预算，第一次入队失败就放弃这次的其余入队；入队失败不影响业务请求。worker 的 `PushService` 判断规则后经 `pkg/fcm` 发出。Redis 故障期间推送会丢（通知是尽力送达，打开 App 能看到）。
+
+**触发与接收人**
+
+| kind | 触发 | 接收人 | 同屋 5 分钟合并 |
+| :-- | :-- | :-- | :-- |
+| `message` | 消息落库 | 每个 delivery 的接收者（私信 = 对方，小屋通知 = 其他在席成员） | 是 |
+| `member_joined` | 入房成功 | 原有其他在席成员 | 是，与 `message` 共用 |
+| `kicked` | 房主移除成员 | 被移除者 | 否 |
+| `dissolved` | 房主解散 | 除房主外的在席成员 | 否 |
+| `code_void` | 入房导致满员、码被作废（解散时作废不推） | 被作废码的持有者，去掉本次入房者 | 否 |
+| `checkin_nudge` | 打卡成功（非重复）且在席 ≥ 2 人 | 其他在席、按**各自时区**今天还没在这间打卡的成员 | 否；每 (接收者, 小屋, 接收者当地日期) 最多一次 |
+
+**屏蔽**：任何 kind，接收者与 actor（发信人、入房者、房主、打卡者）之间任一方向有屏蔽，就不给这个接收者入任何任务；查屏蔽出错时这次谁都不通知。
+
+**worker 判断顺序**（任何一步不通过就丢弃并以成功结束，按原因计入 `petbridge_push_total{kind,result}`）：① 账号 `active`；② 有 WebSocket 连接（presence）就不推，读 presence 出错当作离线；③ 接收者时区（缺失或无效按 UTC）`[23:00, 08:00)` **直接丢弃，不补发**；④ 打卡提醒再确认接收者仍在席、今天仍没打卡；⑤ 合并 `push:merge:{uid}:{room}`（SET NX EX 300）；⑥ 打卡提醒一天一次 `push:nudge:{uid}:{room}:{day}`；⑦ 每日上限 `push:daily:{uid}:{day}` 超过 10 丢弃；⑧ 该用户有 token 的设备，没有就丢；⑨ 每台设备各发一条。⑤–⑦ 的 Redis 出错时放行；发送失败不回滚这些键。一个任务通过 ⑤–⑦ 后写 `push:gated:{task_id}`（10 分钟），它的重试看到这个标记才跳过 ⑤–⑦；在 ⑤–⑦ 之前就失败的任务（如数据库短暂出错），重试时照常经过 ⑤–⑦，所以不会因此多发打卡提醒或绕过合并与每日上限。打卡提醒因在线被丢时不占“一天一次”。
+
+**发送结果**：任一台成功即成功；FCM 404 `UNREGISTERED` 或 400 指向 token 的 `INVALID_ARGUMENT` → 该设备 `push_token` 置 null；其他 4xx 记 warn 不重试；401/403 凭据被拒 → 不重试、不删 token；429/5xx/网络错误/超时 → 交给 asynq 重试。
+
+**通知内容**：只写事件，**不带消息正文或译文**（用户决定）。标题统一 `PetBridge`；正文按该设备 `locale` → 用户 `native_lang` → `en` 选语言，文案在 `internal/service/push_rules.go`：
+
+| kind | zh-Hans | zh-Hant | ja | ko | en |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| message | {name} 给你寄来一封信 ✉️ | {name} 寄給你一封信 ✉️ | {name}さんから手紙が届いたよ ✉️ | {name}님이 편지를 보냈어요 ✉️ | {name} sent you a letter ✉️ |
+| member_joined | {name} 进了小屋 🏠 | {name} 進了小屋 🏠 | {name}さんが小屋に来たよ 🏠 | {name}님이 오두막에 들어왔어요 🏠 | {name} joined your cabin 🏠 |
+| kicked / dissolved | 你已离开该小屋 | 你已離開該小屋 | 小屋から退出しました | 오두막에서 나왔어요 | You've left the cabin |
+| code_void | 小屋已满，你的邀请码已失效 | 小屋已滿，你的邀請碼已失效 | 小屋が満員になり、招待コードは無効になりました | 오두막이 가득 차서 초대 코드가 만료됐어요 | The cabin is full, so your invite code no longer works |
+| checkin_nudge | {name} 打卡了，一起来吧 ✨ | {name} 打卡了，一起來吧 ✨ | {name}さんがチェックインしたよ。一緒にしよう ✨ | {name}님이 출석했어요. 같이 해요 ✨ | {name} checked in. Come join them ✨ |
+| （昵称缺失时的 {name}） | 搭子 | 搭子 | なかま | 친구 | A friend |
+
+ja / ko 文案待母语者检查。FCM 消息：`android.priority = HIGH`，`android.notification.channel_id = "messages"`（前端创建的开震动渠道），`tag = room_id`（同屋新通知替换旧的；`kicked`、`dissolved`、`code_void` 不设），`data = {type, room_id, peer_id?}`（`peer_id` 只有私信有，用于点击跳转），不设 `apns` 段。
+
+**前台提示**（用户决定）：App 在前台时后端不发 FCM（第 ② 步），由前端根据 WebSocket 事件弹不震动的 App 内横幅，见前端 TRD 第 15 章。
+
+**Widget 刷新推送**：新信、有人加入 / 离开 / 被移除 / 被解散时，给相关成员中装了 Widget 的设备发 data-only `{type: "widget.refresh"}`（`android.priority = NORMAL`）。合并方式是“首条立即，窗口内后续合并成窗口结束时的一条”：api 入队时 `SET push:widget:{uid}:{room} NX EX 300`，设上了立即入队；没设上就按该键剩余时间入一个延迟任务，`TaskID = push:widget:trail:{uid}:{room}:{到期 unix 秒}`，一个窗口最多一条尾随任务。worker 只看账号与在线，**不看夜间、不计每日上限**。iOS 对静默推送有系统节流，**不保证送达**，前端文案不得承诺实时。
+
+**日志**：不记 push token、凭据内容、昵称与文案，只记 kind、结果与设备 id。
 
 ### 7.8 房主管理（踢人、解散、自助补码、退出）
 
@@ -715,7 +757,7 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 4. UPDATE rooms SET member_count = member_count - 1, status = 'open' WHERE id=$r
       （原为 full 则恢复 open；此前因满员而作废的码保持 void，不恢复）
 5. COMMIT 后：向房内其余成员发 member.left{reason:"kicked"}，向被移除者发 room.kicked，
-   并让其连接退订该房间；给被移除者发一条普通推送
+   并让其连接退订该房间；给被移除者发一条普通推送（v1.18，kind `kicked`，见 7.7）
 ```
 
 座位号随 `left_at` 释放，下一位入房者取最小空位。被移除者仍保留“自己的小屋”，不影响其继续使用其他功能。
@@ -835,7 +877,7 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 
 **契约写法（v1.6）**：`api/openapi.yaml` 为 OAS 3.0.3，`nullable: true` 的枚举字段必须把 `null` 写进 `enum` 列表（如 Profile 的 `native_lang: [ja, ko, zh-Hant, zh-Hans, en, null]`、`age_band: [13_17, 18_plus, null]`），否则按契约生成的客户端会拒绝 `null`。
 
-**可空对象的契约写法（v1.16）**：`MessageView.delivery` 在发送者视角是 `null`，原来 `required` + `allOf` + `nullable: true` 的写法会让 swagger_parser 生成不可空字段，发送响应与自己的历史消息都会解析失败。服务端行为不变（始终输出该键，值可为 null），只改 `openapi.yaml` 的写法：`delivery` 仍在 `required` 里，写成 `oneOf: [{$ref: DeliveryView}, {enum: [null]}]`（与可空枚举同理），swagger_parser 保持 2.2.0，生成 `@JsonKey(required: true) DeliveryView? delivery`；原计划的“移出 `required`”与升级 swagger_parser 都试过，没有用。`openapi.yaml` 的 `info.version` 为 0.7.0。由前端 `contract_decode_test` 覆盖 null 与有值两种情况。
+**可空对象的契约写法（v1.16）**：`MessageView.delivery` 在发送者视角是 `null`，原来 `required` + `allOf` + `nullable: true` 的写法会让 swagger_parser 生成不可空字段，发送响应与自己的历史消息都会解析失败。服务端行为不变（始终输出该键，值可为 null），只改 `openapi.yaml` 的写法：`delivery` 仍在 `required` 里，写成 `oneOf: [{$ref: DeliveryView}, {enum: [null]}]`（与可空枚举同理），swagger_parser 保持 2.2.0，生成 `@JsonKey(required: true) DeliveryView? delivery`；原计划的“移出 `required`”与升级 swagger_parser 都试过，没有用。`openapi.yaml` 的 `info.version` 为 0.8.0（v1.18）。由前端 `contract_decode_test` 覆盖 null 与有值两种情况。
 
 | 分组 | 方法与路径 | 说明 |
 | :-- | :-- | :-- |
@@ -846,7 +888,7 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 |  | POST /me/mbti-change | 注册后 7 天内可改 1 次【假设】 |
 |  | DELETE /me | 账号删除（应用商店要求），见第 13 章 |
 | 验证码 | GET /codes | 背包：码、状态、过期时间、绑定房间人数 |
-|  | GET /codes/{code}/share-card | 分享卡片所需数据（宠物、码、人数进度），海报图由客户端渲染 |
+|  | GET /codes/{code}/share-card | 分享卡片所需数据（v1.18）：`code`、`status`（`unused` / `used` / `expired` / `void`，失效的码仍返回 200）、`expires_at`、调用者自己的 `pet_type`、`member_count`、`capacity`、`member_pets`（在席成员的宠物）；不含昵称、用户 id 等个人信息；只有码的持有者能取，否则 404 `CODE_NOT_FOUND`；每用户每分钟 30 次；海报图由客户端渲染 |
 | 房间 | POST /rooms/join | 见 7.2 |
 |  | GET /rooms/mine | 我所在的房间（自己的 + 已加入的）；自己的小屋带 `regen_remaining_today`（v1.10，见 7.8） |
 |  | GET /rooms/{id}；POST /rooms/{id}/leave | 详情与退出（仅限他人小屋，见 7.8）。v1.4：`GET /rooms/{id}` MVP 不实现，房间详情由 WS `room.snapshot` 提供 |
@@ -855,13 +897,13 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 |  | POST /rooms/{id}/codes | 房主自助补码，见 7.8 |
 | 消息 | POST /rooms/{id}/messages；GET /rooms/{id}/messages?before=\|after=&limit=&scope=\|peer\_id= | 发送（202）、双向游标分页，见 7.4（B5a）；文本被拦返回 422 `CONTENT_BLOCKED`（v1.14）；小屋通知超过每天 10 条返回 429 `RATE_LIMITED`（`reason: notice_daily`），拉取可按 `scope=room`（小屋通知）或 `peer_id`（与某人的私聊）筛选，参数不合法返回 400 `VALIDATION_FAILED`（v1.16） |
 |  | POST /deliveries/{id}/polish | 接收方润色（202，结果走 `message.polished`，B5b） |
-|  | POST /deliveries/{id}/read | 已读；v1.9 移到 B7，与 Widget 一起做 |
+|  | POST /deliveries/{id}/read | 已读；v1.18 继续延后：前端未读在本机计算（F3），PRD 没有“对方已读”，暂无使用方 |
 | 小屋 | POST /rooms/{id}/checkin；GET /rooms/{id}/decor | 打卡（200，重复打卡 `already: true`；每用户每分钟 10 次，超出 429 `RATE_LIMITED`）与装扮目录，见 7.5；没有新错误码（v1.15，B6b） |
 | 配置 | GET /config/phrases?v= | 常用短语多语言模板，带版本号，客户端缓存；版本相同返回 304（B5a） |
 | 安全 | POST /blocks；DELETE /blocks/{user\_id}；GET /blocks | 屏蔽（204 / 204 / 200 列表），见 7.9（v1.14，B6a） |
 |  | POST /reports | 举报（201），见 7.9（v1.14，B6a） |
-| 设备 | PUT /devices/current | 登记推送 token、语言、时区 |
-| Widget | GET /widget/snapshot | 见 7.6 |
+| 设备 | PUT /devices/current | 登记这台设备（v1.18）：`install_id`（必填，1–128 字符，等于登录时的 `device_id`）、`platform`（ios / android）、`push_token`（可空，≤4096，空 = 这台不收推送）、`locale`、`widget_installed`；不带时区（夜间判断用 `users.tz`）；一个事务内删掉别的账号对同一安装的登记、让 token 离开其他行，再 upsert；204；登录即可，不要求 onboarding；每用户每分钟 10 次。登出时清掉该 refresh token 对应设备的 token（清失败只记日志，登出照样 204；因重放整族吊销时不清）；登录时带了 `device_id` 的，删掉别的账号对这台设备的登记，即使新账号一直不调本接口，旧账号的通知也不会再到这台手机 |
+| Widget | GET /widget/snapshot | 见 7.6（v1.18） |
 
 **B3 新增错误码与 HTTP 状态**（`error.details` 里的字段见括号）：
 
@@ -883,6 +925,7 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 | CONTENT_BLOCKED | 422 | 内容未通过审核（v1.9 定义，v1.14 起触发）：发送文本被拦时不带 `details`；onboarding 昵称被拦时带 `details.fields = ["nickname"]` |
 | BLOCK_LIMIT | 409 | 已屏蔽 500 人，不能再屏蔽（v1.14） |
 | ACCOUNT_DISABLED | 403 | 账号已被封禁或删除（B2 起；v1.14 起可由 `modctl ban` 触发，见 7.9） |
+| CODE_NOT_FOUND | 404 | 分享卡：码不存在或不是调用者的（不区分，v1.18） |
 
 **业务错误码（节选）**
 
@@ -1139,7 +1182,8 @@ MVP 的礼貌等级固定如上；PRD 8.2 提到的“用户可设置敬语等�
 | `quota:polish:{uid}:{yyyymmdd}` | counter | 每日润色配额（日期按用户时区） | 到次日 |
 | `ai:cost:{yyyymmdd}` | counter | 当日（UTC）AI 估算成本，单位微美元；润色关闭线与翻译硬上限（v1.9） | 2 天 |
 | `tr:*`、`po:*` | string | 翻译与润色缓存；v1.14 起值为 JSON `{"t": 文本, "r": risk}`，读到非 JSON 的旧值（B5 留下的纯文本）当作未命中、重新调用模型，键前缀不变，旧值最多 7 天后自然过期；`risk = block` 的结果不写缓存 | 7 天 |
-| `asynq:*` | 多种 | asynq 任务队列（`translate`、`polish`、`default`）；丢失后由补偿扫描从数据库补回（v1.9）；api 的 asynq 客户端共用应用的 Redis 连接（2 秒超时、不重试，v1.11） | 由 asynq 管理 |
+| `push:merge:{uid}:{rid}`、`push:nudge:{uid}:{rid}:{day}`、`push:daily:{uid}:{day}`、`push:widget:{uid}:{rid}`、`push:gated:{task_id}` | string / counter | 推送合并、打卡提醒一天一次、每日 10 条计数（日期按接收者时区）、Widget 刷新窗口、任务已通过合并与计数的标记（v1.18，见 7.7） | 300 秒；26 小时；26 小时；300 秒；10 分钟 |
+| `asynq:*` | 多种 | asynq 任务队列（`translate`、`polish`、`push`（v1.18）、`default`）；丢失后由补偿扫描从数据库补回（v1.9）；api 的 asynq 客户端共用应用的 Redis 连接（2 秒超时、不重试，v1.11） | 由 asynq 管理 |
 | `cfg:app` | string | 运营配置缓存 | 30 秒 |
 
 v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断线后从数据库拉取（7.4），状态事件靠订阅快照（7.3），都不需要它。
@@ -1176,7 +1220,7 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 | Redis 故障 | 限流与缓存失效，跨节点事件分发中断，asynq 停止 | 限流、润色配额、预算改用进程内计数（偏严）；缓存直通；WS 事件由本机 Hub 直接推送（不带 seq），presence 改用进程内连接计数，单节点下实时功能不受影响；Redis 恢复后向本机连接发 `resync`（v1.4）；**消息收发不受影响**：无法入队时 api 在本进程内翻译并本机推送，积下的由 worker 补偿扫描补上（v1.9）。api 的 Redis 客户端带熔断：连续 5 次连接或超时失败后立即走兜底，每 2 秒放一个请求试探（v1.17；此前 Redis 卡死时每次调用要等 2 秒） |
 | 队列积压 | 译文延迟 | 接收者已经先看到原文卡片（标记翻译中），译文到达后以 `message.translated` 更新（v1.9） |
 | 数据库慢 | 全面变慢 | 普通请求总时限 8 秒（短于前端的 10 秒）；api 与 worker 的连接设语句超时 5 秒、锁等待 3 秒、事务空闲 15 秒；超时返回 503 `NOT_READY`（v1.17）。拒绝非核心写入仍未做 |
-| 推送通道故障 | 无推送 | 不影响应用内消息，记录失败，重试 3 次后放弃 |
+| 推送通道故障 | 无推送 | 不影响应用内消息；FCM 429 / 5xx / 超时由 asynq 重试（最多 3 次尝试，间隔 10 秒、30 秒）后放弃；凭据被拒不重试并记 error；Redis 故障时推送任务无法入队，这段时间的推送丢失（v1.18） |
 
 降级开关全部放在 `app_config`，**不需要发版即可切换**，这是单人运维时最重要的应急能力。v1.9：B5 还没有 `app_config` 表，润色总开关先用环境变量 `AI_POLISH_ENABLED`（改后重启生效），需要热切换时再建表。
 
@@ -1286,7 +1330,8 @@ AI_DAILY_BUDGET_USD=5                      # 超过关闭润色；超过 2 倍�
 WORKER_CONCURRENCY=10                      # asynq 并发数
 
 # ===== 推送 / 存储 / 监控 =====
-FCM_CREDENTIALS_FILE=                      # 留空则推送只打日志，不真正发送
+FCM_CREDENTIALS_FILE=                      # 服务账号 JSON 路径（仓库外）；留空则推送只打日志
+FCM_ENDPOINT=                              # 留空即 https://fcm.googleapis.com；只在测试时指向假服务器（v1.18）
 S3_ENDPOINT=http://localhost:9000          # 本地用 MinIO
 S3_BUCKET=petbridge-dev
 S3_ACCESS_KEY=minioadmin
@@ -1303,10 +1348,10 @@ OWNER_REGEN_DAILY_LIMIT=3       # 房主每日自助补码上限
 
 | 项 | 本地 | 预发 / 线上 |
 | :-- | :-- | :-- |
-| 必填（缺则启动失败） | `DATABASE_URL`、`REDIS_URL`、`JWT_SIGNING_KEY` | 同左；`AI_PROVIDER=live` 时还需主供应商的 key 与模型名（v1.9）、`S3_*`、FCM 凭据 |
+| 必填（缺则启动失败） | `DATABASE_URL`、`REDIS_URL`、`JWT_SIGNING_KEY` | 同左；`AI_PROVIDER=live` 时还需主供应商的 key 与模型名（v1.9）、`S3_*`；FCM 凭据可空（v1.18：空则推送只打日志，production 启动时告警；文件存在但无法读取或格式不对则拒绝启动） |
 | 登录 | `DEV_LOGIN_ENABLED=true`，用开发登录 | 必须为 false，配置 `APPLE_CLIENT_ID`、`GOOGLE_CLIENT_ID` |
 | AI | `AI_PROVIDER=fake`；要看真实效果时改 `live`，Gemini 用免费层（只发测试消息），Claude 用小额充值的 key（v1.9） | `live`，使用真实供应商密钥；预发用测试额度；线上 Gemini 必须是付费层，或改由 Claude 当主力 |
-| 推送 | 留空，只打日志 | FCM 凭据 |
+| 推送 | 留空，只打日志；要在真机看通知时填服务账号 JSON 路径 | FCM 凭据（可空，见上） |
 | 存储 | MinIO | 云对象存储 |
 | 密钥来源 | `.env` 文件 | 平台环境变量 / 密钥服务 |
 
@@ -1421,6 +1466,8 @@ volumes:
 
 **让手机或模拟器访问本机后端**：端口以 `.env` 的 `APP_PORT` 为准（默认 8090）。Android 模拟器用 `10.0.2.2:8090`，iOS 模拟器用 `localhost:8090`，真机用电脑的局域网 IP（同一 Wi-Fi，`APP_HOST=0.0.0.0`，防火墙放行 8090）；Android 真机也可用 `adb reverse tcp:8090 tcp:8090`。
 
+**接 Firebase（v1.18，用户自己操作）**：① 在 Firebase 控制台新建项目；② 添加 Android 应用，包名与 Flutter 工程一致，下载 `google-services.json` 交给前端；③ 项目设置 → 服务账号 → 生成新的私钥，得到一个 JSON 文件，放在仓库外；④ 把路径填进 `.env` 的 `FCM_CREDENTIALS_FILE`，重启 worker。没填时 worker 日志里出现 `push not sent: fcm not configured` 即表示推送链路已走到发送这一步。iPhone 还需要 Apple 开发者账号的 APNs 密钥，MVP 暂不处理。
+
 ### 15.6 上线前自检（本地 → 预发 → 线上）
 
 | 阶段 | 环境 | 必做 |
@@ -1461,7 +1508,7 @@ volumes:
 | B5 | 消息收发、短语模板、AI 网关（缓存/熔断/降级/配额）；v1.9 分两段：**B5a** 消息与翻译（迁移 0004、短语、发送与拉取、`message.new` / `message.translated`、worker、Gemini + Claude 翻译网关、重试与补偿扫描、成本累加与翻译硬上限），**B5b** 润色与成本（两个润色入口、`message.polished`、10.3 提示词与校验、配额与预算、`ai_usage_daily`、评测工具）；审核、屏蔽、推送、已读不在 B5。v1.12：B5b 完成。v1.16：为前端 F3 补会话筛选、小屋通知上限与 `delivery` 可空契约，无迁移 | 跨语言消息可用 |
 | B6 | 内容审核、举报屏蔽、未成年人规则、打卡与装扮（房主解散已提前到 B3）；v1.14 分两段：**B6a** 合规（本地词库与 `pkg/wordfilter`、发送前与译后审核、`mod_flags`、缓存存 `risk`、昵称过滤、屏蔽、举报、`message.removed`、关闭码 4403、`modctl`，迁移 0006），**B6b** 养成（打卡与装扮，另写设计）；未成年人规则已在 B3（入房隔离）与 B5（私聊仅限成年人）完成。v1.14：B6a 完成；v1.15：B6b 完成（迁移 0007、打卡与全员奖励、12 件装扮、快照字段、两个 WS 事件），打卡提醒推送在 B7 | 合规与养成 |
 | B6c | 稳定性与安全加固（v1.17）：代理、过载保护、时限、Redis 熔断、限流调整、日志与指标、漏洞扫描；设计见 `docs/superpowers/specs/2026-11-25-b6c-hardening-design.md` | 过载不卡死、出事可追查 |
-| B7 | 推送、Widget 快照、分享卡片数据、账号删除、消息 30 天清理（v1.17 列入） | 功能补齐 |
+| B7 | 推送、Widget 快照、分享卡片数据、账号删除、消息 30 天清理（v1.17 列入）；v1.18 分两段：**B7a 触达**（设备登记与迁移 0008、FCM 真推送、推送规则与打卡提醒、Widget 快照与静默刷新、分享卡，先做，给熟人内测用），**B7b 合规**（账号删除、消息 30 天脱敏、`mod_flags` 30 天清理、定时任务，另写设计）；已读继续延后。v1.18：B7a 完成 | 功能补齐 |
 | B8 | 压测、故障演练、监控告警、备份恢复演练、灰度准备。**公开上线的硬门槛**：全部通过才能对外（v1.17） | 可灰度上线 |
 
 前端开发与后端交错进行，整体里程碑见前端 TRD 第 20 章。上表为估算，建议每周末对照实际进度调整，**优先砍的是装扮、手机号登录、MBTI 修改功能，不砍验证码与 AI 降级**。
@@ -1484,6 +1531,7 @@ volumes:
 10. 内容审核与屏蔽（v1.14，B6a）：面向熟人内测，不是送审；词库随代码发版、不做热更新，所有语种合成一个自动机；译文高危按来源区分（只有词库命中隐藏一组，模型判 block 整条撤回）；整条撤回时发送者照常看到消息；翻译失败的不做译后审核；屏蔽双向不投递、对方无感知、不影响同屋；屏蔽上限 500；举报每日 20 次；`mod_flags` 保留 30 天、随消息清理一起做；被封者的席位不动。
 11. 打卡与装扮（v1.15，B6b）：打卡 +10、全员奖励固定 +20；奖励只算 active 的在席成员、至少 2 人，只在打卡时判断，长期不来的成员不豁免；12 件装扮与阈值写在代码里；`checkins` 不清理；重复打卡返回 200；两个事件不带 seq。
 12. 会话筛选与小屋通知（v1.16，F3）：消息接口加 `scope` / `peer_id` 筛选，不建 conversations 表与会话接口（用户选定），不加索引；小屋通知每人每间小屋每天 10 条，文本与短语都算，按发送者时区，写成代码常量，从 `messages` 计数，并发时最多多放过一两条。
+13. 触达（v1.18，B7a）：先做熟人内测要的触达，再做合规；接真实 FCM，没凭据只打日志；通知只写事件不带内容；在线时不发 FCM，由前端弹不震动的 App 内横幅，离线时系统通知要震动；打卡提醒在有人打卡后提醒今天还没打的人，每人每屋每天一次；夜间与超过每天 10 条的通知直接丢弃；屏蔽对所有推送生效；Widget 显示发信人昵称不显示内容；已读不做（以上是用户决定或用户认可的提议，其余细节见 B7a 设计）。
 
 ### 18.2 主要风险
 
