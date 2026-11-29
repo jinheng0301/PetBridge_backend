@@ -48,7 +48,7 @@
 | 网络 | `dio` + OpenAPI 生成客户端（`swagger_parser`，纯 Dart） | 与后端 `openapi.yaml` 同源，见第 8 章；不用 `openapi-generator`（依赖 Java，Windows 上配置麻烦）（v1.3） |
 | 模型 | 生成代码 + `freezed`（仅用于本地状态模型） | 不可变状态，`copyWith` 与联合类型 |
 | WebSocket | `dart:io` 的 `WebSocket`（v1.11；原写 `web_socket_channel`） | 升级请求可带 `Authorization` 头，与后端约定一致；能直接拿到关闭码，不新增依赖 |
-| 本地数据库 | `drift`（SQLite；v1.14：配合 `drift_flutter`、`drift_dev`） | 消息缓存、离线发送队列；每个用户一个库（v1.14） |
+| 本地数据库 | `drift`（SQLite；v1.14：配合 `drift_dev`、`path_provider`，不用 `drift_flutter`，库文件用 `NativeDatabase.createInBackground` 在后台打开） | 消息缓存、离线发送队列；每个用户一个库（v1.14） |
 | 轻量存储 | `shared_preferences` | 语言、开关 |
 | 密钥存储 | `flutter_secure_storage` | access / refresh token |
 | 动画 | **代码绘制 + Flutter 动画**（`CustomPainter` + `AnimationController`；宠物与小屋动效，v1.11 起不用 Rive）；`lottie` 备选（简单图标动效） | 团队暂无美术，16 只宠物先全部用代码画（`PetPainter` + `PetSpec`），不新增依赖、不依赖外部资源；正式美术到位后可替换，`PetView` 接口不变 |
@@ -513,10 +513,12 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
     - **游标**：每间房在 drift 存一个 `sync_cursor`。只有补消息的分页、或已补完之后的实时消息能推进它；连接断开或收到 `resync` 后、以及补消息进行中，实时消息只入库、不推进；App 启动后在第一次补完之前同样不推进。
     - **时机与请求**：每次收到该房间的 `room.snapshot`（包括断线重连、`resync`、seq 缺口引起的重新订阅）都补一次：`GET /rooms/{id}/messages?after=`，混合接口、不加筛选，`limit=100`，`has_more` 为 true 就继续。
     - **起点**取以下两者中较早的：`sync_cursor` 的时间往前 10 秒；最近 24 小时内仍未定的消息（翻译 `pending` / `failed`，或润色 `pending`）中最早的一条再往前 1 毫秒。起点是按 UUIDv7 时间位拼出的 id（随机位全 0），服务端只要求它是 UUID。
-    - **对账**：一次补消息完整成功后，本地已有、落在该范围内、接口却没返回的他人消息，删掉（被撤回或被屏蔽）。补消息期间新到的 id 不参与；中途失败不删。
-    - **首次**（该房间没有游标）：取混合最新一页 100 条，游标设为最新一条；空列表则记“已同步、无消息”，之后的补消息从头取。
+    - **对账**：一次补消息完整成功后，本地已有、落在该范围内、接口却没返回的他人消息，删掉（被撤回或被屏蔽）。范围的上界取“最后一页的最新 id”与“发出请求时本地最新 id”中较大的一个；补消息期间新到的 id 不参与；中途失败不删。
+    - **一次提交**：所有分页先全部取回、放在内存里，再在**一个事务**里一次写入，对账与游标（含未读基线 `baseline`）也在同一事务里推进；只写一部分会留下没人补的空洞（游标与未定消息都已越过它）。本地没有、且本地历史在它前面可能有空洞的消息，它的旧 `message.translated` / `message.polished` 事件不入库，先放在内存里，等某一页或 `message.new` 带来这个 id 时合并进去。
+    - **首次**（该房间没有游标）：取混合最新一页 100 条，游标与未读基线（`room_sync.baseline`）都设为最新一条；空列表则记“已同步、无消息”，之后的补消息从头取。若本地已有消息（实时到的或自己发的），继续往前翻页，直到翻到本地最旧的一条为止：往前翻页是从本地最旧一条开始的，不会看到它后面的空洞。
     - **打开会话**：拉该会话（`scope=room` 或 `peer_id`）最新一页 30 条入库，并按这一页覆盖的范围对账；每个会话记录“是否已到最早一条”。`sync_cursor` 之前的部分是连续的，之后可能因补消息失败而有空洞，所以该房间补消息还没完成时，打开会话先触发一次补消息，再允许往前翻。
     - **并发与失败**：同一房间同时只跑一个补消息；期间又收到快照，跑完再补一次。失败静默，等下一次快照，或打开会话时再试。
+    - **信号**（v1.14，实现时定下）：coordinator 只向 `ChatSync` 与 `ChatSender` 提供一条 `ChatSignal` 流，按发生顺序有三种：`ChatFrame`（`message.*` 帧，只转发仍在房间列表里的房间）、`RoomSynced(roomId)`（该房间的快照到达；**只在 socket 为 ready 时才发**，旧连接留下的快照不算）、`RoomsStale(roomId)`（此后该房间的帧可能漏收，直到下一次 `RoomSynced`；`roomId` 为 `null` 表示全部房间）。socket 由 ready 变为非 ready、收到不带 `room_id` 的 `resync`，发 `RoomsStale(null)`；收到某房间的 `resync` 发该房间的 `RoomsStale`；`room.sub` 收到 `error{INTERNAL}` 发该房间的 `RoomsStale` 并 1 秒后重订（与 `RATE_LIMITED` 一样）。
 12. **打卡事件**（v1.13）：`checkin.updated`、`decor.unlocked` 不带 seq，与打卡的 REST 响应一起，叠加到当前状态上：`energy_total` 取较大值，`next_threshold` 跟着较大的那份走；`checkin_expires_at` 按成员取较晚的；装扮按 `item_id` 取并集，不认识的 `item_id` 忽略（不绘制）。快照照旧整体替换，不走合并。`member.joined` 不带 `checkin_expires_at`（当作没打过，成员已在列表里时保留原值）。
 
 ---
@@ -536,11 +538,11 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 ### 8.2 约定
 
 - 超时：连接 5 秒、接收 10 秒。v1.9：润色改为异步（`POST /deliveries/{id}/polish` 立即返回 202，结果走 `message.polished`），不再需要单独放宽超时。
-- 错误码映射到本地化文案：`err.CODE_INVALID`、`err.ROOM_FULL` 等，文案放 ARB，**不显示服务端 `message`**。503 `NOT_READY`（服务重启、登录提供方暂时不可达）显示 `err_NOT_READY`“服务暂时不可用，请稍后重试”（v1.8）。v1.9 新增：`QUOTA_EXCEEDED` 按 `details.reason` 分四条文案（`daily_quota` 今天的润色次数用完了，明天再来；`minute_limit` 太频繁，稍后再试；`global_budget` / `disabled` 润色暂时不可用）；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 一般不会出现，落到通用文案并刷新消息；`CONTENT_BLOCKED` 显示“消息未能送达”。v1.12（对齐后端 TRD v1.14）：`CONTENT_BLOCKED` 分两种，不说明原因：发消息时（不带 `details`）气泡标“消息未能送达”，**不提供重试**（同一条重发仍会被拦），也不自动重试；onboarding 时（`details.fields = ["nickname"]`）在昵称框下显示“这个昵称不能使用，请换一个”，停在昵称页。`BLOCK_LIMIT`（409，已屏蔽 500 人）显示“屏蔽人数已达上限，请先解除一些屏蔽”。举报超过每日次数返回 `RATE_LIMITED`，提示“今天的举报次数已用完，明天再试”。v1.14 新增（F3 聊天，对齐后端 TRD v1.16）：发消息的 `RATE_LIMITED` 分两种，`details.reason = notice_daily` 提示“今天在这间小屋的通知已经发满了，明天再来”，没有 `reason` 提示“发得太快了，稍后再试”；私聊的 `AGE_RESTRICTED` 用独立文案 `chat_dm_restricted`“未成年人与成年人之间不能私聊”，不沿用入房那条；`QUOTA_EXCEEDED` 的 `global_budget` 与 `disabled` 共用一条，`minute_limit` 提示“太频繁了，稍后再试”；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 用通用文案并重新拉该会话最新一页。
+- 错误码映射到本地化文案：`err.CODE_INVALID`、`err.ROOM_FULL` 等，文案放 ARB，**不显示服务端 `message`**。503 `NOT_READY`（服务重启、登录提供方暂时不可达）显示 `err_NOT_READY`“服务暂时不可用，请稍后重试”（v1.8）。v1.9 新增：`QUOTA_EXCEEDED` 按 `details.reason` 分四条文案（`daily_quota` 今天的润色次数用完了，明天再来；`minute_limit` 太频繁，稍后再试；`global_budget` / `disabled` 润色暂时不可用）；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 一般不会出现，落到通用文案并刷新消息；`CONTENT_BLOCKED` 显示“消息未能送达”。v1.12（对齐后端 TRD v1.14）：`CONTENT_BLOCKED` 分两种，不说明原因：发消息时（不带 `details`）气泡标“消息未能送达”，**不提供重试**（同一条重发仍会被拦），也不自动重试；onboarding 时（`details.fields = ["nickname"]`）在昵称框下显示“这个昵称不能使用，请换一个”，停在昵称页。`BLOCK_LIMIT`（409，已屏蔽 500 人）显示“屏蔽人数已达上限，请先解除一些屏蔽”。举报超过每日次数返回 `RATE_LIMITED`，提示“今天的举报次数已用完，明天再试”。v1.14 新增（F3 聊天，对齐后端 TRD v1.16）：发消息的 `RATE_LIMITED` 分两种，`details.reason = notice_daily` 提示“今天在这间小屋的通知已经发满了，明天再来”，没有 `reason` 提示“发得太快了，稍后再试”；私聊的 `AGE_RESTRICTED` 用独立文案 `chat_dm_restricted`“未成年人与成年人之间不能私聊”，不沿用入房那条；`QUOTA_EXCEEDED` 的 `global_budget` 与 `disabled` 共用一条，`minute_limit` 提示“太频繁了，稍后再试”；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 用通用文案并重新拉该会话最新一页。实现上（`lib/config/error_codes.dart`）：`CONTENT_BLOCKED` 的 `details` 带 `fields` 且含 `nickname` → `onb_nickname_err_server`，不带 `fields`（发消息被拦）→ `chat_undelivered`，带 `fields` 但不含 `nickname` → 通用文案；`QUOTA_EXCEEDED` 按 `details.reason`：`daily_quota` → 明天再来，`minute_limit` → 稍后再试，`global_budget`、`disabled`、其他或缺失 → 润色暂时不可用。
 - `request_id` 随错误上报到 Sentry，便于和后端日志对上。
 - 契约生成：用 `swagger_parser` 从后端仓库的 `api/openapi.yaml` 生成 `lib/gen/`（`dart run swagger_parser` + `build_runner`），CI 中校验生成结果无差异。
 - 可空枚举（v1.6）：openapi 3.0.3 里 `nullable: true` 的枚举字段必须把 `null` 写进 `enum` 列表（如 Profile 的 `native_lang`、`age_band`），否则生成的模型遇到 `null` 解析失败，未 onboarding 用户的 `/me` 会报错；`contract_decode_test` 覆盖这种情况。
-- 可空对象（v1.14）：`MessageView.delivery` 在发送者视角是 `null`，契约里不能写进 `required`，否则生成的字段不可空、发送响应解析失败（写法见后端 TRD 第 8 章）；`contract_decode_test` 覆盖 null 与有值两种情况。
+- 可空对象（v1.14）：`MessageView.delivery` 在发送者视角是 `null`，仍留在 `required` 里（服务端始终输出该键，值可为 null）。写法是 `oneOf: [{$ref: DeliveryView}, {enum: [null]}]`（与可空枚举同理，把 `null` 写进 `enum`），不用 `allOf` + `nullable: true`：swagger_parser 2.2.0 对后者生成不可空字段，对前者生成 `@JsonKey(required: true) DeliveryView? delivery`。原计划的“把 `delivery` 移出 `required`、仍不行再升级 swagger_parser”试过，都没有用，swagger_parser 保持 2.2.0；`openapi.yaml` 的 `info.version` 为 0.7.0（写法见后端 TRD 第 8 章）；`contract_decode_test` 覆盖 null 与有值两种情况。
 - 只启用 `AuthInterceptor`、`ErrorMapInterceptor`、`LogInterceptor`（F0 起）；原写随发消息阶段加入的 `IdempotencyInterceptor` 与 `RetryInterceptor` 不加（v1.14，原因见 8.1）。
 
 ---
@@ -565,7 +567,7 @@ disconnected ─► connecting ─► connected ─(收到 hello)─► ready �
 | 前后台（v1.11） | 应用进入后台（`AppLifecycleState.paused`）**立即**断开（close 1000），让同屋的人马上看到自己的宠物睡着，对齐 PRD F3.2“离开 App 时立即睡着”（原写“后台 30 秒后断开”与 PRD 冲突，按 PRD）；下拉通知栏等引起的 `inactive` 不断开；回到前台（`resumed`）立即重连、清退避，并对所有房间重新 `room.sub`（不带 `last_seq`，服务端每次订阅都给快照） |
 | `resync` | 对相应房间重新发 `room.sub`，用新快照覆盖本地状态（v1.4：不再拉 `GET /rooms/{id}`）；收到快照后补消息（v1.9；起点与对账见第 7 章规则 11，v1.14） |
 | `server.restart` | 随机等待 1–10 秒再重连，避免服务重启时所有客户端同时涌入；升级返回 503 `NOT_READY` 时同样处理（v1.5） |
-| 限流（v1.5） | 升级返回 429 `RATE_LIMITED` 时按 `Retry-After` 等待；`room.sub` 收到 `error{RATE_LIMITED}` 时 1 秒后再订阅；缺口或 `resync` 引起的重新订阅要合并，同一房间 1 秒内不重复发 |
+| 限流（v1.5） | 升级返回 429 `RATE_LIMITED` 时按 `Retry-After` 等待；`room.sub` 收到 `error{RATE_LIMITED}` 时 1 秒后再订阅；收到 `error{INTERNAL}`（服务端已取消该订阅）时同样 1 秒后重订，并先向聊天发 `RoomsStale`（v1.14）；缺口或 `resync` 引起的重新订阅要合并，同一房间 1 秒内不重复发 |
 | 协议版本 | `hello.proto` 高于客户端支持的主版本，或 `hello.min_app_version` 高于当前 App 版本，或 REST 返回 HTTP 426 `UPGRADE_REQUIRED` → 停止重连并弹出强制更新页（接口约定见后端 TRD 第 8、9 章）。F2 只解析这两个值、不兼容时停止重连并记日志；强制更新页放到 F6（v1.11） |
 | 不重连的情形（v1.11） | 关闭码 **4001**（被同账号更新的连接替换）不重连；升级返回 **403 `ONBOARDING_REQUIRED`** 不重连。v1.12：关闭码 **4403**（账号已被封禁或删除，服务端在 ping 时检查）不重连，清空 token、回到登录页并提示“账号已停用”，与 REST 返回 403 `ACCOUNT_DISABLED` 的处理相同。其余关闭码按上表退避重连 |
 | 发送 | 仅 `pet.tap` 等轻量事件走 WS；消息发送与润色走 REST，保证幂等与可重试 |
@@ -874,20 +876,20 @@ flowchart LR
   - 旧在上、新在下，打开时停在最新；按天插入日期分隔，每条显示时分（本地时区）。
   - 滚到顶拉该会话更早的一页：`before=<该会话本地最旧 id>` 加 `scope=room` 或 `peer_id`，每页 30 条，到头为止；服务端返回的 `items` 一律从旧到新。
   - 新消息到达：停在底部时自动滚动；正在看上面时显示“有新消息”按钮，不抢滚动位置。
-  - 对方离开小屋：私聊行从列表消失；若正停在私聊页，显示“TA 已离开这间小屋”，停用输入，历史可看，对方重新加入后恢复。
-  - 停在详情页时自己被移出 / 小屋被解散 / 退出：关掉页面回到 `/home/chat`，提示沿用“你已离开该小屋”（见 11.6）。
-- **输入栏**：母语输入，去首尾空白后 1–500 字，按 Unicode 字符计（Dart `runes`，与服务端一致），超出不能发送并显示超出字数；发送只靠按钮，回车换行；发送后清空，离开页面时保留草稿（仅内存）。
-  - **常用短语**（F3b）：输入框上方横向 8 个，显示我的母语文字（缺则英文），点一下立即发送 `phrase_id`，不经 AI、不审核；小屋通知页同样可用，计入每天 10 条。数据先用随包 `assets/phrases/phrases.json`，再用 `GET /config/phrases?v=` 更新，304 与任何失败都用已有的。
+  - 对方离开小屋：私聊行从列表消失；若正停在私聊页，显示“TA 已离开这间小屋”，停用输入，历史可看，对方重新加入后恢复。只有房间视图已加载、且成员里没有对方时才停用输入（房间还没加载时不当作对方已离开）。
+  - 停在详情页时自己被移出 / 小屋被解散：`HomeShell` 订阅 `room.kicked` 的通知，当前路径在 `/room/<该房间>/` 之下就 `router.go` 到 `/home/chat`，关掉该房间的所有页面，并弹**一条** SnackBar“你已离开该小屋”（见 11.6；自己在本机退出不提示）；`ChatRouteGuard` 发现房间不在列表里时也退回 `/home/chat`（兜底）。
+- **输入栏**：母语输入，去首尾空白后 1–500 字，按 Unicode 字符计（Dart `runes`，与服务端一致），超出不能发送并显示超出字数；发送只靠按钮，回车换行；发送后清空；草稿按会话保存在内存里，离开页面不丢，离开该小屋（房间不在列表里）或换用户时清掉，杀进程不保留。
+  - **常用短语**（F3b）：输入框上方横向 8 个，显示我的母语文字（缺则英文），点一下立即发送 `phrase_id`，不经 AI、不审核，500 毫秒内的第二次点击忽略；小屋通知页同样可用，计入每天 10 条。数据先用已缓存的，没有就用随包 `assets/phrases/phrases.json`，再用 `GET /config/phrases?v=` 更新：每个用户每次运行只取一次；304 按 `status == 304` 处理（生成的客户端把它当错误抛出），保留现有的一本，任何失败也保留现有的。随包文件是后端 `internal/service/phrases.go` 的手工拷贝（现为 version 2），后端改短语时两边必须同步。
   - **“AI 润色”开关**（F3b）：默认关，只影响文本，离开页面恢复为关。
 - **发送**：点发送即写 outbox 并以“发送中”上屏，结果处理、重试与补发见第 12 章。打开了“AI 润色”开关、但响应里 `polish_requested=false` 时，轻提示“今天的润色次数用完了”，消息照常发出（v1.9）。
 - 私聊（v1.9）：只能发给同一小屋的其他在席成员，双方都必须成年；服务端对未成年人私聊返回 `AGE_RESTRICTED`，文案用 `chat_dm_restricted`（8.2）。
 - **信使卡片**（`CourierCard`）：
-  - 头部为发送者的宠物（`PetView`）、昵称与时间；实时到达的卡片播放一次约 400ms 的递送动画，历史与补回的不播放，系统开启“减少动态效果”时不播放（v1.14）；
-  - 正文默认显示（v1.14）：`polish_status=done` → 润色译文；否则 `translation_status=done` → 基础译文；否则原文。有润色时可在润色 / 译文 / 原文间切换，只有译文时在译文 / 原文间切换；源语言等于目标语言、译文与原文相同、或短语消息不显示切换。切换完全在本地、不保存；
+  - 头部为发送者的宠物（`PetView`）、名字与时间；名字取**该成员当前的显示名**（仍在房间里时），其次是消息自带的昵称，再其次宠物名，最后是通用词，所以改过昵称的成员显示新名字（v1.14）；创建时间在最近 15 秒内的卡片播放一次约 400ms 的递送动画，更早的（历史、补回的）不播放，系统开启“减少动态效果”时不播放（v1.14）；
+  - 正文默认显示（v1.14）：`polish_status=done` → 润色译文；否则 `translation_status=done` → 基础译文；否则原文。有润色时可在润色 / 译文 / 原文间切换，只有译文时在译文 / 原文间切换；源语言等于目标语言或译文与原文相同时：有润色就在润色 / 原文间切换（默认显示润色），没有润色就只显示原文、不显示切换；短语消息不显示切换。切换完全在本地、不保存；
   - “让 AI 润色”按钮（F3b）只在 `kind=text`、`translation_status=done`、`polish_status=none` 时显示；点击后立即显示加载并禁止连点，调用 `POST /deliveries/{id}/polish`，立即返回 202，返回后以服务端视图为准（v1.14；一般为加载态 `polish_status=pending`），结果由 `message.polished` 事件更新（v1.9）。失败时按钮恢复，文案见 8.2（v1.14）。发送方打开了润色开关的消息，卡片一到就是 `pending`，不显示按钮；
   - `message.polished` 的 `polish_status` 为 `fallback` 时（v1.7），润色结果没通过服务端校验：保持显示基础译文，润色一栏标“未润色”，不再显示“让 AI 润色”按钮（同一条再点大概率还是同样结果）；
   - 卡片状态（v1.9）：`translation_status=pending` 显示原文 + 译文骨架屏（“翻译中”）；`failed` 显示原文 + “暂无法翻译”标记，**没有重试按钮**，服务端会在 24 小时内自动重试，成功后以 `message.translated` 自动换成译文；`done` 显示基础译文。同语言与短语消息到达时就是 `done`。
-- **未读**（F3b，v1.14）：每个会话存 `last_read_id`，未读 = 他人发来且 id 更大的消息数，最多显示 99+。首次同步某房间时以 `sync_cursor` 为基线，重装后历史消息不算未读。会话页在前台可见时，读到的最新一条即为已读，切后台不算。显示在会话行、底部“聊天”图标（两间小屋合计）、小屋切换上的圆点（另一间有未读）。只存本机，不同步到其他设备。
+- **未读**（v1.14）：每个会话存 `last_read_id`，未读 = 他人发来（自己的不计）、id 大于 `last_read_id` 与该房间基线中较大者的消息数，最多显示 99+。基线是第一次补消息时的游标（首次同步某房间时设定），所以重装后历史消息不算未读。私聊只计**当前在席成员**的会话（已离开成员的私聊不进合计），小屋通知照常计，未成年人没有私聊未读。已读只在三个条件同时满足时记：App 在前台（resumed）、该页面在路由栈顶、用户在列表底部；用户往上翻看、出现“有新消息”按钮时不标已读，滚回底部后才标，切后台不算。显示在会话行、底部“聊天”图标（两间小屋合计）、小屋切换上的圆点（另一间有未读）。只存本机，不同步到其他设备。
 - 长按宠物或消息：举报 / 屏蔽（F4；F2 的长按行为见上文场景一节）。
 - **屏蔽与举报的接口约定**（v1.12，对齐后端 TRD v1.14 的 7.9；F4 实现）：
   - 屏蔽：`POST /blocks {user_id}` 返回 204，已屏蔽也是 204；`DELETE /blocks/{user_id}` 返回 204；`GET /blocks` 返回 `{ items: [{ user_id, nickname, pet_type, blocked_at }] }`（新的在前、不分页），用于“我的 → 屏蔽列表”页，可在列表里解除。屏蔽后对方的消息从列表里消失（服务端拉取不再返回，屏蔽前收到的也一起隐藏），屏蔽成功后刷新该房间消息；解除后重新拉取即恢复。对方无感知，同屋、宠物与在线状态照常显示。
@@ -964,32 +966,32 @@ v1.13 重写，F4 实现；规则见后端 TRD 7.5。
 
 **消息缓存**：每个用户一个数据库文件，互不可见（v1.14）。按 `room_id + message_id` 存最近 30 天，进入会话时先读本地渲染，让界面秒开；页面只订阅本地库，WS 事件、REST 拉取与发送响应都只写库（v1.14）。消息 id 是 UUIDv7，按 id 排序即按时间排序（v1.9）。所有来源走同一个“按 id 插入或更新、状态只前进”的合并逻辑（第 7 章规则 10），补消息用每间房的 `sync_cursor`，不再用“本地最新消息 id”（第 7 章规则 11，v1.14）。除消息外，库里还存每间房的 `sync_cursor`、每个会话的 `last_read_id` 与“是否已到最早一条”（v1.14）。
 
-**清理**（v1.14）：打开数据库时删除 30 天前的消息；离开小屋（被移出、解散、退出）时删除该房间的消息、outbox、游标与未读。Android 自动备份排除该数据库，聊天内容不上云备份。
+**清理**（v1.14）：打开数据库时删除 30 天前的消息；离开小屋（被移出、解散、退出）时删除该房间的消息、outbox、游标与未读。数据库文件为 `<应用支持目录>/chat/<用户 id>.sqlite`（`path_provider`）。Android 备份排除整个 `chat/` 目录：`res/xml/backup_rules.xml`（Android 11 及以下）与 `res/xml/data_extraction_rules.xml`（Android 12 及以上，云备份与设备迁移两处都排除），聊天内容既不上云备份，也不随换机复制。
 
 **离线发送队列（outbox）**：
 
-1. 发送时先入队（`client_msg_id`、房间与会话、内容、状态 = pending），气泡显示“发送中”。`client_msg_id` 为 128 位安全随机数的 32 位小写十六进制（v1.14）。
+1. 发送时先入队（`client_msg_id`、房间与会话、内容、状态 = pending），气泡显示“发送中”。`client_msg_id` 由 `Random.secure` 生成，128 位、32 位小写十六进制，不是 UUID（v1.14）。
 2. 在线则立即发 REST；成功后删 outbox、写消息。每个会话同时只发一条，按先后顺序，前一条失败不阻塞后一条（v1.14）。
-3. 离线或失败：**F3a** 任何可重试的失败都标“发送失败，点按重试”；**F3b** 起网络类失败（网络错误、超时、5xx、`NOT_READY`）保持 pending（“待发送”），在 WS 进入 ready 或回到前台时按时间顺序补发。不引入 `connectivity_plus`，与 F2 不监听网络变化的做法一致（v1.14）。
-4. 补发累计 3 次仍失败 → 标记 failed，在列表中显示重试入口；手动重试与自动补发都**沿用原 `client_msg_id`**，服务端幂等保证不重复；手动重试把失败次数清零（v1.14）。
-5. 单条消息停留超过 24 小时自动标记失败、不自动发出，避免“过期消息”突然发出去；用户仍可手动重试（v1.14）。
-6. App 启动时把上次停在“发送中”的改回“待发送”（v1.14；F3a 还没有自动补发，直接标为失败、可手动重试）。失败与被拦的气泡可以删除。
+3. 离线或失败：暂时性失败（网络错误、超时、5xx、`NOT_READY`）保持待发送（`queued`），按时间顺序补发；补发的时机有四个：**App 启动、回到前台、该房间收到 `RoomSynced`、该会话有新的发送**。`UNAUTHORIZED`（会话结束）也保持待发送、且不计次数，同一用户再登录后继续。不引入 `connectivity_plus`，与 F2 不监听网络变化的做法一致（v1.14）。
+4. 失败次数只计暂时性失败（`NETWORK`、`NOT_READY`、状态码 ≥ 500），且只计**不是由用户新发一条消息触发**的那次补发（新发送顺带带出的旧消息，失败不计次数）；累计 3 次 → 标记 failed，在列表中显示重试入口。手动重试与自动补发都**沿用原 `client_msg_id`**，服务端幂等保证不重复；手动重试把次数清零，并且本次运行内不受第 5 条的 24 小时限制（v1.14）。
+5. 单条消息停留超过 24 小时，补发时标记 failed（错误码 `NETWORK`，原因 `expired`）、不自动发出，避免“过期消息”突然发出去；可以手动重试（v1.14）。
+6. App 启动时把上次停在“发送中”的改回“待发送”并补发（v1.14）。能否手动重试（`canRetry`）：状态为 failed，且错误码不是 `AGE_RESTRICTED`、`VALIDATION_FAILED`、`ROOM_NOT_FOUND`；被拦（`CONTENT_BLOCKED`）的不可重试。失败与被拦的气泡可以删除。
 
 **发送结果**（v1.14）：
 
 | 结果 | 处理 |
 | :-- | :-- |
 | 202 | 完成。开了润色但 `polish_requested=false`：轻提示“今天的润色次数用完了” |
-| 网络错误、超时、5xx、`NOT_READY` | F3a 标失败、可重试；F3b 按上面第 3、4 条自动补发 |
+| 网络错误、超时、5xx、`NOT_READY` | 保持待发送，按上面第 3、4、5 条自动补发；累计 3 次标 failed、可重试 |
 | `RATE_LIMITED`（无 `reason`） | 失败，可重试；“发得太快了，稍后再试” |
 | `RATE_LIMITED`（`notice_daily`） | 失败，可重试（第二天有效）；“今天在这间小屋的通知已经发满了，明天再来” |
 | `CONTENT_BLOCKED` | “消息未能送达”，不可重试，不说明原因 |
 | `AGE_RESTRICTED` | 失败，不可重试；“未成年人与成年人之间不能私聊” |
 | `VALIDATION_FAILED`（含 `to_user_id`） | 失败，不可重试；“TA 已离开这间小屋” |
-| `ROOM_NOT_FOUND` | 按已离开小屋处理 |
-| 401 刷新失败 | 会话结束；outbox 留着，同一用户再登录后继续 |
+| `ROOM_NOT_FOUND` | 失败，不可重试；刷新房间列表，该房间不在列表里时其聊天数据随之删除 |
+| 401 刷新失败（`UNAUTHORIZED`） | 会话结束；保持待发送、不计次数，同一用户再登录后继续 |
 
-**登出/删除账号**：清空 secure storage、prefs 与该用户的 drift 数据库文件（含 outbox）。会话过期（刷新令牌失效）不算登出，数据库保留；换一个用户登录时用另一个文件（v1.14）。
+**登出**（账号删除做时走同一个钩子）：清空 secure storage 与 prefs，然后 `SessionController.logout` 调用 `onLogoutProvider` 钩子，`bootstrap.dart` 把它接到 `ChatDatabases.delete`：关闭该用户的数据库并删除文件（含 `-wal`、`-shm`、`-journal`，会等进行中的写入结束；含 outbox）。会话过期（刷新令牌失效）不算登出，数据库保留；换一个用户登录时用另一个文件，所以**上一个用户的文件会一直留在这台设备上，直到那个用户自己登出**，隐私说明里要如实写明（v1.14）。
 
 ---
 
@@ -1095,6 +1097,7 @@ Android：Jetpack Glance（或 RemoteViews）读取共享存储渲染
 | 日志 | release 不记录请求体、消息正文、验证码 |
 | 分析 | 事件中不带消息内容与昵称；用户可在设置中关闭分析；若接入归因 SDK，评估 iOS ATT 与隐私清单影响 |
 | 商店合规 | 填写 App Store 隐私营养标签与 Google Data Safety；**UGC 应用必须有举报、屏蔽、用户协议确认与联系方式**（Apple 审核指南对用户生成内容的要求），年龄分级按聊天功能如实选择 |
+| 本地聊天数据（v1.14） | 每个用户一个 SQLite 文件（`<应用支持目录>/chat/<用户 id>.sqlite`），排除 Android 云备份与设备迁移；登出时删除。会话过期不删，之后换另一个用户登录时，上一个用户的文件仍留在设备上，直到该用户登出：隐私说明要如实写明 |
 | 账号删除 | 设置内提供“删除账号”，二次确认后调用 `DELETE /me`，并清空本地全部数据（商店硬性要求） |
 | 审核账号 | 验证码只能通过 P2P 获得，**提交审核时必须在备注里提供一个有效的种子验证码和测试账号**，否则审核人员进不了小屋 |
 
@@ -1104,7 +1107,7 @@ Android：Jetpack Glance（或 RemoteViews）读取共享存储渲染
 
 | 场景 | 体验 |
 | :-- | :-- |
-| 离线 | 不单独判断网络（不引入 `connectivity_plus`，v1.14），按下一行显示“重连中”；消息可发送并进入 outbox（F3a 失败后手动重试，F3b 自动补发）；已缓存内容可浏览 |
+| 离线 | 不单独判断网络（不引入 `connectivity_plus`，v1.14），按下一行显示“重连中”；消息可发送并进入 outbox（自动补发）；已缓存内容可浏览 |
 | WS 断线 | 3 秒后显示轻量“重连中”；自动重连与补消息；未发出的消息 F3b 起自动补发（v1.14） |
 | 发送失败 | 消息气泡标“发送失败，点按重试”；不弹阻断式对话框；能否重试按第 12 章的结果表（v1.14） |
 | 小屋通知当天已满 10 条（`RATE_LIMITED`，`reason=notice_daily`，v1.14） | 气泡标失败、可重试（第二天有效），提示“今天在这间小屋的通知已经发满了，明天再来”；私聊不受影响 |

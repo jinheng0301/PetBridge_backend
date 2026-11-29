@@ -660,7 +660,7 @@ v1.9 按 B5 设计（`docs/superpowers/specs/2026-11-21-b5-messaging-ai-gateway-
 
 **卡片切换“润色译文 / 基础译文 / 原文”完全在客户端完成**：`MessageView` 里同时有原文、基础译文与润色译文。
 
-**短语** `GET /config/phrases?v=`（v1.9）：短语表是代码常量，带版本号；先定 8 个（`good_morning`、`good_night`、`thank_you`、`sorry`、`ok`、`see_you`、`congrats`、`take_care`），每个有五种语言文字。`v` 等于当前版本返回 304，否则返回 `{ version, phrases: [{ id, texts }] }`。发短语只传 `phrase_id`，不调用 AI，也不能润色。
+**短语** `GET /config/phrases?v=`（v1.9）：短语表是代码常量，带版本号；先定 8 个（`good_morning`、`good_night`、`thank_you`、`sorry`、`ok`、`see_you`、`congrats`、`take_care`），每个有五种语言文字。`v` 等于当前版本返回 304，否则返回 `{ version, phrases: [{ id, texts }] }`。发短语只传 `phrase_id`，不调用 AI，也不能润色。前端随包带一份 `assets/phrases/phrases.json`，是 `phrases.go` 的手工拷贝（现为 version 2）；改短语或版本号时两边必须同步（v1.16）。
 
 ### 7.5 打卡与装扮
 
@@ -835,7 +835,7 @@ v1.15 按 B6b 设计（`docs/superpowers/specs/2026-11-25-b6b-checkin-decor-desi
 
 **契约写法（v1.6）**：`api/openapi.yaml` 为 OAS 3.0.3，`nullable: true` 的枚举字段必须把 `null` 写进 `enum` 列表（如 Profile 的 `native_lang: [ja, ko, zh-Hant, zh-Hans, en, null]`、`age_band: [13_17, 18_plus, null]`），否则按契约生成的客户端会拒绝 `null`。
 
-**可空对象的契约写法（v1.16）**：`MessageView.delivery` 在发送者视角是 `null`，原来 `required` + `allOf` + `nullable: true` 的写法会让 swagger_parser 生成不可空字段，发送响应与自己的历史消息都会解析失败。服务端行为不变（始终输出该键，值可为 null），只改 `openapi.yaml` 的写法，使生成的字段为 `DeliveryView?`：先把 `delivery` 移出 `required`，仍不行再升级 swagger_parser。由前端 `contract_decode_test` 覆盖 null 与有值两种情况。
+**可空对象的契约写法（v1.16）**：`MessageView.delivery` 在发送者视角是 `null`，原来 `required` + `allOf` + `nullable: true` 的写法会让 swagger_parser 生成不可空字段，发送响应与自己的历史消息都会解析失败。服务端行为不变（始终输出该键，值可为 null），只改 `openapi.yaml` 的写法：`delivery` 仍在 `required` 里，写成 `oneOf: [{$ref: DeliveryView}, {enum: [null]}]`（与可空枚举同理），swagger_parser 保持 2.2.0，生成 `@JsonKey(required: true) DeliveryView? delivery`；原计划的“移出 `required`”与升级 swagger_parser 都试过，没有用。`openapi.yaml` 的 `info.version` 为 0.7.0。由前端 `contract_decode_test` 覆盖 null 与有值两种情况。
 
 | 分组 | 方法与路径 | 说明 |
 | :-- | :-- | :-- |
