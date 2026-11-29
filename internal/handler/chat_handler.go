@@ -102,7 +102,11 @@ func failChat(c *gin.Context, err error) {
 	var ve *service.ValidationError
 	var qe *service.QuotaError
 	var cb *service.ContentBlockedError
+	var rl *service.RateLimitedError
 	switch {
+	case errors.As(err, &rl) && rl.Reason != "":
+		c.Header("Retry-After", strconv.Itoa(RetrySeconds(rl.RetryAfter)))
+		FailDetails(c, http.StatusTooManyRequests, model.CodeRateLimited, "too many requests", gin.H{"reason": rl.Reason})
 	case errors.As(err, &ve):
 		FailDetails(c, http.StatusBadRequest, model.CodeValidationFailed, "invalid fields", gin.H{"fields": ve.Fields})
 	case errors.As(err, &cb):

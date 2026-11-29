@@ -84,6 +84,18 @@ func (r *MessageRepo) FindByClientMsgID(ctx context.Context, senderID, clientMsg
 	return id, err
 }
 
+// CountNotices counts senderID's scope='room' messages in roomID created at or after from.
+func (r *MessageRepo) CountNotices(ctx context.Context, senderID, roomID string, from time.Time) (int, error) {
+	if !uuidRE.MatchString(senderID) || !uuidRE.MatchString(roomID) {
+		return 0, nil
+	}
+	var n int
+	err := conn(ctx, r.pool).QueryRow(ctx,
+		`select count(*) from messages where sender_id=$1 and room_id=$2 and scope='room' and created_at >= $3`,
+		senderID, roomID, from).Scan(&n)
+	return n, err
+}
+
 func (r *MessageRepo) InsertDeliveries(ctx context.Context, messageID string, ds []model.NewDelivery) error {
 	db := conn(ctx, r.pool)
 	for _, d := range ds {

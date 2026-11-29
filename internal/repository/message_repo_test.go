@@ -477,3 +477,38 @@ func TestMessageRepo_ListForViewer_FiltersKeepVisibility(t *testing.T) {
 		t.Fatalf("room scope with block: %v", got)
 	}
 }
+
+func TestMessageRepo_CountNotices(t *testing.T) {
+	p := dbtest.Reset(t)
+	repo := repository.NewMessageRepo(p)
+	owner, other := mkUser(t, p), mkUser(t, p)
+	room := mkRoom(t, p, owner)
+	room2 := mkRoom(t, p, other)
+	seat(t, p, room, other, 2)
+	seat(t, p, room2, owner, 2)
+	ins := func(room, sender, scope string, to *string, cmid string, at time.Time) {
+		t.Helper()
+		if _, err := p.Exec(bg, `insert into messages(id, room_id, sender_id, scope, to_user_id, kind, src_lang, body, client_msg_id, created_at)
+			values(gen_random_uuid(),$1,$2,$3,$4,'text','ja','x',$5,$6)`, room, sender, scope, to, cmid, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var now time.Time
+	if err := p.QueryRow(bg, `select now()`).Scan(&now); err != nil {
+		t.Fatal(err)
+	}
+	from := now.Add(-time.Hour)
+	ins(room, owner, "room", nil, "in1", now)
+	ins(room, owner, "room", nil, "in2", from) // the boundary counts
+	ins(room, owner, "room", nil, "old", from.Add(-time.Second))
+	ins(room, owner, "dm", &other, "dm", now)
+	ins(room, other, "room", nil, "theirs", now)
+	ins(room2, owner, "room", nil, "elsewhere", now)
+	n, err := repo.CountNotices(bg, owner, room, from)
+	if err != nil || n != 2 {
+		t.Fatalf("count = %d, %v; want 2", n, err)
+	}
+	if n, err := repo.CountNotices(bg, "bad", room, from); err != nil || n != 0 {
+		t.Fatalf("bad uuid: %d, %v", n, err)
+	}
+}

@@ -497,7 +497,19 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '429':
+          description: >
+            RATE_LIMITED. Either the per-user message limit, or at most 10 room notices (`scope` room,
+            text and phrases both count) per sender and room per local day: then
+            `error.details.reason` is `notice_daily` and `Retry-After` is the seconds until the sender's
+            next local midnight. Direct messages are not limited by it; replays and refused messages do not count.
+          headers:
+            Retry-After:
+              description: Seconds until the limit lifts.
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/Internal' }
     get:
       operationId: listMessages

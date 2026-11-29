@@ -58,7 +58,14 @@ type CooldownError struct{ RetryAfter time.Duration }
 func (e *CooldownError) Error() string { return "join cooldown active" }
 
 // RateLimitedError reports a rate limit that lifts after RetryAfter.
-type RateLimitedError struct{ RetryAfter time.Duration }
+// Reason names the limit when callers must tell them apart; empty is the plain limit.
+type RateLimitedError struct {
+	RetryAfter time.Duration
+	Reason     string
+}
+
+// ReasonNoticeDaily marks the ten-room-notices-a-day limit (design 5 item 3).
+const ReasonNoticeDaily = "notice_daily"
 
 func (e *RateLimitedError) Error() string { return "rate limited" }
 

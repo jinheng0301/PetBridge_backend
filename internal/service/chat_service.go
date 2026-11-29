@@ -23,6 +23,9 @@ const (
 	adultBand    = "18_plus"
 )
 
+// noticeDailyLimit caps room-scope messages per sender and room per local day (design 5 item 3).
+const noticeDailyLimit = 10
+
 // enqueueTimeout bounds the hand-off to the queue: a hung Redis must not hold
 // the send request; past it the message is translated inline instead.
 const enqueueTimeout = 1 * time.Second
@@ -159,6 +162,19 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		return views.Sender, nil
 	} else if !errors.Is(err, model.ErrNotFound) {
 		return model.MessageView{}, fmt.Errorf("find replay: %w", err)
+	}
+
+	// Room notices are capped per sender and room per local day. Replays are
+	// answered above and a blocked message is never stored, so neither counts.
+	if in.Scope == model.ScopeRoom {
+		from, to := LocalDayBounds(s.now(), prof.TZ)
+		n, err := s.msgs.CountNotices(ctx, userID, roomID, from)
+		if err != nil {
+			return model.MessageView{}, fmt.Errorf("count notices: %w", err)
+		}
+		if n >= noticeDailyLimit {
+			return model.MessageView{}, &RateLimitedError{RetryAfter: to.Sub(s.now()), Reason: ReasonNoticeDaily}
+		}
 	}
 
 	// Moderation runs before anything is charged (spec 5.4). Phrases are our

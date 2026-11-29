@@ -128,6 +128,8 @@ type MessageStore interface {
 	// FindByClientMsgID returns model.ErrNotFound when there is no such message.
 	FindByClientMsgID(ctx context.Context, senderID, clientMsgID string) (messageID string, err error)
 	InsertDeliveries(ctx context.Context, messageID string, ds []model.NewDelivery) error
+	// CountNotices counts the sender's room-scope messages in the room created at or after from.
+	CountNotices(ctx context.Context, senderID, roomID string, from time.Time) (int, error)
 	// ViewsOf builds the sender's view and each receiver's view; a missing message returns model.ErrNotFound.
 	ViewsOf(ctx context.Context, messageID string) (model.MessageViews, error)
 	// ListForViewer returns only messages the viewer sent or received, items ordered by id ascending.

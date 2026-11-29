@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -187,5 +188,27 @@ func TestChatHandler_ListFilters(t *testing.T) {
 		if w.Code != 400 || errCode(t, w) != "VALIDATION_FAILED" {
 			t.Fatalf("%s: %d %s", q, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestSend_NoticeDaily429(t *testing.T) {
+	a := newApp(t, nil)
+	owner := a.onboarded(t, "a@local", "18_plus")
+	for i := 0; i < 10; i++ {
+		a.exec(t, `insert into messages(id, room_id, sender_id, scope, kind, src_lang, body, client_msg_id)
+			values(gen_random_uuid(), $1, $2, 'room', 'text', 'ja', 'x', gen_random_uuid()::text)`, owner.roomID, owner.id)
+	}
+	w := call(a.r, "POST", msgPath(owner.roomID),
+		sendBody(map[string]any{"client_msg_id": "c-11", "kind": "text", "text": "hello"}), owner.token)
+	if w.Code != 429 || errCode(t, w) != "RATE_LIMITED" {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	// The handler runs on the real clock, so the wait is whatever is left of the day.
+	if secs, err := strconv.Atoi(w.Header().Get("Retry-After")); err != nil || secs < 1 || secs > 86400 {
+		t.Fatalf("Retry-After = %q", w.Header().Get("Retry-After"))
+	}
+	details, _ := errOf(t, w)["details"].(map[string]any)
+	if details["reason"] != "notice_daily" {
+		t.Fatalf("details = %v", details)
 	}
 }

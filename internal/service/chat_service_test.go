@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -553,4 +554,156 @@ func TestChatList_FilterValidation(t *testing.T) {
 			t.Errorf("%s: err = %v, want field %s", c.name, err, c.field)
 		}
 	}
+}
+
+// --- room notice daily limit (design 5 item 3) ---
+
+// seedNotices stores n room-scope messages from sender at the given time. The
+// created_at is explicit: the service clock is injected but the column default
+// is the database's clock, so the tests never rely on the default.
+func (e *chatEnv) seedNotices(t *testing.T, sender, room string, n int, at time.Time) {
+	t.Helper()
+	for i := 0; i < n; i++ {
+		e.exec(t, `insert into messages(id, room_id, sender_id, scope, kind, src_lang, body, client_msg_id, created_at)
+			values(gen_random_uuid(), $1, $2, 'room', 'text', 'zh-Hans', 'seed', gen_random_uuid()::text, $3)`,
+			room, sender, at)
+	}
+}
+
+func (e *chatEnv) wantNoticeLimited(t *testing.T, err error) *RateLimitedError {
+	t.Helper()
+	var rl *RateLimitedError
+	if !errors.As(err, &rl) || rl.Reason != ReasonNoticeDaily {
+		t.Fatalf("err = %v, want RateLimitedError{notice_daily}", err)
+	}
+	return rl
+}
+
+func TestSend_NoticeDailyLimit(t *testing.T) {
+	e := newPolishChatEnv(t, 30, true)
+	e.seat(t, "k@example.com", "ko", "18_plus", 2)
+	e.exec(t, `update users set tz='Asia/Tokyo' where id=$1`, e.owner)
+	e.now = time.Date(2026, 11, 25, 14, 0, 0, 0, time.UTC)
+	e.clock = e.now
+	cm := countingModerator{calls: new(int)}
+	e.svc.mod = cm
+	e.seedNotices(t, e.owner, e.room, noticeDailyLimit, e.now.Add(-time.Hour))
+
+	_, err := e.svc.Send(bg, e.owner, e.room, polishText("c11", "hello"))
+	rl := e.wantNoticeLimited(t, err)
+	if rl.RetryAfter != time.Hour {
+		t.Fatalf("RetryAfter = %v, want 1h", rl.RetryAfter)
+	}
+	if n := count(t, e.pool, `select count(*) from messages`); n != noticeDailyLimit {
+		t.Fatalf("messages = %d", n)
+	}
+	if len(e.pub.all()) != 0 || len(e.q.calls()) != 0 || len(e.pq.list()) != 0 {
+		t.Fatal("events or tasks for a refused notice")
+	}
+	if cm.n() != 0 {
+		t.Fatal("moderator called")
+	}
+	if n := e.lim.n(e.owner); n != 0 {
+		t.Fatalf("polish taken %d", n)
+	}
+}
+
+func TestSend_NoticeDailyLimit_CountsTextAndPhrase(t *testing.T) {
+	e := newChatEnv(t, 2)
+	e.seat(t, "k@example.com", "ko", "18_plus", 2)
+	e.now = time.Date(2026, 11, 25, 14, 0, 0, 0, time.UTC)
+	for i := 0; i < 5; i++ {
+		if _, err := e.svc.Send(bg, e.owner, e.room, text(fmt.Sprintf("t%d", i), "hi")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 5; i++ {
+		in := SendInput{ClientMsgID: fmt.Sprintf("p%d", i), Kind: model.KindPhrase, PhraseID: "good_morning"}
+		if _, err := e.svc.Send(bg, e.owner, e.room, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.exec(t, `update messages set created_at=$1`, e.now.Add(-time.Hour))
+	_, err := e.svc.Send(bg, e.owner, e.room, text("t-over", "hi"))
+	e.wantNoticeLimited(t, err)
+	_, err = e.svc.Send(bg, e.owner, e.room, SendInput{ClientMsgID: "p-over", Kind: model.KindPhrase, PhraseID: "good_morning"})
+	e.wantNoticeLimited(t, err)
+}
+
+func TestSend_NoticeDailyLimit_IgnoresDM(t *testing.T) {
+	e := newChatEnv(t, 2)
+	k := e.seat(t, "k@example.com", "ko", "18_plus", 2)
+	e.seedNotices(t, e.owner, e.room, noticeDailyLimit, e.now)
+	in := SendInput{ClientMsgID: "d1", Kind: model.KindText, Text: "hi", Scope: model.ScopeDM, ToUserID: k}
+	if _, err := e.svc.Send(bg, e.owner, e.room, in); err != nil {
+		t.Fatalf("dm after ten notices: %v", err)
+	}
+}
+
+func TestSend_NoticeDailyLimit_PerRoom(t *testing.T) {
+	e := newChatEnv(t, 2)
+	e.seedNotices(t, e.owner, e.room, noticeDailyLimit, e.now)
+	// the owner also sits in another user's room
+	other := e.langUser(t, "o@example.com", "ko", "18_plus")
+	otherRoom := e.roomOf(t, other)
+	e.exec(t, `insert into room_members(room_id, user_id, seat_no, role) values($1,$2,2,'member')`, otherRoom, e.owner)
+	if _, err := e.svc.Send(bg, e.owner, otherRoom, text("r2", "hi")); err != nil {
+		t.Fatalf("other room: %v", err)
+	}
+	_, err := e.svc.Send(bg, e.owner, e.room, text("r1", "hi"))
+	e.wantNoticeLimited(t, err)
+}
+
+func TestSend_NoticeDailyLimit_NextLocalDay(t *testing.T) {
+	e := newChatEnv(t, 2)
+	e.now = time.Date(2026, 11, 25, 14, 0, 0, 0, time.UTC)
+	e.seedNotices(t, e.owner, e.room, noticeDailyLimit, e.now.Add(-time.Hour))
+	_, err := e.svc.Send(bg, e.owner, e.room, text("n1", "hi"))
+	e.wantNoticeLimited(t, err)
+	e.now = time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC) // past the sender's (UTC) midnight
+	if _, err := e.svc.Send(bg, e.owner, e.room, text("n2", "hi")); err != nil {
+		t.Fatalf("next day: %v", err)
+	}
+}
+
+func TestSend_NoticeDailyLimit_ReplayNotCounted(t *testing.T) {
+	e := newChatEnv(t, 2)
+	e.now = time.Date(2026, 11, 25, 14, 0, 0, 0, time.UTC)
+	e.seedNotices(t, e.owner, e.room, noticeDailyLimit-1, e.now.Add(-time.Hour))
+	first, err := e.svc.Send(bg, e.owner, e.room, text("tenth", "hi"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.exec(t, `update messages set created_at=$2 where id=$1`, first.ID, e.now.Add(-time.Minute))
+	again, err := e.svc.Send(bg, e.owner, e.room, text("tenth", "hi"))
+	if err != nil || again.ID != first.ID {
+		t.Fatalf("replay = %+v, %v; want message %s", again, err, first.ID)
+	}
+}
+
+func TestSend_NoticeDailyLimit_BlockedNotCounted(t *testing.T) {
+	e := newChatEnv(t, 2)
+	e.svc.mod = blockAllModerator{}
+	for i := 0; i < noticeDailyLimit+2; i++ {
+		var cb *ContentBlockedError
+		if _, err := e.svc.Send(bg, e.owner, e.room, text(fmt.Sprintf("b%d", i), "bad")); !errors.As(err, &cb) {
+			t.Fatalf("try %d err = %v, want content blocked", i, err)
+		}
+	}
+	e.svc.mod = PassModerator{}
+	if _, err := e.svc.Send(bg, e.owner, e.room, text("ok", "fine")); err != nil {
+		t.Fatalf("after blocked tries: %v", err)
+	}
+}
+
+// countingModerator counts CheckOutgoing calls and passes everything.
+type countingModerator struct{ calls *int }
+
+func (c countingModerator) n() int { return *c.calls }
+func (c countingModerator) CheckOutgoing(context.Context, string, string) (ModResult, error) {
+	*c.calls++
+	return ModResult{}, nil
+}
+func (c countingModerator) CheckTranslated(context.Context, string, string, string) (ModResult, error) {
+	return ModResult{}, nil
 }
