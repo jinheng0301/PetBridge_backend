@@ -82,6 +82,21 @@ func (r *RefreshTokenRepo) SetReplacedBy(ctx context.Context, oldID, newID strin
 
 // RevokeFamilyOfHash revokes the whole family of the token with this hash.
 // It succeeds for unknown tokens.
+// OwnerOfHash returns the user and device id of a refresh token, or model.ErrNotFound.
+func (r *RefreshTokenRepo) OwnerOfHash(ctx context.Context, hash string) (string, *string, error) {
+	var userID string
+	var deviceID *string
+	err := conn(ctx, r.pool).QueryRow(ctx, `select user_id::text, device_id from refresh_tokens where token_hash = $1`, hash).
+		Scan(&userID, &deviceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, model.ErrNotFound
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	return userID, deviceID, nil
+}
+
 func (r *RefreshTokenRepo) RevokeFamilyOfHash(ctx context.Context, hash string, now time.Time) error {
 	_, err := conn(ctx, r.pool).Exec(ctx, `update refresh_tokens set revoked_at=$2 where revoked_at is null
 		and family_id = (select family_id from refresh_tokens where token_hash=$1)`, hash, now)

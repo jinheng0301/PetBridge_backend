@@ -94,7 +94,7 @@ func TestMigrateUp_CreatesModerationTables(t *testing.T) {
 
 func TestMigrateDownThenUp_RoundTrip(t *testing.T) {
 	p := dbtest.Reset(t)
-	for i := 0; i < 10; i++ { // roll back every migration, not just the latest
+	for i := 0; i < 11; i++ { // roll back every migration, not just the latest
 		st, err := db.MigrateStatus(bg, dbtest.URL())
 		if err != nil {
 			t.Fatal(err)
@@ -230,8 +230,8 @@ func TestMigration0003_AddsRewardForColumn(t *testing.T) {
 	if err != nil || refs != 1 {
 		t.Fatalf("self-referencing fk count=%d err=%v", refs, err)
 	}
-	// 0007 is the latest migration now: roll back 0007, 0006, 0005 and 0004 first, then 0003.
-	for i := 0; i < 5; i++ {
+	// 0008 is the latest migration now: roll back 0008 down to 0004 first, then 0003.
+	for i := 0; i < 6; i++ {
 		if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
 			t.Fatal(err)
 		}

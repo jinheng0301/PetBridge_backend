@@ -34,6 +34,8 @@ type RefreshTokenStore interface {
 	RevokeFamily(ctx context.Context, family string, now time.Time) error
 	SetReplacedBy(ctx context.Context, oldID, newID string) error
 	RevokeFamilyOfHash(ctx context.Context, hash string, now time.Time) error
+	// OwnerOfHash returns the token's user and device id, or model.ErrNotFound.
+	OwnerOfHash(ctx context.Context, hash string) (userID string, deviceID *string, err error)
 }
 
 type RoomStore interface {
@@ -204,4 +206,16 @@ type CheckinStore interface {
 type UsageStore interface {
 	// Add accumulates into (UTC date of day, userID, kind); calls == 0 writes nothing.
 	Add(ctx context.Context, day time.Time, userID, kind string, calls int, in, out, costMicros int64) error
+}
+
+// DeviceStore keeps the installations that receive pushes (B7a spec 5).
+type DeviceStore interface {
+	// Register applies spec 5.2's three steps in one transaction.
+	Register(ctx context.Context, userID string, d model.DeviceRegistration, now time.Time) error
+	ForPush(ctx context.Context, userID string) ([]model.Device, error)   // devices with a token; never nil
+	ForWidget(ctx context.Context, userID string) ([]model.Device, error) // ...and an installed Widget; never nil
+	DropToken(ctx context.Context, token string) error
+	ClearToken(ctx context.Context, userID, installID string) error
+	// ReleaseInstall drops other accounts' registrations of installID (a login on a shared phone).
+	ReleaseInstall(ctx context.Context, userID, installID string) error
 }

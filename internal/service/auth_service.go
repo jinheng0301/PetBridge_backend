@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/jinheng0301/petbridge/internal/model"
@@ -18,6 +19,7 @@ type AuthService struct {
 	refreshTTL time.Duration
 	reuseGrace time.Duration
 	now        func() time.Time // tests replace it with a fake clock
+	devices    DeviceStore      // optional: logout stops pushes to the device
 }
 
 // RefreshReuseGrace is how long a just-rotated refresh token may be presented
@@ -50,6 +52,13 @@ func (s *AuthService) LoginWithIdentity(ctx context.Context, provider, subject, 
 	raw, _, err := s.insertRefresh(ctx, userID, deviceID, nil)
 	if err != nil {
 		return model.LoginResult{}, err
+	}
+	// The phone may have been another account's: stop that account's pushes
+	// to it even if this one never registers the device (B7a spec 3).
+	if s.devices != nil && deviceID != "" {
+		if err := s.devices.ReleaseInstall(ctx, userID, deviceID); err != nil {
+			slog.Warn("login: releasing the device from another account failed", "err", err.Error())
+		}
 	}
 	return s.result(userID, onboarded, raw)
 }
@@ -209,9 +218,33 @@ func (s *AuthService) refreshLoser(ctx context.Context, hash string, now time.Ti
 }
 
 // Logout revokes the whole family of the given refresh token. It is
-// idempotent and succeeds for unknown tokens.
+// idempotent and succeeds for unknown tokens. With WithDevices it then stops
+// pushes to the device the token was issued on; that step only logs on failure.
 func (s *AuthService) Logout(ctx context.Context, rawRefresh string) error {
-	return s.tokens.RevokeFamilyOfHash(ctx, HashRefreshToken(rawRefresh), s.now())
+	hash := HashRefreshToken(rawRefresh)
+	var userID string
+	var deviceID *string
+	if s.devices != nil {
+		var err error
+		if userID, deviceID, err = s.tokens.OwnerOfHash(ctx, hash); err != nil && !errors.Is(err, model.ErrNotFound) {
+			slog.Warn("logout: device lookup failed", "err", err.Error())
+		}
+	}
+	if err := s.tokens.RevokeFamilyOfHash(ctx, hash, s.now()); err != nil {
+		return err
+	}
+	if deviceID != nil && *deviceID != "" {
+		if err := s.devices.ClearToken(ctx, userID, *deviceID); err != nil {
+			slog.Warn("logout: clearing the device token failed", "err", err.Error())
+		}
+	}
+	return nil
+}
+
+// WithDevices makes logout stop pushes to the logged-out device (B7a spec 5.3).
+func (s *AuthService) WithDevices(d DeviceStore) *AuthService {
+	s.devices = d
+	return s
 }
 
 // EnsureUser finds or creates the user behind (provider, subject) without

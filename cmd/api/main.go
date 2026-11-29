@@ -110,8 +110,9 @@ func main() {
 	blocks := repository.NewBlockRepo(pool)
 	checkins := repository.NewCheckinRepo(pool)
 	issuer := service.NewIssuer(cfg.JWTSigningKey, cfg.AccessTokenTTL, time.Now)
+	devices := repository.NewDeviceRepo(pool)
 	authSvc := service.NewAuthService(users, repository.NewAuthIdentityRepo(pool),
-		repository.NewRefreshTokenRepo(pool), tx, issuer, cfg.RefreshTokenTTL)
+		repository.NewRefreshTokenRepo(pool), tx, issuer, cfg.RefreshTokenTTL).WithDevices(devices)
 	userSvc := service.NewUserService(users, rooms, members, codes, tx, cfg.CodeTTLDays, time.Now).
 		WithRoomCapacity(cfg.RoomCapacity).WithModeration(mod, flags)
 
@@ -226,7 +227,9 @@ func main() {
 		handler.NewBlockHandler(service.NewBlockService(users, blocks), authn),
 		handler.NewReportHandler(service.NewReportService(users, members, repository.NewReportRepo(pool), time.Now, log), authn),
 		handler.NewCheckinHandler(service.NewCheckinService(retryTx, users, rooms, members, checkins, pub, time.Now), authn,
-			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)))
+			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)),
+		handler.NewDeviceHandler(service.NewDeviceService(devices, time.Now), authn,
+			middleware.RateLimitUser(counter, "device", 10, time.Minute)))
 
 	log.Info("starting api", "app_env", cfg.AppEnv, "port", cfg.AppPort)
 	if err := server.Run(ctx, net.JoinHostPort(cfg.AppHost, strconv.Itoa(cfg.AppPort)), router, log, func() { wsHandler.Shutdown(5 * time.Second) }); err != nil {

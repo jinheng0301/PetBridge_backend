@@ -140,7 +140,9 @@ func newAppQuota(t *testing.T, counter ratelimit.Counter, polishDaily int) *app 
 			repository.NewReportRepo(pool), time.Now, logger.New("debug", logs)), authn),
 		handler.NewCheckinHandler(service.NewCheckinService(repository.NewTxManager(pool), users, rooms,
 			repository.NewRoomMemberRepo(pool), repository.NewCheckinRepo(pool), service.NopPublisher{}, time.Now), authn,
-			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)))
+			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)),
+		handler.NewDeviceHandler(service.NewDeviceService(repository.NewDeviceRepo(pool), time.Now), authn,
+			middleware.RateLimitUser(counter, "device", 10, time.Minute)))
 	return &app{r: r, pool: pool, logs: logs}
 }
 
