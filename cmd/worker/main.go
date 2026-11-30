@@ -1,4 +1,5 @@
-// Command worker runs the asynq translation, polish and push worker and the compensating sweep.
+// Command worker runs the asynq translation, polish and push worker, the
+// compensating sweep and the cleanup round (account deletion, retention).
 package main
 
 import (
@@ -128,6 +129,31 @@ func main() {
 		realtime.NewPresenceStore(rdb, "", rtCfg.PresenceTTL), pushstore.New(rdb, ""), repository.NewDeviceRepo(pool),
 		sender, func(kind, result string) { metrics.Push.WithLabelValues(kind, result).Inc() }, time.Now, log)
 
+	// Account deletion and retention (B7b spec 8–10): the same services the api
+	// uses, so leaving, dissolving and check-ins publish and push as usual.
+	users := repository.NewUserRepo(pool)
+	rooms := repository.NewRoomRepo(pool)
+	txm := repository.NewTxManager(pool)
+	retryTx := service.RetryTx{Inner: txm, Retryable: repository.IsRetryableTxError}
+	notifier := service.NewPushDispatcher(users, blocks, q, pushstore.New(rdb, ""), time.Now, log)
+	manage := service.NewManageService(users, rooms, members, repository.NewInviteCodeRepo(pool),
+		repository.NewBanRepo(pool), retryTx, pub, service.ManageConfig{
+			CodeTTLDays:     cfg.CodeTTLDays,
+			RegenDailyLimit: cfg.OwnerRegenDailyLimit,
+			LifetimeCap:     cfg.RewardCodeLifetimeCap,
+		}, time.Now).WithNotifier(notifier)
+	checkin := service.NewCheckinService(retryTx, users, rooms, members, repository.NewCheckinRepo(pool), pub, time.Now).
+		WithNotifier(notifier)
+	deletion := service.NewDeletionService(txm, users, repository.NewAccountCleanupRepo(pool), time.Now, log).
+		WithNotify(rooms, pub, notifier).WithRooms(manage, members, rooms).WithCheckin(checkin)
+	retention := service.NewRetentionService(store, flags, time.Now)
+	cleanupSteps := []task.CleanupStep{
+		{Name: "auto_checkin", Run: deletion.AutoCheckins},
+		{Name: "finalize", Run: func(ctx context.Context) (int, error) { return deletion.FinalizeDue(ctx, 100) }},
+		{Name: "purge_messages", Run: retention.PurgeMessages},
+		{Name: "purge_mod_flags", Run: retention.PurgeModFlags},
+	}
+
 	srv := asynq.NewServer(redisOpt, asynq.Config{
 		Concurrency:    cfg.WorkerConcurrency,
 		Queues:         map[string]int{queue.QueueTranslate: 6, queue.QueuePush: 4, queue.QueuePolish: 3, "default": 1},
@@ -150,6 +176,11 @@ func main() {
 		defer close(sweepDone)
 		task.RunSweeper(sweepCtx, 60*time.Second, sweep.Sweep, log)
 	}()
+	cleanupDone := make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		task.RunCleanup(sweepCtx, 5*time.Minute, cleanupSteps, log)
+	}()
 
 	if err := srv.Start(mux); err != nil {
 		log.Error("worker failed to start", "error", err.Error())
@@ -160,7 +191,8 @@ func main() {
 	log.Info("worker shutting down")
 	srv.Shutdown() // waits for running tasks
 	cancelSweep()
-	<-sweepDone // a sweep may be mid-run; finish before the deferred closes
+	<-sweepDone   // a sweep may be mid-run; finish before the deferred closes
+	<-cleanupDone // likewise a cleanup round
 }
 
 // waitForRedis pings every 5s until Redis answers, warning every 30s. It

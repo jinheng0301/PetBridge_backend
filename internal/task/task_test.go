@@ -103,3 +103,31 @@ func TestRunSweeper_PanicDoesNotStopLoop(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestRunCleanup_StepErrorDoesNotStopOthers(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var second atomic.Int32
+	steps := []CleanupStep{
+		{Name: "boom", Run: func(context.Context) (int, error) { return 0, errors.New("boom") }},
+		{Name: "panics", Run: func(context.Context) (int, error) { panic("oops") }},
+		{Name: "count", Run: func(context.Context) (int, error) {
+			if second.Add(1) == 2 {
+				cancel()
+			}
+			return 1, nil
+		}},
+	}
+	done := make(chan struct{})
+	go func() {
+		RunCleanup(ctx, time.Millisecond, steps, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("cleanup loop did not keep running the later steps")
+	}
+	if second.Load() < 2 {
+		t.Fatalf("count step ran %d times", second.Load())
+	}
+}
