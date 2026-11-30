@@ -1433,7 +1433,7 @@ volumes:
 
 1. `cp .env.example .env`（本地默认值可直接使用）。
 2. `task up`，再 `task migrate`，再 `task seed`（Windows 用 go-task；对应 `make` 写法见上表）。
-3. 运行 `task dev`；另开一个终端运行 `task worker`（v1.9：B5 起消息翻译在 worker 里执行；不开 worker 时消息照常送达，但一直停在“翻译中”；v1.12：润色同样在 worker 里执行）。
+3. 运行 `task run`，在一个终端里同时启动 api 与 worker，日志带 `[api]` / `[worker]` 前缀，Ctrl+C 一起停止（v1.18）；也可以分开运行，`task dev` 加另一个终端的 `task worker`（v1.9：B5 起消息翻译在 worker 里执行；不开 worker 时消息照常送达，但一直停在“翻译中”；v1.12：润色同样在 worker 里执行）。
    想看润色在真实模型上的效果，可以不启动服务，直接运行 `task polisheval -- -provider claude -lang zh-Hans -n 10 -types ISTJ,ENFP`（只读 `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` 等几个环境变量，开始前打印调用次数，v1.12）。
 4. `curl localhost:8090/healthz` 与 `/readyz` 返回正常。
 

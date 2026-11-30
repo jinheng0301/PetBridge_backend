@@ -8,7 +8,7 @@
 
 对齐后端 TRD v1.18（B7a 触达）与 PRD v1.14，前端实现在 F5。**用户的决定**：① 通知只写事件，不带消息内容。② 不在 App 里时系统通知要震动；在 App 里但不在对应页面时，弹 App 内顶部横幅，3 秒消失、**不震动**、不进通知栏。③ Widget 显示最新一封信的发信人昵称和时间，不显示内容。④ 已读不做，未读继续只在本机。
 
-**本文的改动**：⑤ 第 15 章按后端规则重写：一个开震动的通知渠道 `messages` 取代原来设想的三个渠道（后端所有通知都走它）；`PUT /devices/current` 的字段与上报时机，`install_id` 等于登录时的 `device_id`；关掉推送上报 `push_token: null`；`onMessage` 收到的通知不展示；点击按 `data.type` 跳转；打卡横幅每间小屋每天最多一次。⑥ 第 14 章：收到 `widget.refresh` 后拉 `GET /widget/snapshot`（带 `If-None-Match`）。⑦ 分享海报可用 `GET /codes/{code}/share-card` 取数据，码失效时显示“这张码已失效”。⑧ 21.1 已读一条补注、新增第 16 条。
+**本文的改动**：⑤ 第 15 章按后端规则重写：一个开震动的通知渠道 `messages` 取代原来设想的三个渠道（后端所有通知都走它）；`PUT /devices/current` 的字段与上报时机，`install_id` 等于登录时的 `device_id`；关掉推送上报 `push_token: null`；`onMessage` 收到的通知不展示；点击按 `data.type` 跳转；打卡横幅每间小屋每天最多一次。⑥ 第 14 章：收到 `widget.refresh` 后拉 `GET /widget/snapshot`（带 `If-None-Match`）。⑦ 分享海报可用 `GET /codes/{code}/share-card` 取数据，码失效时显示“这张码已失效”。⑧ 21.1 已读一条补注、新增第 16 条。⑨ 之后补充：`google-services.json` 不进仓库（仓库公开），由 `.gitignore` 排除。
 
 ---
 

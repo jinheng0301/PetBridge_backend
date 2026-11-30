@@ -1056,6 +1056,7 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5 实现。后端只在用户**不在�
 - **前台收到 FCM**：`onMessage` 收到的通知不展示（后端理论上不会在在线时发；时序竞争下收到了也忽略），只更新应用内状态。
 - **点击跳转**：payload 的 `data.type` 与 `room_id`（私信另有 `peer_id`）：`message` 有 `peer_id` → 私聊页，否则 → 小屋通知页；`member_joined`、`checkin_nudge` → 小屋页；`kicked`、`dissolved`、`code_void` → 首页。
 - **`widget.refresh`**：后台收到后拉 `GET /widget/snapshot`，写共享存储并刷新 Widget（第 14 章）。
+- **`google-services.json`**：放在 `android/app/`，**不进仓库**（仓库公开，`.gitignore` 已排除），每台开发机从 Firebase 控制台下载。
 - **本机联调**：手机与电脑同一 Wi-Fi，base URL 用电脑的局域网 IP（后端 `APP_HOST=0.0.0.0`）；要在真机看到通知，Android 需要 Firebase 项目的 `google-services.json`（后端 TRD 15.5）。
 - **中国大陆 Android**：暂不首发；日后进入时 FCM 不可用，需要各厂商推送或聚合服务，**不在 MVP 范围**（与后端 18.1 第 6 条一致）。
 
