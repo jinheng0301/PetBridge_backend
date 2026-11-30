@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.17（草案，待自评审）<br>• v1.17 较 v1.16：对齐后端 TRD v1.19 的 B7b 合规：删除账号进入 3 天反悔期，新增挽留页（“是否回心转意啦？”）与 `ACCOUNT_PENDING_DELETION` 处理，名牌“即将离开”标记（`leaving_at` 与 WS `member.leaving`），发信人昵称为空时显示“已注销用户”，两种新推送 `member_leaving` / `member_returned`；对齐 PRD v1.15。实现在 F4 / F5。<br>• v1.16 较 v1.15：对齐后端 TRD v1.18 的 B7a 触达：第 15 章推送按后端已落地的规则重写（单一开震动渠道 `messages`、token 上报与 `install_id`、前台不震动的 App 内横幅、点击跳转、`widget.refresh`）；第 14 章写明 Widget 数据来自 `GET /widget/snapshot`、显示发信人昵称不显示内容；分享海报可用 `GET /codes/{code}/share-card`；对齐 PRD v1.14。实现在 F5。<br>• v1.15 较 v1.14：对齐后端 TRD v1.17 的 B6c 加固：过载与超时返回 503 `NOT_READY`，按现有规则处理，不改代码；对齐 PRD v1.13。<br>• v1.14 较 v1.13：F3 聊天设计定稿：聊天 Tab 改为会话列表，私聊（每个成员一个会话）与小屋通知（公告板）分开，真正的群聊放第二版；补消息改用 `sync_cursor` 并对账，本地库每用户一个文件，重试统一由 outbox 负责（不加 `IdempotencyInterceptor` / `RetryInterceptor`，不引入 `connectivity_plus`），F3 拆为 F3a / F3b；对齐后端 TRD v1.16 与 PRD v1.12。<br>• v1.13 较 v1.12：对齐后端 TRD v1.15 的 B6b 打卡与装扮：快照带能量、装扮与打卡状态，`checkin.updated` / `decor.unlocked` 不带 seq、按只增不减合并，装扮改为代码绘制，11.5 重写并定下五语种文案；对齐 PRD v1.11。<br>• v1.12 较 v1.11：对齐后端 TRD v1.14 的 B6a 内容审核、举报与屏蔽：`CONTENT_BLOCKED` 分发消息与昵称两种文案，新增 `BLOCK_LIMIT` 文案，处理新事件 `message.removed`（删掉卡片），关闭码 4403 不重连、回到登录页，写明屏蔽与举报的接口约定和举报原因枚举；对齐 PRD v1.10。<br>• v1.11 较 v1.10：F2 设计定稿：宠物由 Rive 改为代码绘制（`PetPainter` + `PetSpec`，MVP 姿态 `idle` / `sleep` / `cute`）；场景放在小屋 Tab、不做 `/room/:id`；删除规则 7（`last_seq` 不写 prefs），`roomControllerProvider` 改为 `roomLiveProvider`；前后台改为 `paused` 立即断开；新增 `WS_URL` 与真机环境文件；名牌国旗标识延后；对齐 PRD v1.9 与后端 TRD v1.13。<br>• v1.10 较 v1.9：F1 设计定稿：验证码输入页、背包、分享海报（保存与系统分享）、小屋 Tab 先用成员列表占位；`solo` / `inRoom` 由房间数据派生、不并进会话；背包显示今日剩余补码次数；房主管理与退出小屋移到 F2。<br>• v1.9 较 v1.8：对齐后端 TRD v1.9 的 B5 消息协议：原文卡片先到、译文与润色另发事件，消息事件按 id 插入或更新、状态只前进，重连后用 `after` 补消息，翻译失败不提供手动重试，润色改为异步、新增错误码文案。<br>• v1.8 较 v1.7：刷新 token 失败只在服务端拒绝时登出，两个 token 存在同一个键里一次写入，新增 `NOT_READY` 文案。<br>• v1.7 较 v1.6：对齐后端 TRD v1.7 的 MBTI 语气重构规则，信使卡片处理润色回退（“未润色”）。<br>• v1.6 较 v1.5：F0 联调后补齐实现细节：界面语言的取值顺序、启动时网络失败可重试、Google 取消与无账号不报错、设备时区回落、可空枚举的契约写法。<br>• v1.5 较 v1.4：对齐后端 TRD v1.5 的 WebSocket 加固：处理关闭码 4401、升级 429 / 503 与 `room.sub` 限流。<br>• v1.4 较 v1.3：对齐后端 B4 的 WebSocket 协议，reducer 改为以订阅快照为准，presence 只有在线 / 离线、离线显示为睡觉。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与后端 TRD v1.3，F0 登录与 onboarding 设计定稿，首页改为四个 Tab，契约生成改用 swagger_parser。 |
+| 版本 | v1.18（草案，待自评审）<br>• v1.18 较 v1.17：F4a 打卡与装扮定稿：能量行放在小屋顶栏正下方（能量条 + 打卡按钮），成员头上的已打卡勾，串灯与相框换位置、藤编篮与毛线球画在宠物前面，自己打卡撒彩纸、解锁新装扮弹卡片再归位（最多连弹 3 张，只在看着这间小屋时弹），装扮页的顶部一行与剪影，新增 `celebrations` 流与 `hello.server_time` 时钟偏移；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.17 较 v1.16：对齐后端 TRD v1.19 的 B7b 合规：删除账号进入 3 天反悔期，新增挽留页（“是否回心转意啦？”）与 `ACCOUNT_PENDING_DELETION` 处理，名牌“即将离开”标记（`leaving_at` 与 WS `member.leaving`），发信人昵称为空时显示“已注销用户”，两种新推送 `member_leaving` / `member_returned`；对齐 PRD v1.15。实现在 F4 / F5。<br>• v1.16 较 v1.15：对齐后端 TRD v1.18 的 B7a 触达：第 15 章推送按后端已落地的规则重写（单一开震动渠道 `messages`、token 上报与 `install_id`、前台不震动的 App 内横幅、点击跳转、`widget.refresh`）；第 14 章写明 Widget 数据来自 `GET /widget/snapshot`、显示发信人昵称不显示内容；分享海报可用 `GET /codes/{code}/share-card`；对齐 PRD v1.14。实现在 F5。<br>• v1.15 较 v1.14：对齐后端 TRD v1.17 的 B6c 加固：过载与超时返回 503 `NOT_READY`，按现有规则处理，不改代码；对齐 PRD v1.13。<br>• v1.14 较 v1.13：F3 聊天设计定稿：聊天 Tab 改为会话列表，私聊（每个成员一个会话）与小屋通知（公告板）分开，真正的群聊放第二版；补消息改用 `sync_cursor` 并对账，本地库每用户一个文件，重试统一由 outbox 负责（不加 `IdempotencyInterceptor` / `RetryInterceptor`，不引入 `connectivity_plus`），F3 拆为 F3a / F3b；对齐后端 TRD v1.16 与 PRD v1.12。<br>• v1.13 较 v1.12：对齐后端 TRD v1.15 的 B6b 打卡与装扮：快照带能量、装扮与打卡状态，`checkin.updated` / `decor.unlocked` 不带 seq、按只增不减合并，装扮改为代码绘制，11.5 重写并定下五语种文案；对齐 PRD v1.11。<br>• v1.12 较 v1.11：对齐后端 TRD v1.14 的 B6a 内容审核、举报与屏蔽：`CONTENT_BLOCKED` 分发消息与昵称两种文案，新增 `BLOCK_LIMIT` 文案，处理新事件 `message.removed`（删掉卡片），关闭码 4403 不重连、回到登录页，写明屏蔽与举报的接口约定和举报原因枚举；对齐 PRD v1.10。<br>• v1.11 较 v1.10：F2 设计定稿：宠物由 Rive 改为代码绘制（`PetPainter` + `PetSpec`，MVP 姿态 `idle` / `sleep` / `cute`）；场景放在小屋 Tab、不做 `/room/:id`；删除规则 7（`last_seq` 不写 prefs），`roomControllerProvider` 改为 `roomLiveProvider`；前后台改为 `paused` 立即断开；新增 `WS_URL` 与真机环境文件；名牌国旗标识延后；对齐 PRD v1.9 与后端 TRD v1.13。<br>• v1.10 较 v1.9：F1 设计定稿：验证码输入页、背包、分享海报（保存与系统分享）、小屋 Tab 先用成员列表占位；`solo` / `inRoom` 由房间数据派生、不并进会话；背包显示今日剩余补码次数；房主管理与退出小屋移到 F2。<br>• v1.9 较 v1.8：对齐后端 TRD v1.9 的 B5 消息协议：原文卡片先到、译文与润色另发事件，消息事件按 id 插入或更新、状态只前进，重连后用 `after` 补消息，翻译失败不提供手动重试，润色改为异步、新增错误码文案。<br>• v1.8 较 v1.7：刷新 token 失败只在服务端拒绝时登出，两个 token 存在同一个键里一次写入，新增 `NOT_READY` 文案。<br>• v1.7 较 v1.6：对齐后端 TRD v1.7 的 MBTI 语气重构规则，信使卡片处理润色回退（“未润色”）。<br>• v1.6 较 v1.5：F0 联调后补齐实现细节：界面语言的取值顺序、启动时网络失败可重试、Google 取消与无账号不报错、设备时区回落、可空枚举的契约写法。<br>• v1.5 较 v1.4：对齐后端 TRD v1.5 的 WebSocket 加固：处理关闭码 4401、升级 429 / 503 与 `room.sub` 限流。<br>• v1.4 较 v1.3：对齐后端 B4 的 WebSocket 协议，reducer 改为以订阅快照为准，presence 只有在线 / 离线、离线显示为睡觉。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与后端 TRD v1.3，F0 登录与 onboarding 设计定稿，首页改为四个 Tab，契约生成改用 swagger_parser。 |
 | 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.15》 |
 | 配套文档 | 《后端 TRD（Go）v1.19》：REST 接口见其第 8 章，WebSocket 协议见其第 9 章，本文以其为准 |
 | 技术栈 | Flutter 3.x 稳定版 / Dart 3 |
@@ -482,7 +482,7 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 | `sessionProvider` | 路由用会话状态（派生） | auth + me（v1.10 起不含房间） |
 | `roomsProvider` | 我的房间列表 | `GET /rooms/mine`（按 6.1 的时机刷新）+ WS 事件（F2 起） |
 | `roomModeProvider` / `selectedRoomProvider` | `solo` / `inRoom`；小屋 Tab 当前显示哪一间（v1.10） | 由 `roomsProvider` 派生；选中项只存内存 |
-| `roomLiveProvider(roomId)` | 房间成员、presence（v1.11 由 `roomControllerProvider` 改名；F2 只含这两项，F4 再加能量、已解锁装扮与每个成员的 `checkin_expires_at`，v1.13） | 快照 + WS 事件 reducer |
+| `roomLiveProvider(roomId)` | 房间成员、presence（v1.11 由 `roomControllerProvider` 改名；F2 只含这两项，F4 再加能量、已解锁装扮与每个成员的 `checkin_expires_at`，v1.13）；打卡庆祝与解锁这类一次性时刻不进状态，另走 coordinator 的 `celebrations(roomId)` 流（v1.18） | 快照 + WS 事件 reducer |
 | `chatSyncProvider` | 消息入库、补消息（规则 10、11）；由 `PetBridgeApp` 保持存活，不看聊天页时也能更新未读（v1.14，取代 `chatControllerProvider(roomId)`） | coordinator 的 `message.*` 帧流与快照流 + REST |
 | `chatSenderProvider` | outbox、发送、重试（第 12 章，v1.14） | drift + REST |
 | `conversationListProvider(roomId)` / `conversationEntriesProvider(会话)` | 会话列表、某个会话的消息与未发出的气泡（v1.14） | drift |
@@ -519,7 +519,7 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
     - **打开会话**：拉该会话（`scope=room` 或 `peer_id`）最新一页 30 条入库，并按这一页覆盖的范围对账；每个会话记录“是否已到最早一条”。`sync_cursor` 之前的部分是连续的，之后可能因补消息失败而有空洞，所以该房间补消息还没完成时，打开会话先触发一次补消息，再允许往前翻。
     - **并发与失败**：同一房间同时只跑一个补消息；期间又收到快照，跑完再补一次。失败静默，等下一次快照，或打开会话时再试。
     - **信号**（v1.14，实现时定下）：coordinator 只向 `ChatSync` 与 `ChatSender` 提供一条 `ChatSignal` 流，按发生顺序有三种：`ChatFrame`（`message.*` 帧，只转发仍在房间列表里的房间）、`RoomSynced(roomId)`（该房间的快照到达；**只在 socket 为 ready 时才发**，旧连接留下的快照不算）、`RoomsStale(roomId)`（此后该房间的帧可能漏收，直到下一次 `RoomSynced`；`roomId` 为 `null` 表示全部房间）。socket 由 ready 变为非 ready、收到不带 `room_id` 的 `resync`，发 `RoomsStale(null)`；收到某房间的 `resync` 发该房间的 `RoomsStale`；`room.sub` 收到 `error{INTERNAL}` 发该房间的 `RoomsStale` 并 1 秒后重订（与 `RATE_LIMITED` 一样）。
-12. **打卡事件**（v1.13）：`checkin.updated`、`decor.unlocked` 不带 seq，与打卡的 REST 响应一起，叠加到当前状态上：`energy_total` 取较大值，`next_threshold` 跟着较大的那份走；`checkin_expires_at` 按成员取较晚的；装扮按 `item_id` 取并集，不认识的 `item_id` 忽略（不绘制）。快照照旧整体替换，不走合并。`member.joined` 不带 `checkin_expires_at`（当作没打过，成员已在列表里时保留原值）。
+12. **打卡事件**（v1.13）：`checkin.updated`、`decor.unlocked` 不带 seq，与打卡的 REST 响应一起，叠加到当前状态上：`energy_total` 取较大值，`next_threshold` 跟着较大的那份走；`checkin_expires_at` 按成员取较晚的；装扮按 `item_id` 取并集，不认识的 `item_id` 忽略（不绘制）。快照照旧整体替换，不走合并。`member.joined` 不带 `checkin_expires_at`（当作没打过，成员已在列表里时保留原值）。v1.18：合并时由 coordinator 判定庆祝：快照、自己的 `checkin.updated`（含另一台设备打的卡）都不产生庆祝；他人的 `checkin.updated` 产生“他人打卡”；装扮只有合并前本地集合里没有、且认识的那件才产生“解锁”，REST 响应与事件谁先到都只产生一次。
 
 ---
 
@@ -572,6 +572,7 @@ disconnected ─► connecting ─► connected ─(收到 hello)─► ready �
 | 不重连的情形（v1.11） | 关闭码 **4001**（被同账号更新的连接替换）不重连；升级返回 **403 `ONBOARDING_REQUIRED`** 不重连。v1.12：关闭码 **4403**（账号已被封禁或删除，服务端在 ping 时检查）不重连，清空 token、回到登录页并提示“账号已停用”，与 REST 返回 403 `ACCOUNT_DISABLED` 的处理相同。其余关闭码按上表退避重连 |
 | 发送 | 仅 `pet.tap` 等轻量事件走 WS；消息发送与润色走 REST，保证幂等与可重试 |
 | 状态指示 | 断线超过 3 秒才显示“正在重连”提示，避免闪烁 |
+| 服务器时钟（v1.18） | 每次 `hello` 记下 `server_time − 本地时间` 作为偏移，只存内存，没收到 `hello` 时为 0；判断打卡是否已过期（`checkin_expires_at`）一律用“本地时间 + 偏移” |
 
 ### 9.3 与 UI 的关系
 
@@ -901,12 +902,16 @@ flowchart LR
 v1.13 重写，F4 实现；规则见后端 TRD 7.5。
 
 - **状态来源**：`room.snapshot` 的 `progress`、`decor`、成员的 `checkin_expires_at`（原写的 `GET /rooms/{id}` 不实现），加上 REST 响应与两个 WS 事件，合并规则见第 7 章规则 12。第一份快照到达前不显示能量条与打卡按钮；WS 断开时按钮仍可用（走 REST），按响应更新。
+- **能量行**（v1.18）：顶栏正下方一行，左右边距与顶栏相同；“正在重连”胶囊移到它下面。左边是白色胶囊：⚡、进度条、`{能量}/{下一个门槛} ›`，全部解锁时进度条满格、文字为 `{能量} ✓ ›`；整块可点，进入装扮页。进度条比例为 `energy_total / next_threshold`（不按门槛分段，前端不需要门槛表）。右边是打卡按钮。solo 与他人小屋同样显示。
 - **打卡按钮**：按小屋、每天一次。现在 < 自己的 `checkin_expires_at` 时显示“今天已打卡”并置灰，过了这个时刻恢复，不需要事件；时间用 `hello.server_time` 校正。`POST /rooms/{id}/checkin` 重复调用返回 200、`already: true`，超时重试与连点不用特殊处理。
-- **勾**：成员现在 < `checkin_expires_at` 时宠物头上亮勾。全员奖励按 24 小时窗口另算，界面**不解释规则**，只在 `bonus_gained > 0` 时提示一句（自己打卡看响应，别人打卡看事件）。
+- **勾**：成员现在 < `checkin_expires_at` 时宠物头部右上方亮绿色圆底白勾（直径约为宠物宽度的 0.2，画在宠物之上、名牌之下；离线的成员同样显示）。新亮起的勾弹一下，打开小屋时已有的勾不弹（v1.18）。过了到期时刻勾自动消失、按钮自动恢复：按房间里最早的到期时刻设定时器。全员奖励按 24 小时窗口另算，界面**不解释规则**，只在 `bonus_gained > 0` 时提示一句（自己打卡看响应，别人打卡看事件）。
 - **动画**：自己打卡的庆祝动画只由 REST 响应触发（`already` 为 false 时）；收到 `user_id` 是自己的 `checkin.updated` 只更新数值。别人打卡：亮勾、能量条增长。解锁动画只由 REST 响应的 `unlocked` 与 `decor.unlocked` 触发，且那一件此前不在本地集合里才播（响应与事件带来同一件不重复播）；快照里的装扮直接显示，不播动画，打开 App 或重连时不会重播。
-- **装扮列表页**：从能量条右侧进入，`GET /rooms/{id}/decor`，未解锁的画剪影与“能量达到 {n} 解锁”。
+  - **自己打卡**（v1.18）：按钮立即变灰；自己的宠物跳一下（复用 `cute`）、勾弹出；宠物身边撒 7 片彩纸（约 1.2 秒）；能量条约 400ms 补间到新值；底部弹“小屋能量 +{n}”，有全员奖励时紧接着再弹“大家都打卡了！小屋能量 +{n}”。别人打卡不撒彩纸，有全员奖励时同样弹奖励提示。
+  - **解锁新装扮**（v1.18）：场景与能量行盖上 30% 黑色遮罩（不盖底栏），中间弹出白色卡片（“解锁了新装扮”、装扮大图、名称），停约 2 秒后缩小飞到墙上的位置，同时这件装扮出现；卡片落位前场景里不画它；点遮罩或卡片可提前结束等待。自己打卡又刚好解锁时先播完彩纸再弹卡片。一次来好几件时卡片一张接一张，最多 3 张，其余直接出现。只在正在看这间小屋时弹（小屋 Tab 在前、上面没有盖着别的页面、App 在前台），否则装扮直接出现，事后不补弹，也不改弹提示。解锁不另弹 SnackBar。
+  - **减少动态效果**（v1.18）：不跳、不撒彩纸、不弹卡片，勾与能量条直接到新值；提示照常弹，解锁改弹“解锁了新装扮：{name}”。
+- **装扮列表页**（`/room/:id/decor`）：点能量行的胶囊进入，`GET /rooms/{id}/decor`（失败不自动重试，显示错误与“重试”；`ROOM_NOT_FOUND` 回到小屋 Tab）。顶部一行“⚡ 小屋能量 {n} · 下一件在 {m} 解锁”（全部解锁时“… · 装扮已全部解锁”）；下面三列网格按门槛顺序，已解锁的画彩色装扮与名称，未解锁的画同一图形的灰色剪影、名称变灰、下面一行“能量达到 {n} 解锁”；接口返回不认识的 `item_id` 跳过。页面打开期间该房间解锁了新装扮，重新拉一次接口（v1.18）。
 - **失败**：`ROOM_NOT_FOUND` 按小屋已不存在处理；`RATE_LIMITED` 与网络错误走通用提示。
-- **建议位置**：`wall_clock` 窗户右侧墙面；`picture_frame` 左上墙面；`floor_lamp` 左后墙角；`string_lights` 墙面顶部横向；`potted_tree` 右后墙角；`wall_map` 窗户下方墙面；`woven_basket` 前排左下角；`bookshelf` 右侧墙面下部；`mailbox` 后墙根中右；`yarn_ball` 前排右下角；`record_player` 后墙根左侧；`wind_chime` 窗帘杆右端。
+- **建议位置**：`wall_clock` 窗户右侧墙面；`picture_frame` 左上墙面、植物架上方（v1.18：避开能量行）；`floor_lamp` 左后墙角；`string_lights` 窗帘杆下方，从窗户左上角下垂到窗户中间再到右上角（v1.18：原写墙面顶部横向，会被能量行挡住）；`potted_tree` 右后墙角；`wall_map` 窗户下方墙面；`woven_basket` 前排左下角；`bookshelf` 右侧墙面下部；`mailbox` 后墙根中右；`yarn_ball` 前排右下角；`record_player` 后墙根左侧；`wind_chime` 窗帘杆右端。装扮与木屋背景画在同一张 270×470 设计画布上；`woven_basket`、`yarn_ball` 画在宠物之上、名牌之下，其余 10 件画在背景之上、宠物之下；装扮不接收点击（v1.18）。坐标与画法见 `docs/superpowers/specs/2026-11-30-f4a-checkin-decor-design.md` 5.3。
 
 文案（ARB，装扮名称也只在前端）：
 
@@ -921,6 +926,11 @@ v1.13 重写，F4 实现；规则见后端 TRD 7.5。
 | 未解锁 | 能量达到 {n} 解锁 | 能量達到 {n} 解鎖 | エネルギー {n} で解放 | 에너지 {n}에 열려요 | Unlocks at {n} energy |
 | 全部解锁 | 装扮已全部解锁 | 裝扮已全部解鎖 | すべての飾りを集めました | 모든 장식을 모았어요 | All decorations unlocked |
 | 无障碍标签 | {name}今天已打卡 | {name}今天已打卡 | {name}さんは今日チェックイン済み | {name}님 오늘 출석 완료 | {name} checked in today |
+| 解锁卡片小字（v1.18） | 解锁了新装扮 | 解鎖了新裝扮 | 新しい飾り | 새 장식 | New decoration |
+| 装扮页顶部（v1.18） | 小屋能量 {n} · 下一件在 {m} 解锁 | 小屋能量 {n} · 下一件在 {m} 解鎖 | おうちエネルギー {n} · 次は {m} で解放 | 하우스 에너지 {n} · 다음 장식은 {m}에 열려요 | House energy {n} · next at {m} |
+| 装扮页顶部，全部解锁（v1.18） | 小屋能量 {n} · 装扮已全部解锁 | 小屋能量 {n} · 裝扮已全部解鎖 | おうちエネルギー {n} · すべての飾りを集めました | 하우스 에너지 {n} · 모든 장식을 모았어요 | House energy {n} · all decorations unlocked |
+| 能量行读屏（v1.18） | 小屋能量 {n}，下一件装扮在 {m} 解锁 | 小屋能量 {n}，下一件裝扮在 {m} 解鎖 | おうちエネルギー {n}、次の飾りは {m} で解放 | 하우스 에너지 {n}, 다음 장식은 {m}에 열려요 | House energy {n}, next decoration at {m} |
+| 能量行读屏，全部解锁（v1.18） | 小屋能量 {n}，装扮已全部解锁 | 小屋能量 {n}，裝扮已全部解鎖 | おうちエネルギー {n}、すべての飾りを集めました | 하우스 에너지 {n}, 모든 장식을 모았어요 | House energy {n}, all decorations unlocked |
 
 装扮名称：
 
