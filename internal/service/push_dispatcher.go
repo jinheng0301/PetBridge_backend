@@ -25,6 +25,9 @@ type Notifier interface {
 	Kicked(ctx context.Context, roomID, ownerID, targetID string, remaining []string, at time.Time)
 	Dissolved(ctx context.Context, roomID, ownerID string, removed []string, at time.Time)
 	CheckedIn(ctx context.Context, roomID, actorID, actorDay string, pending []string)
+	// Leaving / Returned: actorID asked to delete their account / restored it (B7b spec 7).
+	Leaving(ctx context.Context, roomID, actorID string, others []string, at time.Time)
+	Returned(ctx context.Context, roomID, actorID string, others []string, at time.Time)
 }
 
 // NopNotifier notifies nobody; services use it until WithNotifier is called.
@@ -36,6 +39,8 @@ func (NopNotifier) Left(context.Context, string, string, []string, time.Time)   
 func (NopNotifier) Kicked(context.Context, string, string, string, []string, time.Time)           {}
 func (NopNotifier) Dissolved(context.Context, string, string, []string, time.Time)                {}
 func (NopNotifier) CheckedIn(context.Context, string, string, string, []string)                   {}
+func (NopNotifier) Leaving(context.Context, string, string, []string, time.Time)                  {}
+func (NopNotifier) Returned(context.Context, string, string, []string, time.Time)                 {}
 
 // PushDispatcher is the api-side Notifier: it drops receivers with a block
 // either way with the actor, adds the actor's nickname and enqueues one job
@@ -230,5 +235,28 @@ func (d *PushDispatcher) CheckedIn(ctx context.Context, roomID, actorID, actorDa
 	for _, u := range to {
 		b.push(model.PushJob{Kind: PushCheckinNudge, UserID: u, RoomID: roomID, ActorID: actorID,
 			ActorNickname: name, EventAt: d.now()}, key)
+	}
+}
+
+func (d *PushDispatcher) Leaving(ctx context.Context, roomID, actorID string, others []string, at time.Time) {
+	d.account(ctx, PushMemberLeaving, roomID, actorID, others, at)
+}
+
+func (d *PushDispatcher) Returned(ctx context.Context, roomID, actorID string, others []string, at time.Time) {
+	d.account(ctx, PushMemberReturned, roomID, actorID, others, at)
+}
+
+// account tells the actor's roommates about a deletion request or restore.
+func (d *PushDispatcher) account(ctx context.Context, kind, roomID, actorID string, others []string, at time.Time) {
+	b, cancel := d.start(ctx)
+	defer cancel()
+	to, ok := d.reachable(b.ctx, actorID, others)
+	if !ok || len(to) == 0 {
+		return
+	}
+	name := d.nickname(b.ctx, actorID)
+	key := fmt.Sprintf("%s:%s:%d", roomID, actorID, at.UnixMilli())
+	for _, u := range to {
+		b.push(model.PushJob{Kind: kind, UserID: u, RoomID: roomID, ActorID: actorID, ActorNickname: name, EventAt: at}, key)
 	}
 }

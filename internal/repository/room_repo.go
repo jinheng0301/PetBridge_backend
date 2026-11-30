@@ -108,7 +108,7 @@ func (r *RoomRepo) ListForMember(ctx context.Context, userID string) ([]model.Ro
 		idx[d.ID] = i
 		details[i].Members = []model.MemberInfo{}
 	}
-	mrows, err := conn(ctx, r.pool).Query(ctx, `select m.room_id::text, u.id::text, u.nickname, u.pet_type, m.seat_no, m.role
+	mrows, err := conn(ctx, r.pool).Query(ctx, `select m.room_id::text, u.id::text, u.nickname, u.pet_type, m.seat_no, m.role, `+leavingAtCol+`
 		from room_members m join users u on u.id=m.user_id
 		where m.room_id = any($1::uuid[]) and m.left_at is null order by m.room_id, m.seat_no`, ids)
 	if err != nil {
@@ -118,7 +118,7 @@ func (r *RoomRepo) ListForMember(ctx context.Context, userID string) ([]model.Ro
 	for mrows.Next() {
 		var roomID string
 		var m model.MemberInfo
-		if err := mrows.Scan(&roomID, &m.UserID, &m.Nickname, &m.PetType, &m.SeatNo, &m.Role); err != nil {
+		if err := mrows.Scan(&roomID, &m.UserID, &m.Nickname, &m.PetType, &m.SeatNo, &m.Role, &m.LeavingAt); err != nil {
 			return nil, err
 		}
 		details[idx[roomID]].Members = append(details[idx[roomID]].Members, m)
@@ -148,6 +148,12 @@ func (r *RoomRepo) Vacate(ctx context.Context, roomID string) (int, error) {
 	err := conn(ctx, r.pool).QueryRow(ctx, `update rooms set member_count=member_count-1,
 		status=case when status='full' then 'open' else status end where id=$1 returning member_count`, roomID).Scan(&n)
 	return n, err
+}
+
+// Close shuts the room of a deleted owner: nobody seated, no joins (B7b spec 9).
+func (r *RoomRepo) Close(ctx context.Context, roomID string) error {
+	_, err := conn(ctx, r.pool).Exec(ctx, `update rooms set member_count=0, status='closed' where id=$1`, roomID)
+	return err
 }
 
 // Reset returns a dissolved room to its initial state: only the owner, open.

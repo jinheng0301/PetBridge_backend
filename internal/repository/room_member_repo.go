@@ -66,9 +66,13 @@ func (r *RoomMemberRepo) AddMember(ctx context.Context, roomID, userID string) (
 	return seat, err
 }
 
+// leavingAtCol is MemberInfo.LeavingAt: the deadline of a member in the
+// deletion grace period (B7b), else null. It needs users joined as u.
+const leavingAtCol = `case when u.status = 'pending_deletion' then u.delete_after end`
+
 // ListMembers returns the room's active members ordered by seat.
 func (r *RoomMemberRepo) ListMembers(ctx context.Context, roomID string) ([]model.MemberInfo, error) {
-	rows, err := conn(ctx, r.pool).Query(ctx, `select u.id::text, u.nickname, u.pet_type, m.seat_no, m.role
+	rows, err := conn(ctx, r.pool).Query(ctx, `select u.id::text, u.nickname, u.pet_type, m.seat_no, m.role, `+leavingAtCol+`
 		from room_members m join users u on u.id=m.user_id
 		where m.room_id=$1 and m.left_at is null order by m.seat_no`, roomID)
 	if err != nil {
@@ -76,7 +80,7 @@ func (r *RoomMemberRepo) ListMembers(ctx context.Context, roomID string) ([]mode
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.MemberInfo, error) {
 		var m model.MemberInfo
-		err := row.Scan(&m.UserID, &m.Nickname, &m.PetType, &m.SeatNo, &m.Role)
+		err := row.Scan(&m.UserID, &m.Nickname, &m.PetType, &m.SeatNo, &m.Role, &m.LeavingAt)
 		return m, err
 	})
 }

@@ -496,3 +496,30 @@ func TestPushWidget(t *testing.T) {
 		}
 	}
 }
+
+func TestPushSend_LeavingSkipsMergeAndCap(t *testing.T) {
+	e := newPushEnv(t)
+	u := e.user(t, "p-leave@local", "18_plus")
+	e.device(t, u, "i1", "tok", nil, false)
+	_ = e.svc.Send(bg, job(PushMessage, u, "r1"), "") // opens r1's merge window
+	for i := 2; i <= 10; i++ {
+		_ = e.svc.Send(bg, job(PushKicked, u, fmt.Sprintf("r%d", i)), "")
+	}
+	for _, kind := range []string{PushMemberLeaving, PushMemberReturned} {
+		_ = e.svc.Send(bg, job(kind, u, "r1"), "")
+		if e.lastResult() != kind+"/sent" {
+			t.Fatalf("%s: %v", kind, e.results)
+		}
+	}
+	// They did not count: the 11th ordinary notification is the one capped.
+	_ = e.svc.Send(bg, job(PushKicked, u, "r11"), "")
+	if e.lastResult() != "kicked/daily_cap" {
+		t.Fatalf("results %v", e.results)
+	}
+	e.sender.take()
+	e.clock = time.Date(2026, 11, 29, 14, 30, 0, 0, time.UTC) // 23:30 in Tokyo
+	_ = e.svc.Send(bg, job(PushMemberLeaving, u, "r1"), "")
+	if e.lastResult() != "member_leaving/quiet" {
+		t.Fatalf("night: %v", e.results)
+	}
+}

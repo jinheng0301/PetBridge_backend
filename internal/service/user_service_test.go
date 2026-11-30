@@ -283,19 +283,26 @@ func TestMe_BeforeAndAfterOnboarding(t *testing.T) {
 	}
 }
 
-func TestAccountStatus(t *testing.T) {
+func TestAccount(t *testing.T) {
 	svc, pool, _ := setupUser(t)
 	uid := newUser(t, pool)
-	if st, err := svc.AccountStatus(bg, uid); err != nil || st != "active" {
-		t.Fatalf("active: %q, %v", st, err)
+	if a, err := svc.Account(bg, uid); err != nil || a.Status != "active" || a.DeleteAfter != nil {
+		t.Fatalf("active: %+v, %v", a, err)
 	}
 	pool.Exec(bg, `update users set status='banned' where id=$1`, uid)
-	if st, err := svc.AccountStatus(bg, uid); err != nil || st != "banned" {
-		t.Fatalf("banned: %q, %v", st, err)
+	if a, err := svc.Account(bg, uid); err != nil || a.Status != "banned" {
+		t.Fatalf("banned: %+v, %v", a, err)
+	}
+	at := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	if _, err := pool.Exec(bg, `update users set status='pending_deletion', delete_after=$2 where id=$1`, uid, at); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := svc.Account(bg, uid); err != nil || a.Status != "pending_deletion" || a.DeleteAfter == nil || !a.DeleteAfter.Equal(at) {
+		t.Fatalf("pending: %+v, %v", a, err)
 	}
 	// Unknown and malformed ids are ErrNotFound (401), never a cast error (500).
 	for _, id := range []string{"00000000-0000-0000-0000-000000000000", "not-a-uuid", ""} {
-		if _, err := svc.AccountStatus(bg, id); !errors.Is(err, model.ErrNotFound) {
+		if _, err := svc.Account(bg, id); !errors.Is(err, model.ErrNotFound) {
 			t.Errorf("id %q: %v", id, err)
 		}
 	}

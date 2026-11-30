@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -18,10 +19,10 @@ type TokenParser interface {
 	Parse(token string) (string, error)
 }
 
-// AccountChecker reports users.status ("active", "banned", "deleted").
-// service.UserService satisfies it.
+// AccountChecker reports users.status ("active", "banned", "pending_deletion",
+// "deleted") and the deletion deadline. service.UserService satisfies it.
 type AccountChecker interface {
-	AccountStatus(ctx context.Context, userID string) (string, error)
+	Account(ctx context.Context, userID string) (model.AccountState, error)
 }
 
 // Auth requires "Authorization: Bearer <access token>". Every failure is the
@@ -29,7 +30,16 @@ type AccountChecker interface {
 // stored under model.CtxUserID (read it with handler.UserID). The account must
 // also be active: access tokens outlive a ban by up to their TTL, so the status
 // is checked on every request (a status-only primary-key lookup).
-func Auth(p TokenParser, a AccountChecker) gin.HandlerFunc {
+//
+// An account in its deletion grace period gets 403 ACCOUNT_PENDING_DELETION
+// with details.delete_after; only routes behind AuthAllowPending let it in.
+func Auth(p TokenParser, a AccountChecker) gin.HandlerFunc { return auth(p, a, false) }
+
+// AuthAllowPending is Auth that also lets a pending_deletion account through
+// (GET /me, DELETE /me, POST /me/restore; B7b spec 5.2).
+func AuthAllowPending(p TokenParser, a AccountChecker) gin.HandlerFunc { return auth(p, a, true) }
+
+func auth(p TokenParser, a AccountChecker, allowPending bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		parts := strings.Fields(c.GetHeader("Authorization"))
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
@@ -41,7 +51,7 @@ func Auth(p TokenParser, a AccountChecker) gin.HandlerFunc {
 			handler.Fail(c, http.StatusUnauthorized, model.CodeUnauthorized, "unauthorized")
 			return
 		}
-		status, err := a.AccountStatus(c.Request.Context(), uid)
+		acct, err := a.Account(c.Request.Context(), uid)
 		switch {
 		case errors.Is(err, model.ErrNotFound):
 			handler.Fail(c, http.StatusUnauthorized, model.CodeUnauthorized, "unauthorized")
@@ -49,7 +59,16 @@ func Auth(p TokenParser, a AccountChecker) gin.HandlerFunc {
 		case err != nil:
 			handler.FailInternal(c, err)
 			return
-		case status != "active":
+		case acct.Status == "pending_deletion" && allowPending:
+		case acct.Status == "pending_deletion":
+			var until any
+			if acct.DeleteAfter != nil {
+				until = acct.DeleteAfter.UTC().Format(time.RFC3339)
+			}
+			handler.FailDetails(c, http.StatusForbidden, model.CodeAccountPendingDeletion, "account pending deletion",
+				gin.H{"delete_after": until})
+			return
+		case acct.Status != "active":
 			handler.Fail(c, http.StatusForbidden, model.CodeAccountDisabled, "account disabled")
 			return
 		}

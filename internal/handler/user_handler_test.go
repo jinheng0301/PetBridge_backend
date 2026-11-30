@@ -6,22 +6,28 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/jinheng0301/petbridge/internal/handler"
 	"github.com/jinheng0301/petbridge/internal/middleware"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
+	"github.com/jinheng0301/petbridge/internal/repository"
 	"github.com/jinheng0301/petbridge/internal/server"
+	"github.com/jinheng0301/petbridge/internal/service"
 	"github.com/jinheng0301/petbridge/pkg/idtoken"
 )
 
 func newRouter(t *testing.T) (*gin.Engine, func(q string, args ...any)) {
 	t.Helper()
 	authSvc, userSvc, iss, pool := newServices(t)
+	del := service.NewDeletionService(repository.NewTxManager(pool), repository.NewUserRepo(pool),
+		repository.NewAccountCleanupRepo(pool), time.Now, nil)
 	r := server.NewRouter(logger.New("debug", &bytes.Buffer{}), handler.NewHealthHandler(okProbe, okProbe),
 		handler.NewAuthHandler(authSvc, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}),
-		handler.NewUserHandler(userSvc, middleware.Auth(iss, userSvc)))
+		handler.NewUserHandler(userSvc, middleware.Auth(iss, userSvc)).
+			WithDeletion(del, middleware.AuthAllowPending(iss, userSvc)))
 	exec := func(q string, args ...any) {
 		if _, err := pool.Exec(bg, q, args...); err != nil {
 			t.Fatal(err)
@@ -148,5 +154,55 @@ func TestOnboarding_ContentBlocked422(t *testing.T) {
 	fields, _ := e["details"].(map[string]any)["fields"].([]any)
 	if e["code"] != "CONTENT_BLOCKED" || len(fields) != 1 || fields[0] != "nickname" {
 		t.Fatalf("body %s", w.Body.String())
+	}
+}
+
+func TestDeleteMe_Returns200(t *testing.T) {
+	r, _ := newRouter(t)
+	tok, _ := devLogin(t, r, "del@local")
+	call(r, "POST", "/api/v1/me/onboarding", onboardBody, tok)
+	w := call(r, "DELETE", "/api/v1/me", "", tok)
+	if w.Code != 200 {
+		t.Fatalf("status %d body %s", w.Code, w.Body.String())
+	}
+	d := asMap(t, w)["data"].(map[string]any)
+	until, _ := d["delete_after"].(string)
+	if d["account_state"] != "pending_deletion" {
+		t.Fatalf("data %v", d)
+	}
+	if _, err := time.Parse(time.RFC3339, until); err != nil {
+		t.Fatalf("delete_after %q: %v", until, err)
+	}
+}
+
+func TestMe_PendingShowsState(t *testing.T) {
+	r, _ := newRouter(t)
+	tok, _ := devLogin(t, r, "state@local")
+	call(r, "POST", "/api/v1/me/onboarding", onboardBody, tok)
+	me := asMap(t, call(r, "GET", "/api/v1/me", "", tok))["data"].(map[string]any)
+	if me["account_state"] != "active" || me["delete_after"] != nil {
+		t.Fatalf("active: %v", me)
+	}
+	call(r, "DELETE", "/api/v1/me", "", tok)
+	w := call(r, "GET", "/api/v1/me", "", tok)
+	me = asMap(t, w)["data"].(map[string]any)
+	if w.Code != 200 || me["account_state"] != "pending_deletion" || me["delete_after"] == nil {
+		t.Fatalf("pending: %d %v", w.Code, me)
+	}
+	w = call(r, "POST", "/api/v1/me/restore", "", tok)
+	me = asMap(t, w)["data"].(map[string]any)
+	if w.Code != 200 || me["account_state"] != "active" {
+		t.Fatalf("restore: %d %v", w.Code, me)
+	}
+}
+
+func TestOnboarding_PendingBlocked(t *testing.T) {
+	r, _ := newRouter(t)
+	tok, _ := devLogin(t, r, "blocked@local")
+	call(r, "DELETE", "/api/v1/me", "", tok)
+	w := call(r, "POST", "/api/v1/me/onboarding", onboardBody, tok)
+	e, _ := asMap(t, w)["error"].(map[string]any)
+	if w.Code != 403 || e["code"] != "ACCOUNT_PENDING_DELETION" {
+		t.Fatalf("status %d body %s", w.Code, w.Body.String())
 	}
 }

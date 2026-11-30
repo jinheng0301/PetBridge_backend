@@ -104,3 +104,21 @@ func TestPushText_NoTemplateLeak(t *testing.T) {
 		}
 	}
 }
+
+func TestPushText_LeavingReturned(t *testing.T) {
+	want := map[string][2]string{
+		"zh-Hans": {"Mika 申请注销账号，3 天后将离开小屋", "Mika 回心转意，回到小屋啦 🏠"},
+		"zh-Hant": {"Mika 申請註銷帳號，3 天後將離開小屋", "Mika 回心轉意，回到小屋啦 🏠"},
+		"ja":      {"Mikaさんがアカウント削除を申請しました。3日後に小屋を離れます", "Mikaさんが考え直して、小屋に戻ってきたよ 🏠"},
+		"ko":      {"Mika님이 계정 삭제를 신청했어요. 3일 후 오두막을 떠나요", "Mika님이 마음을 바꿔 오두막으로 돌아왔어요 🏠"},
+		"en":      {"Mika asked to delete their account and will leave the cabin in 3 days", "Mika changed their mind and is back in the cabin 🏠"},
+	}
+	for lang, w := range want {
+		if got := PushText(PushMemberLeaving, lang, "Mika"); got != w[0] {
+			t.Errorf("%s leaving = %q", lang, got)
+		}
+		if got := PushText(PushMemberReturned, lang, "Mika"); got != w[1] {
+			t.Errorf("%s returned = %q", lang, got)
+		}
+	}
+}

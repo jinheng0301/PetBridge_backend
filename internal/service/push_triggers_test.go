@@ -46,6 +46,12 @@ func (r *recordingNotifier) Kicked(_ context.Context, room, owner, target string
 func (r *recordingNotifier) Dissolved(_ context.Context, room, owner string, removed []string, _ time.Time) {
 	r.add(noticeCall{kind: "dissolved", room: room, actor: owner, others: slices.Clone(removed)})
 }
+func (r *recordingNotifier) Leaving(_ context.Context, room, actor string, others []string, _ time.Time) {
+	r.add(noticeCall{kind: "leaving", room: room, actor: actor, others: slices.Clone(others)})
+}
+func (r *recordingNotifier) Returned(_ context.Context, room, actor string, others []string, _ time.Time) {
+	r.add(noticeCall{kind: "returned", room: room, actor: actor, others: slices.Clone(others)})
+}
 func (r *recordingNotifier) CheckedIn(_ context.Context, room, actor, day string, pending []string) {
 	r.add(noticeCall{kind: "checkin", room: room, actor: actor, subject: day, others: slices.Clone(pending)})
 }

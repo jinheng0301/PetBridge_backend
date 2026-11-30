@@ -185,6 +185,8 @@ func (s *PushService) alreadyGated(ctx context.Context, taskID string) bool {
 // A Redis error lets the notification through.
 func (s *PushService) gates(ctx context.Context, j model.PushJob, day string) string {
 	switch j.Kind {
+	case PushMemberLeaving, PushMemberReturned:
+		return "" // rare and important: no merging, not counted (B7b spec 7)
 	case PushMessage, PushMemberJoined:
 		first, err := s.gate.Merge(ctx, j.UserID, j.RoomID)
 		if err == nil && !first {

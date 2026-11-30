@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PetBridge API
-  version: 0.8.0
+  version: 0.9.0
   description: >
     B3: health probes, authentication (dev login, Apple/Google stubs, refresh, logout),
     onboarding, joining a room by invite code, listing my codes and my rooms, and room management
@@ -174,11 +174,64 @@ paths:
       operationId: getMe
       tags: [me]
       summary: Current user
-      description: Use `onboarded` to decide whether to show the onboarding flow.
+      description: >
+        Use `onboarded` to decide whether to show the onboarding flow. An account in its deletion grace
+        period also gets its profile here, with account_state = pending_deletion and delete_after: show
+        the "come back?" page.
       security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: The caller's profile
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+    delete:
+      operationId: deleteMe
+      tags: [me]
+      summary: Delete the account (3-day grace period)
+      description: >
+        Starts a 72-hour grace period: every refresh token is revoked and every device registration
+        removed at once, and the caller's roommates are told. Logging in again within the grace period
+        lets the user restore the account (POST /me/restore); after it the account leaves every room,
+        its own room is dissolved and closed, and the profile is erased. A repeat returns the same
+        delete_after. Clear all local data and go back to the login page afterwards.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The grace period has started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DeletionState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/me/restore:
+    post:
+      operationId: restoreMe
+      tags: [me]
+      summary: Cancel the account deletion
+      description: >
+        Ends the grace period; rooms, seats, energy and decorations are as they were. Idempotent on an
+        active account. After delete_after it is too late: 403 ACCOUNT_DISABLED (the account is
+        finished on the spot; logging in again creates a new account). Register the device again
+        (PUT /devices/current) afterwards.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The restored profile
           content:
             application/json:
               schema:
@@ -902,7 +955,10 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     AccountDisabled:
-      description: ACCOUNT_DISABLED. The account is banned or deleted.
+      description: >
+        ACCOUNT_DISABLED (banned or deleted). Every route other than GET /me, DELETE /me and
+        POST /me/restore also returns ACCOUNT_PENDING_DELETION with details.delete_after for an account
+        in its deletion grace period: show the "come back?" page.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -928,7 +984,8 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
       description: >
-        ACCOUNT_DISABLED (banned or deleted), ONBOARDING_REQUIRED (finish onboarding first) or
+        ACCOUNT_DISABLED (banned or deleted), ACCOUNT_PENDING_DELETION (deletion grace period;
+        details.delete_after), ONBOARDING_REQUIRED (finish onboarding first) or
         AGE_RESTRICTED (adults and minors never share a room).
       content:
         application/json:
@@ -1034,19 +1091,22 @@ components:
                 One of NOT_READY, INTERNAL, UNAUTHORIZED, VALIDATION_FAILED, ACCOUNT_DISABLED,
                 REFRESH_INVALID, REFRESH_REUSED, PROVIDER_NOT_CONFIGURED, ONBOARDING_REQUIRED,
                 CODE_INVALID, ROOM_FULL, ALREADY_MEMBER, ROOM_LIMIT, AGE_RESTRICTED, CODE_COOLDOWN,
-                RATE_LIMITED, DELIVERY_NOT_FOUND, POLISH_NOT_READY, QUOTA_EXCEEDED, CONTENT_BLOCKED, BLOCK_LIMIT.
+                RATE_LIMITED, DELIVERY_NOT_FOUND, POLISH_NOT_READY, QUOTA_EXCEEDED, CONTENT_BLOCKED, BLOCK_LIMIT,
+                ACCOUNT_PENDING_DELETION.
             message: { type: string, description: 'For debugging only; localise by code.' }
             request_id: { type: string }
             details:
               type: object
               description: >
                 fields on VALIDATION_FAILED from onboarding, messages, blocks and reports, and on CONTENT_BLOCKED from onboarding (nickname); room_id on ALREADY_MEMBER;
-                retry_after_seconds on CODE_COOLDOWN; reason on CODE_ISSUE_LIMIT and QUOTA_EXCEEDED.
+                retry_after_seconds on CODE_COOLDOWN; reason on CODE_ISSUE_LIMIT and QUOTA_EXCEEDED;
+                delete_after on ACCOUNT_PENDING_DELETION.
               properties:
                 fields:
                   type: array
                   items: { type: string }
                 room_id: { type: string, format: uuid }
+                delete_after: { type: string, format: date-time }
                 retry_after_seconds: { type: integer, minimum: 1 }
                 reason:
                   type: string
@@ -1108,13 +1168,25 @@ components:
         expires_in: { type: integer, description: 'Access token lifetime in seconds.' }
         user:
           type: object
-          required: [id, onboarded]
+          required: [id, onboarded, account_state, delete_after]
           properties:
             id: { type: string, format: uuid }
             onboarded: { type: boolean }
+            account_state: { $ref: '#/components/schemas/AccountState' }
+            delete_after: { type: string, format: date-time, nullable: true, description: 'Set while pending_deletion.' }
+    AccountState:
+      type: string
+      enum: [active, pending_deletion]
+      description: 'pending_deletion: the account asked to be deleted; only GET /me, DELETE /me, POST /me/restore, refresh and logout work.'
+    DeletionState:
+      type: object
+      required: [account_state, delete_after]
+      properties:
+        account_state: { $ref: '#/components/schemas/AccountState' }
+        delete_after: { type: string, format: date-time }
     Profile:
       type: object
-      required: [id, onboarded]
+      required: [id, onboarded, account_state, delete_after]
       properties:
         id: { type: string, format: uuid }
         nickname: { type: string, nullable: true }
@@ -1124,6 +1196,8 @@ components:
         age_band: { type: string, nullable: true, enum: [13_17, 18_plus, null] }
         tz: { type: string, nullable: true, example: Asia/Tokyo }
         onboarded: { type: boolean }
+        account_state: { $ref: '#/components/schemas/AccountState' }
+        delete_after: { type: string, format: date-time, nullable: true, description: 'Set while pending_deletion.' }
     OnboardingRequest:
       type: object
       required: [native_lang, mbti, nickname, age_band, tz]
@@ -1198,6 +1272,11 @@ components:
         pet_type: { type: string, nullable: true, example: happy_shiba }
         seat_no: { type: integer, minimum: 1 }
         role: { type: string, enum: [owner, member] }
+        leaving_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Set while this member is in the deletion grace period: show "leaving soon".'
     CodeInfo:
       type: object
       required: [code, expires_at]

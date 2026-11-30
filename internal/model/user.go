@@ -19,6 +19,15 @@ type Profile struct {
 	AgeBand    *string `json:"age_band"`
 	TZ         *string `json:"tz"`
 	Onboarded  bool    `json:"onboarded"`
+	// AccountState is "active" or "pending_deletion" (B7b); DeleteAfter is set while pending.
+	AccountState string     `json:"account_state"`
+	DeleteAfter  *time.Time `json:"delete_after"`
+}
+
+// AccountState is users.status with the deletion deadline (B7b spec 4).
+type AccountState struct {
+	Status      string
+	DeleteAfter *time.Time
 }
 
 type PetInfo struct {

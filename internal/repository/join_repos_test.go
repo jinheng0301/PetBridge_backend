@@ -688,3 +688,27 @@ func TestIsRetryableTxError(t *testing.T) {
 		}
 	}
 }
+
+func TestListMembers_LeavingAt(t *testing.T) {
+	p := dbtest.Reset(t)
+	owner, leaver := mkUser(t, p), mkUser(t, p)
+	room := mkRoom(t, p, owner)
+	if _, err := p.Exec(bg, `insert into room_members(room_id,user_id,seat_no,role) values($1,$2,2,'member')`, room, leaver); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	if _, err := p.Exec(bg, `update users set status='pending_deletion', delete_after=$2 where id=$1`, leaver, at); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := repository.NewRoomMemberRepo(p).ListMembers(bg, room)
+	if err != nil || len(ms) != 2 {
+		t.Fatalf("members %+v err %v", ms, err)
+	}
+	if ms[0].LeavingAt != nil || ms[1].LeavingAt == nil || !ms[1].LeavingAt.Equal(at) {
+		t.Fatalf("leaving_at %v / %v", ms[0].LeavingAt, ms[1].LeavingAt)
+	}
+	ds, err := repository.NewRoomRepo(p).ListForMember(bg, owner)
+	if err != nil || len(ds) != 1 || ds[0].Members[1].LeavingAt == nil {
+		t.Fatalf("details %+v err %v", ds, err)
+	}
+}

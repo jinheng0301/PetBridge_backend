@@ -29,12 +29,20 @@ func newClock() *clock                   { return &clock{t: time.Date(2026, 11, 
 
 type fakeAccounts map[string]string // user id -> status; absent = unknown user
 
-func (f fakeAccounts) AccountStatus(_ context.Context, id string) (string, error) {
+// pendingUntil is the delete_after every pending_deletion account reports.
+var pendingUntil = time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
+
+func (f fakeAccounts) Account(_ context.Context, id string) (model.AccountState, error) {
 	st, ok := f[id]
 	if !ok {
-		return "", model.ErrNotFound
+		return model.AccountState{}, model.ErrNotFound
 	}
-	return st, nil
+	a := model.AccountState{Status: st}
+	if st == "pending_deletion" {
+		t := pendingUntil
+		a.DeleteAfter = &t
+	}
+	return a, nil
 }
 
 // authRouter serves a protected /api/v1/_whoami route behind Auth.
@@ -42,10 +50,56 @@ func authRouter(c *clock, accts fakeAccounts) (*gin.Engine, *service.Issuer) {
 	iss := service.NewIssuer(testKey, 15*time.Minute, c.now)
 	r := gin.New()
 	r.Use(RequestID(), AccessLog(logger.New("debug", &bytes.Buffer{})), Recovery(logger.New("debug", &bytes.Buffer{})))
-	r.GET("/api/v1/_whoami", Auth(iss, accts), func(c *gin.Context) {
+	whoami := func(c *gin.Context) {
 		handler.OK(c, http.StatusOK, gin.H{"user_id": handler.UserID(c)})
-	})
+	}
+	r.GET("/api/v1/_whoami", Auth(iss, accts), whoami)
+	r.GET("/api/v1/_whoami_pending", AuthAllowPending(iss, accts), whoami)
 	return r, iss
+}
+
+func getAs(t *testing.T, r *gin.Engine, iss *service.Issuer, path, uid string) *httptest.ResponseRecorder {
+	t.Helper()
+	tok, _ := iss.Sign(uid)
+	req := httptest.NewRequest("GET", path, nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func TestAuth_PendingDeletionBlocked(t *testing.T) {
+	r, iss := authRouter(newClock(), fakeAccounts{"p": "pending_deletion"})
+	w := getAs(t, r, iss, "/api/v1/_whoami", "p")
+	if w.Code != 403 || errCode(t, w) != "ACCOUNT_PENDING_DELETION" {
+		t.Fatalf("status %d code %q", w.Code, errCode(t, w))
+	}
+	e, _ := decode(t, w)["error"].(map[string]any)
+	d, _ := e["details"].(map[string]any)
+	if d["delete_after"] != pendingUntil.Format(time.RFC3339) {
+		t.Fatalf("details %v", d)
+	}
+}
+
+func TestAuthAllowPending_PassesPending(t *testing.T) {
+	r, iss := authRouter(newClock(), fakeAccounts{"p": "pending_deletion", "a": "active"})
+	for _, uid := range []string{"p", "a"} {
+		w := getAs(t, r, iss, "/api/v1/_whoami_pending", uid)
+		data, _ := decode(t, w)["data"].(map[string]any)
+		if w.Code != 200 || data["user_id"] != uid {
+			t.Errorf("%s: status %d body %s", uid, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestAuthAllowPending_StillRejectsBanned(t *testing.T) {
+	r, iss := authRouter(newClock(), fakeAccounts{"b": "banned", "d": "deleted"})
+	for _, uid := range []string{"b", "d"} {
+		w := getAs(t, r, iss, "/api/v1/_whoami_pending", uid)
+		if w.Code != 403 || errCode(t, w) != "ACCOUNT_DISABLED" {
+			t.Errorf("%s: status %d code %q", uid, w.Code, errCode(t, w))
+		}
+	}
 }
 
 func decode(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
@@ -144,8 +198,8 @@ func TestAuth_RejectsInactiveAndUnknownAccounts(t *testing.T) {
 
 type failingAccounts struct{}
 
-func (failingAccounts) AccountStatus(context.Context, string) (string, error) {
-	return "", errors.New("db exploded")
+func (failingAccounts) Account(context.Context, string) (model.AccountState, error) {
+	return model.AccountState{}, errors.New("db exploded")
 }
 
 func TestAuth_AccountLookupFailureIs500AndLogged(t *testing.T) {

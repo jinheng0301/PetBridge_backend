@@ -21,6 +21,7 @@ const (
 	EventMessageRemoved    = "message.removed"
 	EventCheckinUpdated    = "checkin.updated"
 	EventDecorUnlocked     = "decor.unlocked"
+	EventMemberLeaving     = "member.leaving" // B7b: leaving_at set on a deletion request, null on restore
 )
 
 // EventKind decides how an event is numbered and routed.
@@ -113,4 +114,15 @@ func joinEvents(roomID, userID string, members []model.MemberInfo, holders []str
 			Data: map[string]any{"room_id": roomID, "reason": "room_full"}})
 	}
 	return events
+}
+
+// memberLeavingEvent tells a room's other members that userID will leave at
+// leavingAt (nil: no longer leaving). No seq; the snapshot carries leaving_at.
+func memberLeavingEvent(roomID, userID string, leavingAt *time.Time, to []string) Event {
+	var at any
+	if leavingAt != nil {
+		at = leavingAt.UTC().Format(time.RFC3339)
+	}
+	return Event{Type: EventMemberLeaving, Kind: KindTransient, RoomID: roomID, To: to,
+		Data: map[string]any{"room_id": roomID, "user_id": userID, "leaving_at": at}}
 }

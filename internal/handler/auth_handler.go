@@ -167,7 +167,8 @@ func (h *AuthHandler) respond(c *gin.Context, res model.LoginResult, err error) 
 		"access_token":  res.AccessToken,
 		"refresh_token": res.RefreshToken,
 		"expires_in":    res.ExpiresIn,
-		"user":          gin.H{"id": res.UserID, "onboarded": res.Onboarded},
+		"user": gin.H{"id": res.UserID, "onboarded": res.Onboarded,
+			"account_state": res.AccountState, "delete_after": res.DeleteAfter},
 	})
 }
 

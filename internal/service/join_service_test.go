@@ -690,3 +690,18 @@ func TestJoin_ErrorsNeverContainFullCode(t *testing.T) {
 		}
 	}
 }
+
+func TestJoin_PendingOwnerRoomRejected(t *testing.T) {
+	e := newJoinEnv(t)
+	owner, joiner := e.user(t, "po-owner@local", "18_plus"), e.user(t, "po-join@local", "18_plus")
+	code := e.signupCode(t, owner)
+	e.pending(t, owner)
+	if _, err := e.join(joiner, code); !errors.Is(err, ErrCodeInvalid) {
+		t.Fatalf("err = %v", err)
+	}
+	if st := e.codeStatus(t, code); st != "unused" {
+		t.Fatalf("code status %s", st)
+	}
+	e.exec(t, `update users set status='active', delete_after=null where id=$1`, owner)
+	e.mustJoin(t, joiner, code)
+}

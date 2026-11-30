@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinheng0301/petbridge/internal/handler"
 	"github.com/jinheng0301/petbridge/internal/middleware"
+	"github.com/jinheng0301/petbridge/internal/model"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
 	"github.com/jinheng0301/petbridge/internal/platform/ratelimit"
 	"github.com/jinheng0301/petbridge/internal/service"
@@ -45,7 +46,7 @@ func TestOpenAPI_RoutesMatchDocument(t *testing.T) {
 	r := NewRouter(logger.New("error", &strings.Builder{}), handler.NewHealthHandler(probe, probe),
 		handler.NewAuthHandler(nil, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}).
 			WithLoginLimit(limit),
-		handler.NewUserHandler(nil, authn),
+		handler.NewUserHandler(nil, authn).WithDeletion(nil, authn),
 		handler.NewRoomHandler(nil, nil, authn).WithManage(nil),
 		handler.NewCodeHandler(nil, authn),
 		handler.NewConfigHandler(authn),
@@ -106,7 +107,9 @@ func TestOpenAPI_EveryOperationDeclaresErrorEnvelope(t *testing.T) {
 
 type allowAll struct{}
 
-func (allowAll) AccountStatus(context.Context, string) (string, error) { return "active", nil }
+func (allowAll) Account(context.Context, string) (model.AccountState, error) {
+	return model.AccountState{Status: "active"}, nil
+}
 
 // openAPIPath rewrites Gin path parameters (/:id) as OpenAPI ones (/{id}).
 func openAPIPath(p string) string {

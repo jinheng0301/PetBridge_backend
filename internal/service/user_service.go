@@ -159,16 +159,21 @@ func profileOf(p model.Profile, status string, err error) (model.Profile, error)
 	return p, nil
 }
 
-// AccountStatus returns users.status for the auth middleware, so a banned or
-// deleted account is rejected even while its access token is still valid.
-func (s *UserService) AccountStatus(ctx context.Context, userID string) (string, error) {
-	status, _, err := s.users.State(ctx, userID)
-	return status, err
+// Account returns users.status and delete_after for the auth middleware, so a
+// banned, deleted or pending-deletion account is caught even while its access
+// token is still valid.
+func (s *UserService) Account(ctx context.Context, userID string) (model.AccountState, error) {
+	return s.users.Account(ctx, userID)
 }
 
-// Me returns the caller's profile.
+// Me returns the caller's profile. An account in its deletion grace period
+// still sees its own profile (with account_state and delete_after).
 func (s *UserService) Me(ctx context.Context, userID string) (model.Profile, error) {
-	return s.loadProfile(ctx, userID, false)
+	p, status, err := s.users.LoadProfile(ctx, userID, false)
+	if err == nil && status == "pending_deletion" {
+		return p, nil
+	}
+	return profileOf(p, status, err)
 }
 
 // Onboard completes onboarding in one transaction (profile, pet, own room,

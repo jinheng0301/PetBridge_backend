@@ -40,6 +40,17 @@ func NewCheckinService(tx TxRunner, users UserStore, rooms RoomStore, members Ro
 // local day changes nothing and publishes nothing. Not being seated, or an
 // unknown room, is ErrRoomNotFound.
 func (s *CheckinService) Checkin(ctx context.Context, userID, roomID string) (model.CheckinResult, error) {
+	return s.checkin(ctx, userID, roomID, false)
+}
+
+// SystemCheckin is the check-in the worker makes for an account in its
+// deletion grace period (B7b spec 8): the account need not be active, and
+// nobody is nudged. Everything else is as Checkin.
+func (s *CheckinService) SystemCheckin(ctx context.Context, userID, roomID string) (model.CheckinResult, error) {
+	return s.checkin(ctx, userID, roomID, true)
+}
+
+func (s *CheckinService) checkin(ctx context.Context, userID, roomID string, system bool) (model.CheckinResult, error) {
 	var res model.CheckinResult
 	var events []Event
 	var nudgeRoom, nudgeDay string // set on a new check-in in a room of two or more
@@ -63,7 +74,16 @@ func (s *CheckinService) Checkin(ctx context.Context, userID, roomID string) (mo
 			return ErrRoomNotFound
 		}
 		// Read without a lock: the room lock is already held and join takes users first.
-		profile, err := profileOf(s.users.LoadProfile(ctx, userID, false))
+		p, status, err := s.users.LoadProfile(ctx, userID, false)
+		if system && err == nil {
+			if status == "active" {
+				return ErrNotInGrace // restored since the worker listed it: the user checks in themself
+			}
+			if status == "pending_deletion" {
+				status = "active" // the worker checks in for the grace period
+			}
+		}
+		profile, err := profileOf(p, status, err)
 		if err != nil {
 			return err
 		}
@@ -107,7 +127,7 @@ func (s *CheckinService) Checkin(ctx context.Context, userID, roomID string) (mo
 			}
 		}
 		events = checkinEvents(room.ID, userID, seated, res, now)
-		if len(seated) >= 2 {
+		if len(seated) >= 2 && !system {
 			nudgeRoom, nudgeDay, nudgeAt = room.ID, day, now
 		}
 		return nil

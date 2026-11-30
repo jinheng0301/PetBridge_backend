@@ -35,6 +35,8 @@ type MemberInfo struct {
 	PetType  *string `json:"pet_type"`
 	SeatNo   int     `json:"seat_no"`
 	Role     string  `json:"role"`
+	// LeavingAt is the member's deletion deadline while in the grace period (B7b), else null.
+	LeavingAt *time.Time `json:"leaving_at"`
 }
 
 type RoomDetail struct {

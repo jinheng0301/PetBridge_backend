@@ -20,6 +20,29 @@ type AuthService struct {
 	reuseGrace time.Duration
 	now        func() time.Time // tests replace it with a fake clock
 	devices    DeviceStore      // optional: logout stops pushes to the device
+	deletion   Finalizer        // optional: finishes expired deletions at login (B7b spec 5.4)
+}
+
+// Finalizer finishes an account whose deletion grace period is over; false
+// means it was not due. *DeletionService satisfies it.
+type Finalizer interface {
+	Finalize(ctx context.Context, userID string) (bool, error)
+}
+
+// WithDeletion makes login and refresh finish expired deletions instead of
+// waiting for the worker's scan.
+func (s *AuthService) WithDeletion(f Finalizer) *AuthService {
+	s.deletion = f
+	return s
+}
+
+// finishDeletion finalizes userID if its deletion is due. It reports whether
+// the account is gone now.
+func (s *AuthService) finishDeletion(ctx context.Context, userID, status string) (bool, error) {
+	if s.deletion == nil || (status != "pending_deletion" && status != "deleted") {
+		return false, nil
+	}
+	return s.deletion.Finalize(ctx, userID)
 }
 
 // RefreshReuseGrace is how long a just-rotated refresh token may be presented
@@ -46,7 +69,21 @@ func (s *AuthService) LoginWithIdentity(ctx context.Context, provider, subject, 
 	if err != nil {
 		return model.LoginResult{}, err
 	}
-	if status != "active" {
+	if _, err := s.finishDeletion(ctx, userID, status); err != nil {
+		return model.LoginResult{}, err
+	}
+	// Read again even when this call finished nothing: another run (the
+	// worker's scan) may have just finished the account. Then the sign-in was
+	// deleted with it and this is a new user.
+	if s.deletion != nil && (status == "pending_deletion" || status == "deleted") {
+		if userID, err = s.findOrCreateUser(ctx, provider, subject); err != nil {
+			return model.LoginResult{}, err
+		}
+		if status, onboarded, err = s.users.State(ctx, userID); err != nil {
+			return model.LoginResult{}, err
+		}
+	}
+	if status != "active" && status != "pending_deletion" {
 		return model.LoginResult{}, ErrAccountDisabled
 	}
 	raw, _, err := s.insertRefresh(ctx, userID, deviceID, nil)
@@ -60,7 +97,21 @@ func (s *AuthService) LoginWithIdentity(ctx context.Context, provider, subject, 
 			slog.Warn("login: releasing the device from another account failed", "err", err.Error())
 		}
 	}
-	return s.result(userID, onboarded, raw)
+	return s.resultWithState(ctx, userID, onboarded, raw)
+}
+
+// resultWithState is result plus the account state (B7b spec 5.4).
+func (s *AuthService) resultWithState(ctx context.Context, userID string, onboarded bool, raw string) (model.LoginResult, error) {
+	res, err := s.result(userID, onboarded, raw)
+	if err != nil {
+		return res, err
+	}
+	acct, err := s.users.Account(ctx, userID)
+	if err != nil {
+		return model.LoginResult{}, err
+	}
+	res.AccountState, res.DeleteAfter = acct.Status, acct.DeleteAfter
+	return res, nil
 }
 
 // errLostRace aborts the creating transaction when another login created the
@@ -133,6 +184,8 @@ func (s *AuthService) Refresh(ctx context.Context, rawRefresh string) (model.Log
 	var (
 		userID, raw string
 		onboarded   bool
+		pending     bool  // the account is in its deletion grace period
+		family      string
 		outcome     error // returned after a successful commit (the revocation must persist)
 	)
 	err := s.tx.WithTx(ctx, func(ctx context.Context) error {
@@ -151,7 +204,8 @@ func (s *AuthService) Refresh(ctx context.Context, rawRefresh string) (model.Log
 		if err != nil {
 			return err
 		}
-		if status != "active" {
+		pending, family = status == "pending_deletion", old.FamilyID
+		if status != "active" && !pending {
 			if err := s.tokens.RevokeFamily(ctx, old.FamilyID, now); err != nil {
 				return err
 			}
@@ -179,7 +233,25 @@ func (s *AuthService) Refresh(ctx context.Context, rawRefresh string) (model.Log
 	if outcome != nil {
 		return model.LoginResult{}, outcome
 	}
-	return s.result(userID, onboarded, raw)
+	if pending {
+		// Past the deadline the account ends now. Re-read rather than trust
+		// Finalize's answer: another run may have finished it meanwhile.
+		if _, err := s.finishDeletion(ctx, userID, "pending_deletion"); err != nil {
+			return model.LoginResult{}, err
+		}
+		status, _, err := s.users.State(ctx, userID)
+		if err != nil {
+			return model.LoginResult{}, err
+		}
+		if status != "active" && status != "pending_deletion" {
+			// The token just issued may have outlived the cleanup; revoke its family.
+			if err := s.tokens.RevokeFamily(ctx, family, s.now()); err != nil {
+				return model.LoginResult{}, err
+			}
+			return model.LoginResult{}, ErrAccountDisabled
+		}
+	}
+	return s.resultWithState(ctx, userID, onboarded, raw)
 }
 
 // refreshLoser handles a token that could not be rotated. retry reports a

@@ -12,6 +12,9 @@ type LoginResult struct {
 	Tokens
 	UserID    string
 	Onboarded bool
+	// AccountState is "active" or "pending_deletion"; DeleteAfter is set while pending (B7b spec 5.4).
+	AccountState string
+	DeleteAfter  *time.Time
 }
 
 // RotatedRefreshToken describes the refresh-token row that was just revoked

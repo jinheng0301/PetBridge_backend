@@ -412,3 +412,58 @@ func TestDecor_UnknownItemIgnored(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemCheckin_NoNudgeNoBonus(t *testing.T) {
+	e := newCheckinEnv(t)
+	a, b, room := e.pair(t)
+	n := &recordingNotifier{}
+	svc := e.svcTx(e.txm).WithNotifier(n)
+	if _, err := svc.Checkin(bg, a, room); err != nil {
+		t.Fatal(err)
+	}
+	e.pending(t, b)
+	res, err := svc.SystemCheckin(bg, b, room)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.EnergyGained != CheckinEnergy || res.BonusGained != 0 || res.Already {
+		t.Fatalf("result %+v", res)
+	}
+	if calls := n.of("checkin"); len(calls) != 1 || calls[0].actor != a {
+		t.Fatalf("nudges %+v", calls)
+	}
+	again, err := svc.SystemCheckin(bg, b, room)
+	if err != nil || !again.Already {
+		t.Fatalf("again %+v err %v", again, err)
+	}
+	// The normal entry still refuses a pending account.
+	if _, err := svc.Checkin(bg, b, room); !errors.Is(err, ErrAccountDisabled) {
+		t.Fatalf("manual check-in by a pending account: %v", err)
+	}
+}
+
+func TestSystemCheckin_BadZoneIsUTC(t *testing.T) {
+	e := newCheckinEnv(t)
+	_, b, room := e.pair(t)
+	e.pending(t, b)
+	e.exec(t, `update users set tz='Mars/Olympus' where id=$1`, b)
+	e.at = mustUTC(t, "2026-11-15T23:30:00Z") // already the 16th in Tokyo, still the 15th in UTC
+	if _, err := e.svcTx(e.txm).SystemCheckin(bg, b, room); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.pool, `select count(*) from checkins where user_id=$1 and local_day='2026-11-15'`, b); n != 1 {
+		t.Fatal("check-in not on the UTC day")
+	}
+}
+
+func TestSystemCheckin_ActiveUserSkipped(t *testing.T) {
+	e := newCheckinEnv(t)
+	_, b, room := e.pair(t) // b restored (or never asked): active
+	_, err := e.svcTx(e.txm).SystemCheckin(bg, b, room)
+	if !errors.Is(err, ErrNotInGrace) {
+		t.Fatalf("err = %v", err)
+	}
+	if n := count(t, e.pool, `select count(*) from checkins where user_id=$1`, b); n != 0 {
+		t.Fatal("checked in an active user")
+	}
+}

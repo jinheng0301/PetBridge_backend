@@ -285,6 +285,13 @@ func (s *JoinService) checkEligible(ctx context.Context, userID, ageBand string,
 	if target.Status == "closed" || target.OwnerID == userID {
 		return ErrCodeInvalid
 	}
+	// The owner asked to delete their account: a newcomer would be dissolved
+	// out within three days. The code stays unused and works after a restore (B7b spec 6).
+	if ownerStatus, _, err := s.users.State(ctx, target.OwnerID); err != nil {
+		return err
+	} else if ownerStatus == "pending_deletion" {
+		return ErrCodeInvalid
+	}
 	banned, err := s.bans.IsBanned(ctx, target.ID, userID)
 	if err != nil {
 		return err

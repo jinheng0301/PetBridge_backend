@@ -301,3 +301,23 @@ func TestDispatcher_DetachedContext(t *testing.T) {
 }
 
 
+
+func TestDispatcher_LeavingSkipsBlocked(t *testing.T) {
+	e := newDispEnv(t)
+	actor, r, ok := e.user(t, "l-a@local", "18_plus"), e.user(t, "l-r@local", "18_plus"), e.user(t, "l-ok@local", "18_plus")
+	_ = e.blocks.Block(bg, r, actor)
+	e.d.Leaving(bg, "r1", actor, []string{actor, r, ok}, e.now)
+	e.d.Returned(bg, "r1", actor, []string{r, ok}, e.now.Add(time.Hour))
+	if got := e.q.forUser(r); len(got) != 0 {
+		t.Fatalf("blocked receiver got %v", got)
+	}
+	if len(e.q.forUser(actor)) != 0 {
+		t.Fatal("the actor gets nothing")
+	}
+	if got := e.q.forUser(ok); !slices.Equal(got, []string{"push:member_leaving", "push:member_returned"}) {
+		t.Fatalf("jobs %v", got)
+	}
+	if j := e.q.push(ok, PushMemberLeaving); j.push.ActorNickname != "Mimi" || j.push.RoomID != "r1" {
+		t.Fatalf("job %+v", j.push)
+	}
+}

@@ -37,7 +37,7 @@ func (r *MessageRepo) ActiveRecipients(ctx context.Context, roomID string) ([]mo
 	rows, err := conn(ctx, r.pool).Query(ctx, `
 		select u.id::text, coalesce(u.native_lang,''), coalesce(u.age_band,'')
 		from room_members rm join users u on u.id = rm.user_id
-		where rm.room_id = $1 and rm.left_at is null and u.status = 'active'
+		where rm.room_id = $1 and rm.left_at is null and u.status in ('active','pending_deletion')
 		order by rm.seat_no`, roomID)
 	if err != nil {
 		return nil, err
@@ -457,4 +457,18 @@ func (r *MessageRepo) LatestLetter(ctx context.Context, roomID, viewerID string)
 		return nil, err
 	}
 	return &l, nil
+}
+
+// PurgeBefore deletes up to batch messages created before `before`
+// (deliveries cascade), skipping any an open report points to (B7b spec 10).
+// Rows another purger holds are skipped.
+func (r *MessageRepo) PurgeBefore(ctx context.Context, before time.Time, batch int) (int, error) {
+	tag, err := conn(ctx, r.pool).Exec(ctx, `delete from messages where id in (
+		select m.id from messages m where m.created_at < $1
+		  and not exists (select 1 from reports r where r.message_id = m.id and r.status = 'open')
+		order by m.created_at limit $2 for update skip locked)`, before, batch)
+	if err != nil {
+		return 0, err
+	}
+	return int(tag.RowsAffected()), nil
 }

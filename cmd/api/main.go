@@ -162,13 +162,18 @@ func main() {
 		// A slow identity provider must not take every request slot.
 		WithLoginLimit(middleware.InFlight(40, 2*time.Second, rejected("login"))).
 		WithRefreshLimit(middleware.RateLimitIP(counter, "refresh", 60, time.Minute))
-	userHandler := handler.NewUserHandler(userSvc, authn)
+	deletion := service.NewDeletionService(tx, users, repository.NewAccountCleanupRepo(pool), time.Now, log).
+		WithNotify(rooms, pub, notifier)
+	userHandler := handler.NewUserHandler(userSvc, authn).WithDeletion(deletion, middleware.AuthAllowPending(issuer, userSvc))
 	manageSvc := service.NewManageService(users, rooms, members, codes, bans, retryTx, pub,
 		service.ManageConfig{
 			CodeTTLDays:     cfg.CodeTTLDays,
 			RegenDailyLimit: cfg.OwnerRegenDailyLimit,
 			LifetimeCap:     cfg.RewardCodeLifetimeCap,
 		}, time.Now).WithNotifier(notifier)
+	// Login, refresh and restore finish an expired deletion on the spot (B7b spec 5.3, 5.4).
+	deletion.WithRooms(manageSvc, members, rooms)
+	authSvc.WithDeletion(deletion)
 	roomHandler := handler.NewRoomHandler(joinSvc, service.NewRoomService(rooms, users, codes, cfg.OwnerRegenDailyLimit, time.Now), authn).WithManage(manageSvc).
 		WithJoinLimit(middleware.InFlight(8, 2*time.Second, rejected("join")))
 	codeHandler := handler.NewCodeHandler(service.NewCodeService(codes, time.Now).WithShare(rooms, members, users), authn).

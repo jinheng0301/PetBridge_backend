@@ -17,8 +17,48 @@ type TxRunner interface {
 type UserStore interface {
 	CreateEmpty(ctx context.Context) (string, error)
 	State(ctx context.Context, userID string) (status string, onboarded bool, err error)
+	Account(ctx context.Context, userID string) (model.AccountState, error)
 	LoadProfile(ctx context.Context, userID string, lock bool) (model.Profile, string, error)
 	CompleteOnboarding(ctx context.Context, userID string, in model.OnboardingInput, pet string, at time.Time) error
+}
+
+// DeletionUserStore is the users side of account deletion (B7b). Lock and
+// writes run inside the caller's transaction.
+type DeletionUserStore interface {
+	LockAccount(ctx context.Context, userID string) (model.AccountState, error)
+	MarkPendingDeletion(ctx context.Context, userID string, deleteAfter time.Time) error
+	ClearPendingDeletion(ctx context.Context, userID string) error
+	LoadProfile(ctx context.Context, userID string, lock bool) (model.Profile, string, error)
+	SealDeletion(ctx context.Context, userID string, at time.Time) error
+	Scrub(ctx context.Context, userID string) error
+	DueDeletions(ctx context.Context, now time.Time, limit int) ([]string, error)
+	InGrace(ctx context.Context, now time.Time) ([]string, error)
+}
+
+// AccountCleanupStore removes an account's sign-in and push state (B7b).
+type AccountCleanupStore interface {
+	RevokeAllTokens(ctx context.Context, userID string, now time.Time) error
+	DeleteDevices(ctx context.Context, userID string) error
+	DeleteIdentities(ctx context.Context, userID string) error
+	DeleteTokens(ctx context.Context, userID string) error
+	DeleteBlocks(ctx context.Context, userID string) error
+}
+
+// FinalizeRooms takes a deleted account out of rooms with the usual events
+// and pushes; *ManageService satisfies it.
+type FinalizeRooms interface {
+	Leave(ctx context.Context, userID, roomID string) error
+	Dissolve(ctx context.Context, ownerID, roomID string) (model.RoomSummary, error)
+}
+
+// OwnerSeatStore frees a seat (RoomMemberRepo.Leave).
+type OwnerSeatStore interface {
+	Leave(ctx context.Context, roomID, userID, reason string, at time.Time) (bool, error)
+}
+
+// RoomCloser closes a deleted owner's room (RoomRepo.Close).
+type RoomCloser interface {
+	Close(ctx context.Context, roomID string) error
 }
 
 type IdentityStore interface {

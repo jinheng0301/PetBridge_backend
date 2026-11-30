@@ -707,3 +707,32 @@ func (c countingModerator) CheckOutgoing(context.Context, string, string) (ModRe
 func (c countingModerator) CheckTranslated(context.Context, string, string, string) (ModResult, error) {
 	return ModResult{}, nil
 }
+
+// pending puts uid in its deletion grace period (B7b).
+func (e *joinEnv) pending(t *testing.T, uid string) {
+	t.Helper()
+	e.exec(t, `update users set status='pending_deletion', delete_after=$2 where id=$1`, uid, e.now.Add(DeletionGrace))
+}
+
+func TestSend_PendingReceiverGetsDelivery(t *testing.T) {
+	e := newChatEnv(t, 1)
+	peer := e.seat(t, "pend-peer@local", "ko", "18_plus", 2)
+	e.pending(t, peer)
+	v, err := e.svc.Send(bg, e.owner, e.room, SendInput{ClientMsgID: "n1", Kind: model.KindText, Text: "hi", Scope: model.ScopeRoom})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.pool, `select count(*) from deliveries where message_id=$1 and receiver_id=$2 and target_lang='ko'`, v.ID, peer); n != 1 {
+		t.Fatalf("deliveries to the pending member = %d", n)
+	}
+}
+
+func TestSend_DMToPendingAllowed(t *testing.T) {
+	e := newChatEnv(t, 1)
+	peer := e.seat(t, "pend-dm@local", "ja", "18_plus", 2)
+	e.pending(t, peer)
+	if _, err := e.svc.Send(bg, e.owner, e.room, SendInput{ClientMsgID: "d1", Kind: model.KindText, Text: "hi",
+		Scope: model.ScopeDM, ToUserID: peer}); err != nil {
+		t.Fatalf("dm to a pending member: %v", err)
+	}
+}

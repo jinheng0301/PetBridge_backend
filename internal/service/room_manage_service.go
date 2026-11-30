@@ -264,6 +264,10 @@ func (s *ManageService) Dissolve(ctx context.Context, ownerID, roomID string) (m
 		if err != nil {
 			return err
 		}
+		if room.Status == "closed" { // a deleted owner's room (B7b): already final, never reopen it
+			res = model.RoomSummary{ID: room.ID, Status: room.Status, MemberCount: room.MemberCount, Capacity: room.Capacity}
+			return nil
+		}
 		holders, err := s.codes.VoidUnusedForRoom(ctx, room.ID)
 		if err != nil {
 			return err
