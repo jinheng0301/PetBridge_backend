@@ -25,6 +25,7 @@ Redis 不是系统服务，**重启电脑后需要重新执行 `task up`**。
 
 | 命令 | 作用 |
 | :-- | :-- |
+| `task run` | 同时启动 api 和 worker，日志带 `[api]` / `[worker]` 前缀，Ctrl+C 一起停止（先 `task up`） |
 | `task test` | 单元测试（不需要外部服务） |
 | `task test-int` | 全部测试（需要 PostgreSQL 与 Redis） |
 | `task lint` | `go vet` |
