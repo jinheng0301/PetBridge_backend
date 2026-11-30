@@ -94,7 +94,7 @@ func TestMigrateUp_CreatesModerationTables(t *testing.T) {
 
 func TestMigrateDownThenUp_RoundTrip(t *testing.T) {
 	p := dbtest.Reset(t)
-	for i := 0; i < 11; i++ { // roll back every migration, not just the latest
+	for i := 0; i < 12; i++ { // roll back every migration, not just the latest
 		st, err := db.MigrateStatus(bg, dbtest.URL())
 		if err != nil {
 			t.Fatal(err)
@@ -230,8 +230,8 @@ func TestMigration0003_AddsRewardForColumn(t *testing.T) {
 	if err != nil || refs != 1 {
 		t.Fatalf("self-referencing fk count=%d err=%v", refs, err)
 	}
-	// 0008 is the latest migration now: roll back 0008 down to 0004 first, then 0003.
-	for i := 0; i < 6; i++ {
+	// 0009 is the latest migration now: roll back 0009 down to 0004 first, then 0003.
+	for i := 0; i < 7; i++ {
 		if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
 			t.Fatal(err)
 		}
@@ -241,4 +241,14 @@ func TestMigration0003_AddsRewardForColumn(t *testing.T) {
 		where table_name='invite_codes' and column_name='reward_for'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("column after down: n=%d err=%v", n, err)
 	}
+}
+
+func TestMigrate_0009StatusValues(t *testing.T) {
+	p := dbtest.Reset(t)
+	u := newUser(t, p)
+	if _, err := p.Exec(bg, `update users set status='pending_deletion', delete_after=now() where id=$1`, u); err != nil {
+		t.Fatalf("pending_deletion: %v", err)
+	}
+	_, err := p.Exec(bg, `update users set status='bogus' where id=$1`, u)
+	wantState(t, err, "23514")
 }
