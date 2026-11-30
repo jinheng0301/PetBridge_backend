@@ -4,6 +4,18 @@
 
 ---
 
+## V1.19 变更说明
+
+B7b（合规）落地，对齐 PRD v1.15 与前端 TRD v1.17；设计见 `docs/superpowers/specs/2026-11-30-b7b-account-deletion-design.md`，计划见 `docs/superpowers/plans/2026-11-30-b7b-account-deletion.md`。迁移 0009，新错误码 `ACCOUNT_PENDING_DELETION`，`openapi.yaml` 升到 0.9.0，无新依赖、无新配置。
+
+**用户的决定**：① 删除后先有 **3 天反悔期**，目的是给本人反悔的机会；期内本人与所在的小屋都留着，同屋的人收到通知，系统替他打卡。② 满 3 天**离开所有小屋，自己的小屋解散**。③ 期内**系统记住他的资料**；再登录不自动撤销，而是进入挽留页（“是否回心转意啦？”）：“回心转意”撤销，“真的要放手离开了吗？”只**退出登录**、倒计时照走。④ 满 3 天**立即抹掉资料**（不再等 30 天）。⑤ 后端做法选“登录照常发 token，账号受限”。⑥ 30 天清理时，**没处理完的举报证据留着，处理完再删**。⑦ 用户同意了这些提议：删除时立即吊销 token、停推送；期内只替他打卡；撤销时同屋收到“回来了”；满 3 天后不可撤销，同一个登录账号再登录是新账号；解散按房主解散的规则；到期处理用数据库扫描。
+
+**本文的改动**：4.4 路由分组加 `POST /me/restore` 与 `AuthAllowPending()`；第 5 章目录加 `deletion_service.go`、`retention_service.go`，`cleanup_task.go` 的说明改写；6.1 `users` 写明四种状态与 `delete_after`、墓碑行，`mod_flags` 只删已复核的；7.3 反悔期账号同样 4403、升级 403；7.7 加 `member_leaving`、`member_returned` 两种推送与五语种文案；新增 7.10 账号删除与数据保留（状态、四个时刻、谁触发最终处理、30 天清理、清理循环）；第 8 章 `DELETE /me` 改写、加 `POST /me/restore` 与 `ACCOUNT_PENDING_DELETION`；第 9 章加 `member.leaving`；第 13 章“消息保留”“账号删除”“数据主体权利”三行改写；17 章写 B7b 完成；18.1 加第 14 条。
+
+**实现者的决定**（【我的决定】）：缓冲期写成代码常量 72 小时；重复申请不延长；名牌带 `leaving_at`（通知可能被夜间规则丢弃，标记保证看得到）；两种新推送不参与同屋合并、不计入每天 10 条、夜间照样丢弃；期内他小屋的码不能入房、撤销后恢复；期内照常给他投递信件；系统打卡不发打卡提醒；过期未处理时登录当场处理并按新用户登录，刷新与撤销返回 `ACCOUNT_DISABLED`；30 天清理改为整行删除；被封禁账号不能自助删除；删除前不重新验证身份；数据导出与 App 外的网页删除入口放 B8。
+
+---
+
 ## V1.18 变更说明
 
 B7a（触达）落地，对齐 PRD v1.14 与前端 TRD v1.16；设计见 `docs/superpowers/specs/2026-11-29-b7a-reach-design.md`，计划见 `docs/superpowers/plans/2026-11-29-b7a-reach.md`。迁移 0008，新错误码 `CODE_NOT_FOUND`，新依赖 `golang.org/x/oauth2`，`openapi.yaml` 升到 0.8.0。
