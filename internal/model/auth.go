@@ -34,3 +34,9 @@ type RefreshTokenState struct {
 	ReplacedBy *string
 	ExpiresAt  time.Time
 }
+
+// IdentityMatch is one sign-in whose stored email hash matched (B8a spec 5.2).
+type IdentityMatch struct {
+	UserID   string
+	Provider string
+}

@@ -35,3 +35,29 @@ func (r *AuthIdentityRepo) Create(ctx context.Context, provider, subject, userID
 	}
 	return err
 }
+
+// SetEmailHash stores the email hash of (provider, subject); "" clears it.
+func (r *AuthIdentityRepo) SetEmailHash(ctx context.Context, provider, subject, hash string) error {
+	_, err := conn(ctx, r.pool).Exec(ctx,
+		`update auth_identities set email_hash = nullif($3, '') where provider=$1 and subject=$2`, provider, subject, hash)
+	return err
+}
+
+// FindByEmailHash lists the sign-ins of accounts that are not deleted whose
+// email hash is hash (B8a spec 5.2), oldest first.
+func (r *AuthIdentityRepo) FindByEmailHash(ctx context.Context, hash string) ([]model.IdentityMatch, error) {
+	if hash == "" {
+		return nil, nil
+	}
+	rows, err := conn(ctx, r.pool).Query(ctx, `
+		select a.user_id::text, a.provider from auth_identities a join users u on u.id = a.user_id
+		where a.email_hash = $1 and u.status <> 'deleted' order by a.created_at, a.id`, hash)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.IdentityMatch, error) {
+		var m model.IdentityMatch
+		err := row.Scan(&m.UserID, &m.Provider)
+		return m, err
+	})
+}

@@ -230,8 +230,8 @@ func TestMigration0003_AddsRewardForColumn(t *testing.T) {
 	if err != nil || refs != 1 {
 		t.Fatalf("self-referencing fk count=%d err=%v", refs, err)
 	}
-	// 0009 is the latest migration now: roll back 0009 down to 0004 first, then 0003.
-	for i := 0; i < 7; i++ {
+	// 0010 is the latest migration now: roll back 0010 down to 0004 first, then 0003.
+	for i := 0; i < 8; i++ {
 		if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
 			t.Fatal(err)
 		}
