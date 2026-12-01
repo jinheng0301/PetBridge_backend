@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -514,7 +515,8 @@ func TestModeration_LogsCarryNoText(t *testing.T) {
 	e.seat(t, "k@example.com", "ko", "18_plus", 2)
 	e.svc.Send(bg, e.owner, e.room, text("c1", "zzsecret bad"))
 	e.svc.Send(bg, e.owner, e.room, text("c2", "zzsecret meh"))
-	if out := logs.String(); strings.Contains(out, "zzsecret") || strings.Contains(out, "bad") || strings.Contains(out, "meh") {
+	// Whole words only: a random UUID in the logs may contain "bad" (e.g. room_id=badfc489-...).
+	if out := logs.String(); strings.Contains(out, "zzsecret") || regexp.MustCompile(`\b(bad|meh)\b`).MatchString(out) {
 		t.Fatalf("logs %q", out)
 	}
 }
