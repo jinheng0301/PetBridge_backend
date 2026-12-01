@@ -4,6 +4,30 @@
 
 ---
 
+## V1.20 变更说明
+
+B8a（本机能做完的上线门槛）落地，对齐 PRD v1.16 与前端 TRD v1.19；设计见 `docs/superpowers/specs/2026-11-30-b8a-local-launch-gate-design.md`，计划见 `docs/superpowers/plans/2026-11-30-b8a-local-launch-gate.md`。迁移 0010，新依赖 `github.com/getsentry/sentry-go`，`openapi.yaml` 升到 0.10.0，新配置 `SENTRY_DSN`、`SENTRY_ENVIRONMENT`、`SUPPORT_EMAIL`（都可为空），无新错误码。演练记录 `docs/ops/drills/2026-11-30-local-drill.md`，运维手册 `docs/ops/runbook.md`。
+
+**用户的决定**：① 目前只在本机开发、没有服务器，B8 拆两段：**B8a 先做本机能做完的**，**B8b 等真要部署时再做**（真实规模压测与调参、告警与外部探活、Grafana、线上备份恢复、灰度）。② 数据导出用 **App 里一个按钮、`GET /me/export` 当场生成 JSON 下载**。③ 网页删除入口用**静态说明页 + 邮件申请**，由运营用 `modctl` 替他发起删除（用户让我按推荐做）。④ 导出里别人寄来的信**只给本人在 App 里看得到的那一版**（用户未反对）。
+
+**本文的改动**：版本格与表头；4.4 路由分组的 `AuthAllowPending()` 加 `GET /me/export`；6.1 `auth_identities` 加 `email_hash`；7.10 反悔期放行列表加导出，“不做（放 B8）”注明已完成；新增 7.11 数据导出与网页删除入口；第 8 章加 `GET /me/export` 与 `GET /account/delete`，`ACCOUNT_PENDING_DELETION` 的放行列表加导出；12.1 并发常量改为 B8b 压测后再调；第 13 章区域与数据主体权利改为已做，日志脱敏补邮箱哈希；第 14 章 Sentry 改为已接入；15.3 补本机备份与恢复演练脚本；15.4 环境变量加三项；12.2 “数据库慢”一行改为“数据库慢或断开”，连不上数据库也返回 503；第 16 章压测改用 `loadgen`、故障演练写明本机六项与脚本；第 17 章 B8 拆 B8a / B8b；18.1 新增第 15 条。
+
+**实现者的决定**（【我的决定】，审阅时请重点看）：
+- 导出：反悔期内可导出，被封禁不可；不套 `data` 外壳，文件自带 `schema_version`、`generated_at` 与五种语言的说明；每人每小时 3 次（`details.reason = export_hourly`）；这条路由请求与写时限都是 60 秒；在一个只读 `repeatable read` 事务里读，小表先读齐，消息每页 1000 条流式写出；首字节前出错返回普通错误，之后出错断开连接（`Recovery` 对 `http.ErrAbortHandler` 改为重新抛出）。收到的信只含当前在席小屋；发出的信含已离开的小屋与被撤回的（标 `removed`）；离开过的小屋不列成员；不给码的使用者、举报处理备注与对象、推送 token、登录 subject 与邮箱哈希。
+- 网页删除：页面挂在 api 根路径、按 IP 每分钟 60 次；邮箱哈希只在 `email_verified` 为真时写入（兼容布尔与字符串），每次登录更新，未验证的登录不覆盖，dev 登录也写；密钥由 `JWT_SIGNING_KEY` 派生，与日志哈希分开；`modctl find-email` 只读，`modctl delete` 只接 user id，经 Redis 频道 `ws:events` 发事件，Redis 不通时照删并警告；核实身份只认发件地址、回信确认、7 天内处理（待法务确认）。
+- Sentry：包在 slog handler 外，只送白名单字段，`user_id` 用日志同一个哈希；panic 不另加上报点，沿用 `Recovery` 与 `safego` 已有的带堆栈的 ERROR 日志，转成 fatal 事件；release 取 git 提交号；关闭时最多等 2 秒。
+- 压测：改用仓库里的 Go 工具 `cmd/tools/loadgen`，不装 k6；用户经服务层直接建在 `*_load` 库里，令牌用本机密钥签发；本机目标 1000 WS、20 间小屋、入房 50 QPS；结果只证明没有明显瓶颈，不据此改 B6c 常量。
+- 数据库断开：`db.IsOverload` 原来只认超时，停数据库的演练里 `GET /me` 返回 500（B6c 起就是这样）；现在拨号被拒（`pgconn.ConnectError`）、连接已关闭（`pgconn.ErrConnClosed`）、pgx 包装的套接字错误（写失败、读到意外 EOF）、SQLSTATE 08 类、57P01 / 57P02 / 57P03、53300 都算“暂时不可用”，api 返回 503 `NOT_READY`，WS 回 `RATE_LIMITED`。只认 pgx 带 `SafeToRetry` 的包装，Redis、Gemini 等其他客户端的网络错误仍是 500；函数名不改。
+- 演练：演练、恢复、压测各用专门的库；演练与压测用 6380 端口的独立 Redis，脚本拒绝 6379；Redis 不备份；用真实 Gemini 填错 key 的那一次没做（会向外发真实请求），放到 B8b 的预发环境。
+
+**实现时定下的细节**：保留 `LoginWithIdentity` 作为 `LoginWithEmailHash` 的包装，现有调用不变；新增 `middleware.Only` 与 `RateLimitUserReason`；sentry-go v0.50 没有 `Event.Extra`，白名单字段放在 `Contexts["log"]`；`modctl` 新增 `RunWith(..., Deps)`，`Run` 不变。
+
+**演练中发现的测试环境问题**（不是代码缺陷）：① Windows 上 `localhost` 可能解析为 `::1`，压测时 `TRUSTED_PROXIES` 要同时写 `127.0.0.1,::1`，否则所有虚拟用户被当作同一个 IP。② 压测或演练与日常 `task run` 共用一个 Redis 时，日常的 worker 会抢走翻译任务（在开发库里找不到消息就当作完成），看起来像翻译卡死；所以改用独立 Redis。
+
+**停数据库的演练**（`drill-db.ps1`，用户在管理员 PowerShell 里执行）：第一次未通过（数据库停掉时返回 500，原因与修正见上）；修正后 2026-12-01 重跑通过，0.1 秒返回 503 `NOT_READY`，数据库恢复后 30 秒内请求成功，详见演练记录第 4 节。
+
+---
+
 ## V1.19 变更说明
 
 B7b（合规）落地，对齐 PRD v1.15 与前端 TRD v1.17；设计见 `docs/superpowers/specs/2026-11-30-b7b-account-deletion-design.md`，计划见 `docs/superpowers/plans/2026-11-30-b7b-account-deletion.md`。迁移 0009，新错误码 `ACCOUNT_PENDING_DELETION`，`openapi.yaml` 升到 0.9.0，无新依赖、无新配置。
