@@ -13,6 +13,7 @@ import (
 	"github.com/jinheng0301/petbridge/internal/handler"
 	"github.com/jinheng0301/petbridge/internal/middleware"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
+	"github.com/jinheng0301/petbridge/internal/platform/ratelimit"
 	"github.com/jinheng0301/petbridge/internal/repository"
 	"github.com/jinheng0301/petbridge/internal/server"
 	"github.com/jinheng0301/petbridge/internal/service"
@@ -204,5 +205,35 @@ func TestOnboarding_PendingBlocked(t *testing.T) {
 	e, _ := asMap(t, w)["error"].(map[string]any)
 	if w.Code != 403 || e["code"] != "ACCOUNT_PENDING_DELETION" {
 		t.Fatalf("status %d body %s", w.Code, w.Body.String())
+	}
+}
+
+// DELETE /me and POST /me/restore share one per-user limit, so a request and
+// restore loop cannot keep notifying the roommates.
+func TestDeletion_RequestAndRestoreShareALimit(t *testing.T) {
+	authSvc, userSvc, iss, pool := newServices(t)
+	del := service.NewDeletionService(repository.NewTxManager(pool), repository.NewUserRepo(pool),
+		repository.NewAccountCleanupRepo(pool), time.Now, nil)
+	r := server.NewRouter(logger.New("debug", &bytes.Buffer{}), handler.NewHealthHandler(okProbe, okProbe),
+		handler.NewAuthHandler(authSvc, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}),
+		handler.NewUserHandler(userSvc, middleware.Auth(iss, userSvc)).
+			WithDeletion(del, middleware.AuthAllowPending(iss, userSvc)).
+			WithDeletionLimit(middleware.RateLimitUser(ratelimit.NewMemory(time.Now), "deletion", 3, time.Hour)))
+	tok, _ := devLogin(t, r, "del-limit@local")
+	call(r, "POST", "/api/v1/me/onboarding", onboardBody, tok)
+	for i, p := range []string{"DELETE /api/v1/me", "POST /api/v1/me/restore", "DELETE /api/v1/me"} {
+		m, path, _ := strings.Cut(p, " ")
+		if w := call(r, m, path, "", tok); w.Code != 200 {
+			t.Fatalf("call %d %s: %d %s", i+1, p, w.Code, w.Body.String())
+		}
+	}
+	w := call(r, "POST", "/api/v1/me/restore", "", tok)
+	e, _ := asMap(t, w)["error"].(map[string]any)
+	if w.Code != 429 || e["code"] != "RATE_LIMITED" || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("4th call: %d %s", w.Code, w.Body.String())
+	}
+	// GET /me is not limited: the app still learns the account state.
+	if w := call(r, "GET", "/api/v1/me", "", tok); w.Code != 200 {
+		t.Fatalf("GET /me: %d", w.Code)
 	}
 }

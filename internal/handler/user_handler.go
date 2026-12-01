@@ -23,7 +23,8 @@ type UserHandler struct {
 	authnPending gin.HandlerFunc // lets pending_deletion accounts in; set by WithDeletion
 	exp          ExportWriter    // set by WithExport
 	expLimit     gin.HandlerFunc
-	expWrite     time.Duration // write deadline of the export response
+	expWrite     time.Duration     // write deadline of the export response
+	delLimits    []gin.HandlerFunc // set by WithDeletionLimit
 }
 
 // ExportWriter writes a user's data export (service.ExportService).
@@ -36,6 +37,14 @@ type ExportWriter interface {
 // WithDeletion, before Routes.
 func (h *UserHandler) WithExport(exp ExportWriter, limit gin.HandlerFunc, writeTimeout time.Duration) *UserHandler {
 	h.exp, h.expLimit, h.expWrite = exp, limit, writeTimeout
+	return h
+}
+
+// WithDeletionLimit adds limits that run after authnPending on DELETE /me and
+// POST /me/restore: each request or restore notifies every roommate. Call it
+// before Routes.
+func (h *UserHandler) WithDeletionLimit(limits ...gin.HandlerFunc) *UserHandler {
+	h.delLimits = append(h.delLimits, limits...)
 	return h
 }
 
@@ -61,8 +70,10 @@ func (h *UserHandler) Routes(v1 *gin.RouterGroup) {
 	}
 	g := v1.Group("/me")
 	g.GET("", h.authnPending, h.me)
-	g.DELETE("", h.authnPending, h.deleteMe)
-	g.POST("/restore", h.authnPending, h.restore)
+	del := append([]gin.HandlerFunc{h.authnPending}, h.delLimits...)
+	del = del[:len(del):len(del)] // each append below gets its own array
+	g.DELETE("", append(del, h.deleteMe)...)
+	g.POST("/restore", append(del, h.restore)...)
 	g.POST("/onboarding", h.authn, h.onboarding)
 	if h.exp != nil {
 		chain := []gin.HandlerFunc{h.authnPending}
