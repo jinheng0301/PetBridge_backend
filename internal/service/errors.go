@@ -11,10 +11,10 @@ import (
 var (
 	ErrAccountDisabled = errors.New("account disabled")
 	// ErrNotInGrace: a system check-in for an account no longer in its deletion grace period (B7b).
-	ErrNotInGrace = errors.New("account not in deletion grace period")
-	ErrRefreshInvalid  = errors.New("refresh token invalid")
-	ErrRefreshReused   = errors.New("refresh token reused")
-	ErrUserNotFound    = errors.New("user not found")
+	ErrNotInGrace     = errors.New("account not in deletion grace period")
+	ErrRefreshInvalid = errors.New("refresh token invalid")
+	ErrRefreshReused  = errors.New("refresh token reused")
+	ErrUserNotFound   = errors.New("user not found")
 
 	ErrOnboardingRequired = errors.New("onboarding required")
 	ErrCodeInvalid        = errors.New("invite code invalid")

@@ -11,7 +11,9 @@ import (
 // (B7b spec 5.1, 9).
 type AccountCleanupRepo struct{ pool *pgxpool.Pool }
 
-func NewAccountCleanupRepo(pool *pgxpool.Pool) *AccountCleanupRepo { return &AccountCleanupRepo{pool: pool} }
+func NewAccountCleanupRepo(pool *pgxpool.Pool) *AccountCleanupRepo {
+	return &AccountCleanupRepo{pool: pool}
+}
 
 // RevokeAllTokens revokes every live refresh token of the user.
 func (r *AccountCleanupRepo) RevokeAllTokens(ctx context.Context, userID string, now time.Time) error {

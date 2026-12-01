@@ -196,7 +196,7 @@ func (s *AuthService) Refresh(ctx context.Context, rawRefresh string) (model.Log
 	var (
 		userID, raw string
 		onboarded   bool
-		pending     bool  // the account is in its deletion grace period
+		pending     bool // the account is in its deletion grace period
 		family      string
 		outcome     error // returned after a successful commit (the revocation must persist)
 	)

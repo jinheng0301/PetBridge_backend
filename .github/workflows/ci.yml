@@ -41,6 +41,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # Fails when any file is not gofmt-formatted.
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
       - run: go test -p 1 ./...
       # Fails on known vulnerabilities in code that is actually called.

@@ -55,7 +55,7 @@ func TestLoad_NonLocalDatabaseVerifiesCertificate(t *testing.T) {
 	for _, dsn := range []string{
 		"postgres://u:p@h/db?sslmode=require", "postgres://u:p@h/db?sslmode=prefer",
 		"postgres://u:p@h/db?sslmode=disable", "postgres://u:p@h/db",
-		"postgres://u:sslmode=verify-full@h/db",                  // in the password, not the query
+		"postgres://u:sslmode=verify-full@h/db",                   // in the password, not the query
 		"postgres://u:p@h/db?sslmode=verify-full&sslmode=disable", // ambiguous
 		"host=h user=u password=p dbname=db sslmode=require",
 		// Keyword form: quoting and spaces can hide what the driver will use.

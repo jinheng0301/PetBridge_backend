@@ -300,8 +300,6 @@ func TestDispatcher_DetachedContext(t *testing.T) {
 	}
 }
 
-
-
 func TestDispatcher_LeavingSkipsBlocked(t *testing.T) {
 	e := newDispEnv(t)
 	actor, r, ok := e.user(t, "l-a@local", "18_plus"), e.user(t, "l-r@local", "18_plus"), e.user(t, "l-ok@local", "18_plus")

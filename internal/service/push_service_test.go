@@ -68,8 +68,10 @@ func (failingGate) CountDaily(context.Context, string, string) (int64, error) {
 func (failingGate) WidgetWindow(context.Context, string, string, time.Time) (bool, time.Time, error) {
 	return false, time.Time{}, errors.New("redis down")
 }
-func (failingGate) Gated(context.Context, string) (bool, error) { return false, errors.New("redis down") }
-func (failingGate) MarkGated(context.Context, string) error    { return errors.New("redis down") }
+func (failingGate) Gated(context.Context, string) (bool, error) {
+	return false, errors.New("redis down")
+}
+func (failingGate) MarkGated(context.Context, string) error { return errors.New("redis down") }
 
 type pushEnv struct {
 	*joinEnv

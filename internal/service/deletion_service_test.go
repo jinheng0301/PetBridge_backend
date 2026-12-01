@@ -125,12 +125,12 @@ func TestMe_PendingReturnsProfile(t *testing.T) {
 // delEnv: u owns room U where f sits, and sits in f's room F.
 type delEnv struct {
 	*joinEnv
-	del    *DeletionService
-	n      *recordingNotifier
-	clock  *clk
-	u, f   string
-	uRoom  string
-	fRoom  string
+	del   *DeletionService
+	n     *recordingNotifier
+	clock *clk
+	u, f  string
+	uRoom string
+	fRoom string
 }
 
 func newDelEnv(t *testing.T) *delEnv {
