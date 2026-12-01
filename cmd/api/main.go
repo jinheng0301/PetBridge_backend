@@ -19,6 +19,7 @@ import (
 	"github.com/jinheng0301/petbridge/internal/middleware"
 	"github.com/jinheng0301/petbridge/internal/platform/aistore"
 	"github.com/jinheng0301/petbridge/internal/platform/db"
+	"github.com/jinheng0301/petbridge/internal/platform/emailhash"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
 	"github.com/jinheng0301/petbridge/internal/platform/logid"
 	"github.com/jinheng0301/petbridge/internal/platform/metrics"
@@ -161,7 +162,8 @@ func main() {
 		WithLoginLimit(middleware.RateLimitIP(counter, "login", 30, time.Minute)).
 		// A slow identity provider must not take every request slot.
 		WithLoginLimit(middleware.InFlight(40, 2*time.Second, rejected("login"))).
-		WithRefreshLimit(middleware.RateLimitIP(counter, "refresh", 60, time.Minute))
+		WithRefreshLimit(middleware.RateLimitIP(counter, "refresh", 60, time.Minute)).
+		WithEmailHash(emailhash.New(cfg.JWTSigningKey))
 	deletion := service.NewDeletionService(tx, users, repository.NewAccountCleanupRepo(pool), time.Now, log).
 		WithNotify(rooms, pub, notifier)
 	userHandler := handler.NewUserHandler(userSvc, authn).WithDeletion(deletion, middleware.AuthAllowPending(issuer, userSvc))

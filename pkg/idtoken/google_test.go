@@ -94,12 +94,12 @@ func newVerifier(s *jwksServer) *GoogleVerifier {
 func TestGoogle_ValidToken(t *testing.T) {
 	key := newKey(t)
 	s := newJWKSServer(t, func(int32) []jwkKey { return []jwkKey{{"k1", &key.PublicKey}} })
-	sub, err := newVerifier(s).Verify(context.Background(), signRS(t, key, "k1", validClaims()))
+	id, err := newVerifier(s).Verify(context.Background(), signRS(t, key, "k1", validClaims()))
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if sub != "google-sub-1" {
-		t.Fatalf("sub = %q", sub)
+	if id.Subject != "google-sub-1" {
+		t.Fatalf("sub = %q", id.Subject)
 	}
 }
 
@@ -119,12 +119,12 @@ func TestGoogle_CachesJWKS(t *testing.T) {
 
 func expectInvalid(t *testing.T, v *GoogleVerifier, token string) {
 	t.Helper()
-	sub, err := v.Verify(context.Background(), token)
+	id, err := v.Verify(context.Background(), token)
 	if !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("err = %v, want ErrInvalidToken", err)
 	}
-	if sub != "" {
-		t.Fatalf("sub = %q, want empty", sub)
+	if id.Subject != "" {
+		t.Fatalf("sub = %q, want empty", id.Subject)
 	}
 }
 
@@ -182,12 +182,12 @@ func TestGoogle_UnknownKidRefetchesOnce(t *testing.T) {
 		t.Fatalf("Verify old: %v", err)
 	}
 	now = now.Add(time.Minute) // past the forced-refetch guard, still inside max-age
-	sub, err := v.Verify(context.Background(), signRS(t, newK, "new", validClaims()))
+	id, err := v.Verify(context.Background(), signRS(t, newK, "new", validClaims()))
 	if err != nil {
 		t.Fatalf("Verify new: %v", err)
 	}
-	if sub != "google-sub-1" {
-		t.Fatalf("sub = %q", sub)
+	if id.Subject != "google-sub-1" {
+		t.Fatalf("sub = %q", id.Subject)
 	}
 	if got := s.hits.Load(); got != 2 {
 		t.Fatalf("JWKS fetched %d times, want 2", got)
@@ -238,8 +238,32 @@ func TestGoogle_JWKSUnavailable(t *testing.T) {
 	key := newKey(t)
 	v := NewGoogleVerifier(testClientID, WithJWKSURL(srv.URL), WithHTTPClient(srv.Client()),
 		WithClock(func() time.Time { return testNow }))
-	sub, err := v.Verify(context.Background(), signRS(t, key, "k1", validClaims()))
-	if err == nil || sub != "" {
-		t.Fatalf("want error, got sub=%q err=%v", sub, err)
+	id, err := v.Verify(context.Background(), signRS(t, key, "k1", validClaims()))
+	if err == nil || id.Subject != "" {
+		t.Fatalf("want error, got sub=%q err=%v", id.Subject, err)
+	}
+}
+
+func TestGoogleVerify_Email(t *testing.T) {
+	key := newKey(t)
+	s := newJWKSServer(t, func(int32) []jwkKey { return []jwkKey{{"k1", &key.PublicKey}} })
+	v := newVerifier(s)
+	for _, tc := range []struct {
+		name     string
+		verified any // nil: claim absent
+		want     bool
+	}{{"bool", true, true}, {"string", "true", true}, {"absent", nil, false}, {"false", false, false}} {
+		c := validClaims()
+		c["email"] = "Someone@Example.com"
+		if tc.verified != nil {
+			c["email_verified"] = tc.verified
+		}
+		id, err := v.Verify(context.Background(), signRS(t, key, "k1", c))
+		if err != nil {
+			t.Fatalf("%s: Verify: %v", tc.name, err)
+		}
+		if id.Email != "Someone@Example.com" || id.EmailVerified != tc.want {
+			t.Fatalf("%s: got %+v, want verified=%v", tc.name, id, tc.want)
+		}
 	}
 }

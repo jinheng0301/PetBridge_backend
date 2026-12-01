@@ -22,11 +22,15 @@ import (
 )
 
 type fakeVerifier struct {
-	subject string
-	err     error
+	subject  string
+	email    string
+	verified bool
+	err      error
 }
 
-func (f fakeVerifier) Verify(context.Context, string) (string, error) { return f.subject, f.err }
+func (f fakeVerifier) Verify(context.Context, string) (idtoken.Identity, error) {
+	return idtoken.Identity{Subject: f.subject, Email: f.email, EmailVerified: f.verified}, f.err
+}
 
 type env struct {
 	r    *gin.Engine
@@ -288,5 +292,51 @@ func TestTokensNeverLogged(t *testing.T) {
 		if strings.Contains(e.logs.String(), secret) {
 			t.Fatalf("secret found in logs")
 		}
+	}
+}
+
+func TestLogin_StoresHashOfVerifiedEmailOnly(t *testing.T) {
+	svc, _, _, pool := newServices(t)
+	hash := func(e string) string { return "H:" + strings.ToLower(strings.TrimSpace(e)) }
+	g := fakeVerifier{subject: "g-verified", email: "Me@Example.com", verified: true}
+	h := handler.NewAuthHandler(svc, true, idtoken.NotConfiguredVerifier{}, g).WithEmailHash(hash)
+	r := server.NewRouter(logger.New("debug", &bytes.Buffer{}), handler.NewHealthHandler(okProbe, okProbe), h)
+	post := func(path, body string) {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("POST", path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+	post("/api/v1/auth/login/google", `{"id_token":"x"}`)
+	post("/api/v1/auth/login/dev", `{"email":"Dev@Local"}`)
+	stored := func(subject string) string {
+		var h *string
+		if err := pool.QueryRow(context.Background(), `select email_hash from auth_identities where subject=$1`, subject).Scan(&h); err != nil {
+			t.Fatal(err)
+		}
+		if h == nil {
+			return ""
+		}
+		return *h
+	}
+	if got := stored("g-verified"); got != "H:me@example.com" {
+		t.Fatalf("google hash = %q", got)
+	}
+	if got := stored("dev@local"); got != "H:dev@local" {
+		t.Fatalf("dev hash = %q", got)
+	}
+
+	// An unverified email is not stored.
+	svc2, _, _, pool2 := newServices(t)
+	u := fakeVerifier{subject: "g-unverified", email: "x@example.com"}
+	h2 := handler.NewAuthHandler(svc2, false, idtoken.NotConfiguredVerifier{}, u).WithEmailHash(hash)
+	r = server.NewRouter(logger.New("debug", &bytes.Buffer{}), handler.NewHealthHandler(okProbe, okProbe), h2)
+	pool = pool2
+	post("/api/v1/auth/login/google", `{"id_token":"x"}`)
+	if got := stored("g-unverified"); got != "" {
+		t.Fatalf("unverified email stored: %q", got)
 	}
 }

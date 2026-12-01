@@ -64,6 +64,8 @@ type RoomCloser interface {
 type IdentityStore interface {
 	FindUserID(ctx context.Context, provider, subject string) (string, error)
 	Create(ctx context.Context, provider, subject, userID string) error
+	// SetEmailHash stores the hash of the sign-in's verified email (B8a spec 5.2).
+	SetEmailHash(ctx context.Context, provider, subject, hash string) error
 }
 
 type RefreshTokenStore interface {

@@ -57,10 +57,16 @@ func NewAuthService(users UserStore, identities IdentityStore, tokens RefreshTok
 		issuer: iss, refreshTTL: refreshTTL, reuseGrace: RefreshReuseGrace, now: time.Now}
 }
 
-// LoginWithIdentity finds or creates the user behind (provider, subject) and
-// starts a new refresh-token family. Login only creates a bare users row;
-// profile, room and codes come from onboarding.
+// LoginWithIdentity is LoginWithEmailHash without an email.
 func (s *AuthService) LoginWithIdentity(ctx context.Context, provider, subject, deviceID string) (model.LoginResult, error) {
+	return s.LoginWithEmailHash(ctx, provider, subject, "", deviceID)
+}
+
+// LoginWithEmailHash finds or creates the user behind (provider, subject) and
+// starts a new refresh-token family. Login only creates a bare users row;
+// profile, room and codes come from onboarding. A non-empty emailHash (of a
+// verified email) replaces the stored one; "" keeps it (B8a spec 5.2).
+func (s *AuthService) LoginWithEmailHash(ctx context.Context, provider, subject, emailHash, deviceID string) (model.LoginResult, error) {
 	userID, err := s.findOrCreateUser(ctx, provider, subject)
 	if err != nil {
 		return model.LoginResult{}, err
@@ -85,6 +91,12 @@ func (s *AuthService) LoginWithIdentity(ctx context.Context, provider, subject, 
 	}
 	if status != "active" && status != "pending_deletion" {
 		return model.LoginResult{}, ErrAccountDisabled
+	}
+	// Only matching a deletion request depends on it, so a failure does not stop the sign-in.
+	if emailHash != "" {
+		if err := s.identities.SetEmailHash(ctx, provider, subject, emailHash); err != nil {
+			slog.Warn("login: storing the email hash failed", "err", err.Error())
+		}
 	}
 	raw, _, err := s.insertRefresh(ctx, userID, deviceID, nil)
 	if err != nil {

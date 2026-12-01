@@ -302,3 +302,33 @@ func TestEnsureUser_NoTokensIssued(t *testing.T) {
 		t.Fatal("login must find the ensured user")
 	}
 }
+
+func TestLoginWithEmailHash_StoresAndUpdates(t *testing.T) {
+	svc, pool, _ := setupAuth(t)
+	hashOf := func() *string {
+		var h *string
+		if err := pool.QueryRow(bg, `select email_hash from auth_identities where subject='e@local'`).Scan(&h); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	if _, err := svc.LoginWithEmailHash(bg, "dev", "e@local", "h1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if h := hashOf(); h == nil || *h != "h1" {
+		t.Fatalf("after first login: %v", h)
+	}
+	if _, err := svc.LoginWithEmailHash(bg, "dev", "e@local", "h2", ""); err != nil {
+		t.Fatal(err)
+	}
+	if h := hashOf(); h == nil || *h != "h2" {
+		t.Fatalf("after second login: %v", h)
+	}
+	// A sign-in without a verified email keeps the stored hash.
+	if _, err := svc.LoginWithEmailHash(bg, "dev", "e@local", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if h := hashOf(); h == nil || *h != "h2" {
+		t.Fatalf("an empty hash must not clear the stored one: %v", h)
+	}
+}

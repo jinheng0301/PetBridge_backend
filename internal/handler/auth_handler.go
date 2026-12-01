@@ -23,8 +23,9 @@ type AuthHandler struct {
 	svc         *service.AuthService
 	devLogin    bool
 	apple, goog idtoken.Verifier
-	loginLimit  []gin.HandlerFunc // optional; run before the three login routes only
-	tokenLimit  gin.HandlerFunc   // optional; runs before refresh and logout
+	loginLimit  []gin.HandlerFunc   // optional; run before the three login routes only
+	tokenLimit  gin.HandlerFunc     // optional; runs before refresh and logout
+	emailHash   func(string) string // optional; hashes a verified login email (B8a spec 5.2)
 }
 
 func NewAuthHandler(svc *service.AuthService, devLogin bool, apple, google idtoken.Verifier) *AuthHandler {
@@ -36,6 +37,20 @@ func NewAuthHandler(svc *service.AuthService, devLogin bool, apple, google idtok
 func (h *AuthHandler) WithLoginLimit(mw gin.HandlerFunc) *AuthHandler {
 	h.loginLimit = append(h.loginLimit, mw)
 	return h
+}
+
+// WithEmailHash makes logins store the hash of a verified email. Call it before Routes.
+func (h *AuthHandler) WithEmailHash(hash func(string) string) *AuthHandler {
+	h.emailHash = hash
+	return h
+}
+
+// hashOf is the stored hash of a verified email, or "".
+func (h *AuthHandler) hashOf(email string, verified bool) string {
+	if h.emailHash == nil || !verified {
+		return ""
+	}
+	return h.emailHash(email)
 }
 
 // WithRefreshLimit puts mw in front of /auth/refresh and /auth/logout, which
@@ -90,7 +105,8 @@ func (h *AuthHandler) loginDev(c *gin.Context) {
 		Fail(c, http.StatusBadRequest, model.CodeValidationFailed, "invalid email")
 		return
 	}
-	res, err := h.svc.LoginWithIdentity(c.Request.Context(), "dev", email, deviceID(c))
+	// The dev subject is the email itself; hashing it lets modctl find-email work locally.
+	res, err := h.svc.LoginWithEmailHash(c.Request.Context(), "dev", email, h.hashOf(email, true), deviceID(c))
 	h.respond(c, res, err)
 }
 
@@ -106,7 +122,7 @@ func (h *AuthHandler) loginWith(provider string, v idtoken.Verifier) gin.Handler
 			Fail(c, http.StatusBadRequest, model.CodeValidationFailed, "invalid id_token")
 			return
 		}
-		sub, err := v.Verify(c.Request.Context(), in.IDToken)
+		id, err := v.Verify(c.Request.Context(), in.IDToken)
 		if errors.Is(err, idtoken.ErrProviderNotConfigured) {
 			Fail(c, http.StatusNotImplemented, model.CodeProviderNotConfigured, provider+" login is not configured")
 			return
@@ -116,11 +132,12 @@ func (h *AuthHandler) loginWith(provider string, v idtoken.Verifier) gin.Handler
 			Fail(c, http.StatusServiceUnavailable, model.CodeNotReady, provider+" login is temporarily unavailable")
 			return
 		}
-		if err != nil || sub == "" {
+		if err != nil || id.Subject == "" {
 			Fail(c, http.StatusUnauthorized, model.CodeUnauthorized, "invalid id token")
 			return
 		}
-		res, err := h.svc.LoginWithIdentity(c.Request.Context(), provider, sub, deviceID(c))
+		res, err := h.svc.LoginWithEmailHash(c.Request.Context(), provider, id.Subject,
+			h.hashOf(id.Email, id.EmailVerified), deviceID(c))
 		h.respond(c, res, err)
 	}
 }

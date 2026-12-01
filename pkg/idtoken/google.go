@@ -86,8 +86,8 @@ func NewGoogleVerifier(clientID string, opts ...GoogleOption) *GoogleVerifier {
 }
 
 // Verify checks the token's RS256 signature, issuer, audience and expiry and
-// returns its subject.
-func (v *GoogleVerifier) Verify(ctx context.Context, idToken string) (string, error) {
+// returns its subject and email.
+func (v *GoogleVerifier) Verify(ctx context.Context, idToken string) (Identity, error) {
 	tok, err := jwt.Parse(idToken,
 		func(t *jwt.Token) (any, error) {
 			kid, _ := t.Header["kid"].(string)
@@ -105,19 +105,30 @@ func (v *GoogleVerifier) Verify(ctx context.Context, idToken string) (string, er
 	)
 	if err != nil {
 		if errors.Is(err, ErrUnavailable) {
-			return "", err
+			return Identity{}, err
 		}
-		return "", fmt.Errorf("%w: %v", ErrInvalidToken, err)
+		return Identity{}, fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
 	iss, _ := tok.Claims.GetIssuer()
 	if !googleIssuers[iss] {
-		return "", fmt.Errorf("%w: unexpected issuer", ErrInvalidToken)
+		return Identity{}, fmt.Errorf("%w: unexpected issuer", ErrInvalidToken)
 	}
 	sub, _ := tok.Claims.GetSubject()
 	if sub == "" {
-		return "", fmt.Errorf("%w: missing subject", ErrInvalidToken)
+		return Identity{}, fmt.Errorf("%w: missing subject", ErrInvalidToken)
 	}
-	return sub, nil
+	id := Identity{Subject: sub}
+	if c, ok := tok.Claims.(jwt.MapClaims); ok {
+		id.Email, _ = c["email"].(string)
+		// Google has sent email_verified both as a bool and as the string "true".
+		switch ev := c["email_verified"].(type) {
+		case bool:
+			id.EmailVerified = ev
+		case string:
+			id.EmailVerified = ev == "true"
+		}
+	}
+	return id, nil
 }
 
 // key returns the public key for kid, refreshing the cached JWKS when it has
