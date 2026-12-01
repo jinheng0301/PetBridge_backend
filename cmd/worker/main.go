@@ -59,6 +59,7 @@ func main() {
 	defer stopReports()
 	hashID := logid.New(cfg.JWTSigningKey)
 	log := slog.New(errreport.Handler(logger.NewHashed(cfg.LogLevel, os.Stdout, hashID).Handler(), hashID))
+	slog.SetDefault(log) // services that log through slog.Default() also hash user ids and report errors
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
