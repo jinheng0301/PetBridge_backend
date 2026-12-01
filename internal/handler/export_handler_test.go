@@ -28,6 +28,12 @@ import (
 // newExportRouter is newRouter plus GET /me/export served by exp (nil = the real service).
 func newExportRouter(t *testing.T, exp handler.ExportWriter) (*gin.Engine, func(q string, args ...any)) {
 	t.Helper()
+	return newExportRouterGated(t, exp, nil)
+}
+
+// newExportRouterGated is newExportRouter with gate in front of the export's rate limit.
+func newExportRouterGated(t *testing.T, exp handler.ExportWriter, gate gin.HandlerFunc) (*gin.Engine, func(q string, args ...any)) {
+	t.Helper()
 	authSvc, userSvc, iss, pool := newServices(t)
 	del := service.NewDeletionService(repository.NewTxManager(pool), repository.NewUserRepo(pool),
 		repository.NewAccountCleanupRepo(pool), time.Now, nil)
@@ -39,7 +45,7 @@ func newExportRouter(t *testing.T, exp handler.ExportWriter) (*gin.Engine, func(
 		handler.NewAuthHandler(authSvc, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}),
 		handler.NewUserHandler(userSvc, middleware.Auth(iss, userSvc)).
 			WithDeletion(del, middleware.AuthAllowPending(iss, userSvc)).
-			WithExport(exp, limit, 60*time.Second))
+			WithExport(exp, limit, 60*time.Second).WithExportGate(gate))
 	exec := func(q string, args ...any) {
 		if _, err := pool.Exec(bg, q, args...); err != nil {
 			t.Fatal(err)
@@ -147,4 +153,49 @@ func TestExport_EarlyFailureIsAnErrorEnvelope(t *testing.T) {
 	if w.Code < 400 || !strings.Contains(w.Body.String(), `"error"`) || w.Header().Get("Content-Disposition") != "" {
 		t.Fatalf("early failure: %d %v %s", w.Code, w.Header(), w.Body.String())
 	}
+}
+
+// heldWriter blocks every export until release is closed.
+type heldWriter struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (h heldWriter) Write(_ context.Context, _ string, w io.Writer) (bool, error) {
+	h.started <- struct{}{}
+	<-h.release
+	_, err := w.Write([]byte("{}\n"))
+	return true, err
+}
+
+// A full gate answers 503 at once, and the refused call does not use up the
+// hourly allowance.
+func TestExport_GateBoundsConcurrentExports(t *testing.T) {
+	hw := heldWriter{started: make(chan struct{}, 1), release: make(chan struct{})}
+	r, _ := newExportRouterGated(t, hw, middleware.InFlight(1, 0, nil))
+	tokA, _ := devLogin(t, r, "exp-gate-a@local")
+	tokB, _ := devLogin(t, r, "exp-gate-b@local")
+	done := make(chan int)
+	go func() { done <- call(r, "GET", "/api/v1/me/export", "", tokA).Code }()
+	<-hw.started
+	for i := 0; i < 4; i++ {
+		w := call(r, "GET", "/api/v1/me/export", "", tokB)
+		if w.Code != 503 || w.Header().Get("Retry-After") == "" || !strings.Contains(w.Body.String(), "NOT_READY") {
+			t.Fatalf("while full, call %d: %d %s", i+1, w.Code, w.Body.String())
+		}
+	}
+	close(hw.release)
+	if code := <-done; code != 200 {
+		t.Fatalf("held export: %d", code)
+	}
+	go func() {
+		for range hw.started {
+		}
+	}()
+	for i := 0; i < 3; i++ {
+		if w := call(r, "GET", "/api/v1/me/export", "", tokB); w.Code != 200 {
+			t.Fatalf("after release, call %d: %d %s", i+1, w.Code, w.Body.String())
+		}
+	}
+	close(hw.started)
 }

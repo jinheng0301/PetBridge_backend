@@ -23,6 +23,7 @@ type UserHandler struct {
 	authnPending gin.HandlerFunc // lets pending_deletion accounts in; set by WithDeletion
 	exp          ExportWriter    // set by WithExport
 	expLimit     gin.HandlerFunc
+	expGate      gin.HandlerFunc   // set by WithExportGate; runs before expLimit
 	expWrite     time.Duration     // write deadline of the export response
 	delLimits    []gin.HandlerFunc // set by WithDeletionLimit
 }
@@ -37,6 +38,15 @@ type ExportWriter interface {
 // WithDeletion, before Routes.
 func (h *UserHandler) WithExport(exp ExportWriter, limit gin.HandlerFunc, writeTimeout time.Duration) *UserHandler {
 	h.exp, h.expLimit, h.expWrite = exp, limit, writeTimeout
+	return h
+}
+
+// WithExportGate puts gate in front of GET /me/export, before its rate
+// limit, so a request it turns away does not use up the hourly allowance.
+// An export holds a database connection for up to a minute, so the gate
+// bounds how many run at once. Call it before Routes.
+func (h *UserHandler) WithExportGate(gate gin.HandlerFunc) *UserHandler {
+	h.expGate = gate
 	return h
 }
 
@@ -77,6 +87,9 @@ func (h *UserHandler) Routes(v1 *gin.RouterGroup) {
 	g.POST("/onboarding", h.authn, h.onboarding)
 	if h.exp != nil {
 		chain := []gin.HandlerFunc{h.authnPending}
+		if h.expGate != nil {
+			chain = append(chain, h.expGate)
+		}
 		if h.expLimit != nil {
 			chain = append(chain, h.expLimit)
 		}

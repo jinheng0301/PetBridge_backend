@@ -180,6 +180,8 @@ func main() {
 	userHandler := handler.NewUserHandler(userSvc, authn).WithDeletion(deletion, middleware.AuthAllowPending(issuer, userSvc)).
 		WithExport(service.NewExportService(tx, repository.NewExportRepo(pool), time.Now),
 			middleware.RateLimitUserReason(counter, "export", "export_hourly", 3, time.Hour), 60*time.Second).
+		// Each export holds one of the 20 pooled connections for up to 60s.
+		WithExportGate(middleware.InFlight(3, 0, rejected("export"))).
 		// Every request or restore notifies all roommates; push merging and the daily cap do not apply.
 		WithDeletionLimit(middleware.RateLimitUser(counter, "deletion", 5, time.Hour))
 	manageSvc := service.NewManageService(users, rooms, members, codes, bans, retryTx, pub,
