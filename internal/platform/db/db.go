@@ -4,6 +4,9 @@ package db
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -31,15 +34,40 @@ func OpenService(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	return open(ctx, url, serviceTimeouts)
 }
 
-// IsOverload reports that the database did not answer in time: a statement or
-// lock timeout, or the caller's deadline (which includes waiting for a
-// connection). The request may succeed when retried.
+// IsOverload reports that the database is temporarily unavailable, so the
+// request may succeed when retried: it did not answer in time (a statement or
+// lock timeout, or the caller's deadline, which includes waiting for a
+// connection), or it cannot be reached (refused dial, a dropped connection,
+// shutting down or starting up, out of connections).
 func IsOverload(err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, pgconn.ErrConnClosed) {
 		return true
 	}
 	var pe *pgconn.PgError
-	return errors.As(err, &pe) && (pe.Code == "57014" || pe.Code == "55P03")
+	if errors.As(err, &pe) {
+		switch pe.Code {
+		case "57014", "55P03", // statement / lock timeout
+			"57P01", "57P02", "57P03", // admin / crash shutdown, cannot connect now
+			"53300": // too many connections
+			return true
+		}
+		return strings.HasPrefix(pe.Code, "08") // connection exception
+	}
+	var ce *pgconn.ConnectError
+	if errors.As(err, &ce) {
+		return true
+	}
+	// pgx wraps a broken socket in an error with SafeToRetry. Requiring that
+	// wrapper keeps network errors of other clients (Redis, HTTP) out.
+	var driver interface {
+		error
+		SafeToRetry() bool
+	}
+	if errors.As(err, &driver) {
+		var ne net.Error
+		return errors.As(driver, &ne) || errors.Is(driver, io.ErrUnexpectedEOF)
+	}
+	return false
 }
 
 func open(ctx context.Context, url string, params map[string]string) (*pgxpool.Pool, error) {

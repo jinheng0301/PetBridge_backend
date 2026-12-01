@@ -20,8 +20,8 @@ func FailBusy(c *gin.Context) {
 	Fail(c, http.StatusServiceUnavailable, model.CodeNotReady, "server busy")
 }
 
-// FailInternal answers an unexpected error: 503 when something timed out, else
-// 500. The cause goes to the access log, never to the client. A caller that
+// FailInternal answers an unexpected error: 503 when the database timed out or
+// is unreachable (db.IsOverload), else 500. The cause goes to the access log, never to the client. A caller that
 // hung up is neither.
 func FailInternal(c *gin.Context, err error) {
 	if errors.Is(err, context.Canceled) && errors.Is(c.Request.Context().Err(), context.Canceled) {
