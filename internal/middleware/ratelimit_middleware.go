@@ -31,7 +31,18 @@ func RateLimitUser(c ratelimit.Counter, name string, limit int, window time.Dura
 	}
 }
 
+// RateLimitUserReason is RateLimitUser whose 429 carries details.reason.
+func RateLimitUserReason(c ratelimit.Counter, name, reason string, limit int, window time.Duration) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		limitKeyReason(ctx, c, name, reason, "rl:"+name+":u:"+handler.UserID(ctx), limit, window)
+	}
+}
+
 func limitKey(ctx *gin.Context, c ratelimit.Counter, name, key string, limit int, window time.Duration) {
+	limitKeyReason(ctx, c, name, "", key, limit, window)
+}
+
+func limitKeyReason(ctx *gin.Context, c ratelimit.Counter, name, reason, key string, limit int, window time.Duration) {
 	hit, err := c.Incr(ctx.Request.Context(), key, window)
 	if err != nil {
 		_ = ctx.Error(err)
@@ -41,6 +52,10 @@ func limitKey(ctx *gin.Context, c ratelimit.Counter, name, key string, limit int
 	if hit.Count > int64(limit) {
 		metrics.RateLimited.WithLabelValues(name).Inc()
 		ctx.Header("Retry-After", strconv.Itoa(handler.RetrySeconds(hit.Resets)))
+		if reason != "" {
+			handler.FailDetails(ctx, http.StatusTooManyRequests, model.CodeRateLimited, "too many requests", gin.H{"reason": reason})
+			return
+		}
 		handler.Fail(ctx, http.StatusTooManyRequests, model.CodeRateLimited, "too many requests")
 		return
 	}

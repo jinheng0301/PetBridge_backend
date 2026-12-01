@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PetBridge API
-  version: 0.9.0
+  version: 0.10.0
   description: >
     B3: health probes, authentication (dev login, Apple/Google stubs, refresh, logout),
     onboarding, joining a room by invite code, listing my codes and my rooms, and room management
@@ -241,6 +241,35 @@ paths:
                   data: { $ref: '#/components/schemas/Profile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/me/export:
+    get:
+      operationId: exportMe
+      tags: [me]
+      summary: Download my data
+      description: >
+        The user's own data as one JSON file (B8a): profile, rooms, past memberships, codes, check-ins,
+        blocks, reports, devices, letters sent (also those in rooms left and those taken down by
+        moderation, marked removed) and letters received as the app shows them (rooms the user still
+        sits in only). Not wrapped in data. Works during the deletion grace period. 3 per user per
+        hour (429 RATE_LIMITED, details.reason = export_hourly). The file is streamed: if it fails part
+        way the connection is cut: a transfer error, or a body that does not parse as one JSON value,
+        means the export is incomplete and the client must retry (the last character proves nothing).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The export file
+          headers:
+            Content-Disposition:
+              description: attachment; filename="petbridge-export-YYYY-MM-DD.json"
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Export' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/Busy' }
   /api/v1/me/onboarding:
@@ -956,8 +985,8 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     AccountDisabled:
       description: >
-        ACCOUNT_DISABLED (banned or deleted). Every route other than GET /me, DELETE /me and
-        POST /me/restore also returns ACCOUNT_PENDING_DELETION with details.delete_after for an account
+        ACCOUNT_DISABLED (banned or deleted). Every route other than GET /me, DELETE /me,
+        POST /me/restore and GET /me/export also returns ACCOUNT_PENDING_DELETION with details.delete_after for an account
         in its deletion grace period: show the "come back?" page.
       content:
         application/json:
@@ -1177,13 +1206,154 @@ components:
     AccountState:
       type: string
       enum: [active, pending_deletion]
-      description: 'pending_deletion: the account asked to be deleted; only GET /me, DELETE /me, POST /me/restore, refresh and logout work.'
+      description: 'pending_deletion: the account asked to be deleted; only GET /me, DELETE /me, POST /me/restore, GET /me/export, refresh and logout work.'
     DeletionState:
       type: object
       required: [account_state, delete_after]
       properties:
         account_state: { $ref: '#/components/schemas/AccountState' }
         delete_after: { type: string, format: date-time }
+    Export:
+      type: object
+      description: GET /me/export (B8a). All times UTC.
+      required: [schema_version, generated_at, notes, account, rooms, past_memberships, invite_codes, checkins, blocks, reports, devices, messages_sent, messages_received]
+      properties:
+        schema_version: { type: integer, enum: [1] }
+        generated_at: { type: string, format: date-time }
+        notes: { type: object, additionalProperties: { type: string }, description: 'The file explained, keyed by app language' }
+        account:
+          type: object
+          required: [user_id, status, created_at, login_providers]
+          properties:
+            user_id: { type: string, format: uuid }
+            nickname: { type: string, nullable: true }
+            native_lang: { type: string, nullable: true }
+            mbti: { type: string, nullable: true }
+            pet_type: { type: string, nullable: true }
+            age_band: { type: string, nullable: true }
+            tz: { type: string, nullable: true }
+            region: { type: string, nullable: true }
+            status: { type: string }
+            created_at: { type: string, format: date-time }
+            onboarded_at: { type: string, format: date-time, nullable: true }
+            delete_after: { type: string, format: date-time, nullable: true }
+            login_providers: { type: array, items: { type: string } }
+        rooms:
+          type: array
+          items:
+            type: object
+            required: [room_id, is_owner, joined_at, energy, decor, members]
+            properties:
+              room_id: { type: string, format: uuid }
+              is_owner: { type: boolean }
+              joined_at: { type: string, format: date-time }
+              energy: { type: integer }
+              decor: { type: array, items: { type: string } }
+              members:
+                type: array
+                items:
+                  type: object
+                  required: [role]
+                  properties:
+                    nickname: { type: string, nullable: true }
+                    pet_type: { type: string, nullable: true }
+                    role: { type: string }
+        past_memberships:
+          type: array
+          items:
+            type: object
+            required: [room_id, joined_at, left_at, left_reason]
+            properties:
+              room_id: { type: string, format: uuid }
+              joined_at: { type: string, format: date-time }
+              left_at: { type: string, format: date-time }
+              left_reason: { type: string }
+        invite_codes:
+          type: array
+          items:
+            type: object
+            required: [code, source, status, issued_at, expires_at, used]
+            properties:
+              code: { type: string }
+              source: { type: string }
+              status: { type: string }
+              issued_at: { type: string, format: date-time }
+              expires_at: { type: string, format: date-time }
+              used: { type: boolean }
+        checkins:
+          type: array
+          items:
+            type: object
+            required: [room_id, local_day, energy, created_at]
+            properties:
+              room_id: { type: string, format: uuid }
+              local_day: { type: string, format: date }
+              energy: { type: integer }
+              created_at: { type: string, format: date-time }
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [created_at]
+            properties:
+              nickname: { type: string, nullable: true }
+              created_at: { type: string, format: date-time }
+        reports:
+          type: array
+          items:
+            type: object
+            required: [created_at, reason, status]
+            properties:
+              created_at: { type: string, format: date-time }
+              reason: { type: string }
+              note: { type: string, nullable: true }
+              status: { type: string }
+        devices:
+          type: array
+          items:
+            type: object
+            required: [platform, widget_installed]
+            properties:
+              platform: { type: string }
+              locale: { type: string, nullable: true }
+              widget_installed: { type: boolean }
+              last_seen_at: { type: string, format: date-time, nullable: true }
+        messages_sent:
+          type: array
+          items:
+            type: object
+            required: [id, created_at, room_id, scope, kind, src_lang, body, polish_requested, removed]
+            properties:
+              id: { type: string, format: uuid }
+              created_at: { type: string, format: date-time }
+              room_id: { type: string, format: uuid }
+              scope: { type: string, enum: [room, dm] }
+              to_nickname: { type: string, nullable: true }
+              kind: { type: string, enum: [text, phrase] }
+              phrase_id: { type: string, nullable: true }
+              src_lang: { type: string }
+              body: { type: string }
+              polish_requested: { type: boolean }
+              removed: { type: boolean, description: Taken down by moderation }
+        messages_received:
+          type: array
+          items:
+            type: object
+            required: [id, created_at, room_id, scope, sender_deleted, kind, src_lang, body, target_lang]
+            properties:
+              id: { type: string, format: uuid }
+              created_at: { type: string, format: date-time }
+              room_id: { type: string, format: uuid }
+              scope: { type: string, enum: [room, dm] }
+              sender_nickname: { type: string, nullable: true }
+              sender_deleted: { type: boolean, description: Show as a deleted user }
+              kind: { type: string, enum: [text, phrase] }
+              phrase_id: { type: string, nullable: true }
+              src_lang: { type: string }
+              body: { type: string }
+              target_lang: { type: string }
+              translation: { type: string, nullable: true }
+              polished: { type: string, nullable: true }
     Profile:
       type: object
       required: [id, onboarded, account_state, delete_after]

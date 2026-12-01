@@ -27,6 +27,9 @@ type Options struct {
 	MaxPendingIP   int
 	RequestTimeout time.Duration // 8s: below the app's 10s, so it sees the 503
 	WriteTimeout   time.Duration // 15s to send a response
+	// LongTimeout replaces RequestTimeout on ExportRoute, which streams a
+	// large file (B8a spec 5.1); the handler extends its write deadline to match. 60s.
+	LongTimeout time.Duration
 	// OnReject hears why a request was refused or cut: global, ip or timeout.
 	OnReject func(reason string)
 }
@@ -47,6 +50,9 @@ func (o Options) withDefaults() Options {
 	if o.WriteTimeout == 0 {
 		o.WriteTimeout = 15 * time.Second
 	}
+	if o.LongTimeout == 0 {
+		o.LongTimeout = 60 * time.Second
+	}
 	if o.OnReject == nil {
 		o.OnReject = func(string) {}
 	}
@@ -56,6 +62,10 @@ func (o Options) withDefaults() Options {
 // wsRoute holds its connection for minutes: it has its own limits and takes no
 // part in those of ordinary requests.
 const wsRoute = "/api/v1/ws"
+
+// ExportRoute is GET /me/export, which gets Options.LongTimeout instead of
+// RequestTimeout.
+const ExportRoute = "/api/v1/me/export"
 
 // NewRouter is NewRouterWith with the zero Options.
 func NewRouter(l *slog.Logger, h *handler.HealthHandler, mods ...Module) *gin.Engine {
@@ -87,7 +97,8 @@ func NewRouterWith(l *slog.Logger, o Options, h *handler.HealthHandler, mods ...
 		middleware.BufferBody(),
 		middleware.InFlightIP(o.MaxInFlightIP, func() { o.OnReject("ip") }),
 		middleware.InFlight(o.MaxInFlight, 0, func() { o.OnReject("global") }),
-		middleware.Deadline(o.RequestTimeout, func() { o.OnReject("timeout") }),
+		middleware.Except(ExportRoute, middleware.Deadline(o.RequestTimeout, func() { o.OnReject("timeout") })),
+		middleware.Only(ExportRoute, middleware.Deadline(o.LongTimeout, func() { o.OnReject("timeout") })),
 	} {
 		v1.Use(middleware.Except(wsRoute, mw))
 	}

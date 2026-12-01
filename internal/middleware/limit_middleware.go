@@ -149,6 +149,17 @@ func Except(fullPath string, mw gin.HandlerFunc) gin.HandlerFunc {
 	}
 }
 
+// Only runs mw on the route registered as fullPath and skips it elsewhere.
+func Only(fullPath string, mw gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.FullPath() != fullPath {
+			c.Next()
+			return
+		}
+		mw(c)
+	}
+}
+
 // JoinForwardedFor merges several X-Forwarded-For lines into one. Gin reads
 // only the first, which is the client's own when a proxy adds its line instead
 // of appending; merged, the proxy's entry is the last and counts.

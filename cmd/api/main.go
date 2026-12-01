@@ -166,7 +166,9 @@ func main() {
 		WithEmailHash(emailhash.New(cfg.JWTSigningKey))
 	deletion := service.NewDeletionService(tx, users, repository.NewAccountCleanupRepo(pool), time.Now, log).
 		WithNotify(rooms, pub, notifier)
-	userHandler := handler.NewUserHandler(userSvc, authn).WithDeletion(deletion, middleware.AuthAllowPending(issuer, userSvc))
+	userHandler := handler.NewUserHandler(userSvc, authn).WithDeletion(deletion, middleware.AuthAllowPending(issuer, userSvc)).
+		WithExport(service.NewExportService(tx, repository.NewExportRepo(pool), time.Now),
+			middleware.RateLimitUserReason(counter, "export", "export_hourly", 3, time.Hour), 60*time.Second)
 	manageSvc := service.NewManageService(users, rooms, members, codes, bans, retryTx, pub,
 		service.ManageConfig{
 			CodeTTLDays:     cfg.CodeTTLDays,

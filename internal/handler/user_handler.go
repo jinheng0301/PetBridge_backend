@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -17,6 +21,22 @@ type UserHandler struct {
 	authn        gin.HandlerFunc
 	del          *service.DeletionService
 	authnPending gin.HandlerFunc // lets pending_deletion accounts in; set by WithDeletion
+	exp          ExportWriter    // set by WithExport
+	expLimit     gin.HandlerFunc
+	expWrite     time.Duration // write deadline of the export response
+}
+
+// ExportWriter writes a user's data export (service.ExportService).
+type ExportWriter interface {
+	Write(ctx context.Context, userID string, w io.Writer) (started bool, err error)
+}
+
+// WithExport adds GET /me/export behind limit (B8a spec 5.1). writeTimeout
+// replaces the server's write deadline for that response. Call it after
+// WithDeletion, before Routes.
+func (h *UserHandler) WithExport(exp ExportWriter, limit gin.HandlerFunc, writeTimeout time.Duration) *UserHandler {
+	h.exp, h.expLimit, h.expWrite = exp, limit, writeTimeout
+	return h
 }
 
 // WithDeletion adds DELETE /me and POST /me/restore and puts GET /me and
@@ -44,6 +64,51 @@ func (h *UserHandler) Routes(v1 *gin.RouterGroup) {
 	g.DELETE("", h.authnPending, h.deleteMe)
 	g.POST("/restore", h.authnPending, h.restore)
 	g.POST("/onboarding", h.authn, h.onboarding)
+	if h.exp != nil {
+		chain := []gin.HandlerFunc{h.authnPending}
+		if h.expLimit != nil {
+			chain = append(chain, h.expLimit)
+		}
+		g.GET("/export", append(chain, h.export)...)
+	}
+}
+
+// export streams the file. Headers go out with the first byte, so a failure
+// before that is an ordinary error response; a failure after it aborts the
+// connection, so the client never takes a cut-off file for a whole one.
+func (h *UserHandler) export(c *gin.Context) {
+	if h.expWrite > 0 {
+		_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(h.expWrite))
+	}
+	fw := &firstWrite{c: c}
+	started, err := h.exp.Write(c.Request.Context(), UserID(c), fw)
+	if err == nil {
+		return
+	}
+	if !started {
+		h.fail(c, err)
+		return
+	}
+	slog.Error("export failed after the response started", "user_id", UserID(c), "error", err.Error())
+	panic(http.ErrAbortHandler)
+}
+
+// firstWrite sets the attachment headers just before the first byte.
+type firstWrite struct {
+	c    *gin.Context
+	sent bool
+}
+
+func (f *firstWrite) Write(p []byte) (int, error) {
+	if !f.sent {
+		f.sent = true
+		name := "petbridge-export-" + time.Now().UTC().Format("2006-01-02") + ".json"
+		f.c.Header("Content-Type", "application/json; charset=utf-8")
+		f.c.Header("Content-Disposition", `attachment; filename="`+name+`"`)
+		f.c.Header("Cache-Control", "no-store")
+		f.c.Status(http.StatusOK)
+	}
+	return f.c.Writer.Write(p)
 }
 
 func (h *UserHandler) deleteMe(c *gin.Context) {

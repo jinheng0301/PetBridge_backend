@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -60,5 +61,32 @@ func TestRouter_ForwardedHeaderTricks(t *testing.T) {
 	}
 	if got := ask(http.Header{"X-Forwarded-For": {"junk"}, "X-Real-Ip": {"1.2.3.4"}}); got != "10.0.0.1" {
 		t.Errorf("unparsable header: %q", got)
+	}
+}
+
+type deadlineModule struct{ got map[string]time.Duration }
+
+func (m deadlineModule) Routes(v1 *gin.RouterGroup) {
+	record := func(c *gin.Context) {
+		if d, ok := c.Request.Context().Deadline(); ok {
+			m.got[c.FullPath()] = time.Until(d)
+		}
+		c.Status(http.StatusOK)
+	}
+	v1.GET("/me/export", record)
+	v1.GET("/me", record)
+}
+
+func TestRouter_ExportRouteGetsLongDeadline(t *testing.T) {
+	m := deadlineModule{got: map[string]time.Duration{}}
+	r := NewRouterWith(logger.New("error", quietLogger()), Options{}, handler.NewHealthHandler(okProbe, okProbe), m)
+	for _, p := range []string{"/api/v1/me/export", "/api/v1/me"} {
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, p, nil))
+	}
+	if d := m.got[ExportRoute]; d < 30*time.Second || d > 60*time.Second {
+		t.Fatalf("export deadline in %v, want about 60s", d)
+	}
+	if d := m.got["/api/v1/me"]; d <= 0 || d > 8*time.Second {
+		t.Fatalf("ordinary deadline in %v, want at most 8s", d)
 	}
 }

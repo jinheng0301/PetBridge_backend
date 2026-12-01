@@ -46,7 +46,7 @@ func TestOpenAPI_RoutesMatchDocument(t *testing.T) {
 	r := NewRouter(logger.New("error", &strings.Builder{}), handler.NewHealthHandler(probe, probe),
 		handler.NewAuthHandler(nil, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{}).
 			WithLoginLimit(limit),
-		handler.NewUserHandler(nil, authn).WithDeletion(nil, authn),
+		handler.NewUserHandler(nil, authn).WithDeletion(nil, authn).WithExport(service.NewExportService(nil, nil, time.Now), nil, time.Minute),
 		handler.NewRoomHandler(nil, nil, authn).WithManage(nil),
 		handler.NewCodeHandler(nil, authn),
 		handler.NewConfigHandler(authn),
