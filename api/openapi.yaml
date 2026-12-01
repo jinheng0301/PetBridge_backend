@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PetBridge API
-  version: 0.10.0
+  version: 0.10.1
   description: >
     B3: health probes, authentication (dev login, Apple/Google stubs, refresh, logout),
     onboarding, joining a room by invite code, listing my codes and my rooms, and room management
@@ -202,7 +202,8 @@ paths:
         removed at once, and the caller's roommates are told. Logging in again within the grace period
         lets the user restore the account (POST /me/restore); after it the account leaves every room,
         its own room is dissolved and closed, and the profile is erased. A repeat returns the same
-        delete_after. Clear all local data and go back to the login page afterwards.
+        delete_after. Clear all local data and go back to the login page afterwards. DELETE /me and
+        POST /me/restore together are limited to 5 an hour per user (429 RATE_LIMITED, no reason).
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -216,6 +217,7 @@ paths:
                   data: { $ref: '#/components/schemas/DeletionState' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/Busy' }
   /api/v1/me/restore:
@@ -227,7 +229,8 @@ paths:
         Ends the grace period; rooms, seats, energy and decorations are as they were. Idempotent on an
         active account. After delete_after it is too late: 403 ACCOUNT_DISABLED (the account is
         finished on the spot; logging in again creates a new account). Register the device again
-        (PUT /devices/current) afterwards.
+        (PUT /devices/current) afterwards. Shares DELETE /me's limit of 5 an hour per user (429
+        RATE_LIMITED, no reason).
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -241,6 +244,7 @@ paths:
                   data: { $ref: '#/components/schemas/Profile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/Busy' }
   /api/v1/me/export:
@@ -253,7 +257,8 @@ paths:
         blocks, reports, devices, letters sent (also those in rooms left and those taken down by
         moderation, marked removed) and letters received as the app shows them (rooms the user still
         sits in only). Not wrapped in data. Works during the deletion grace period. 3 per user per
-        hour (429 RATE_LIMITED, details.reason = export_hourly). The file is streamed: if it fails part
+        hour (429 RATE_LIMITED, details.reason = export_hourly). At most 3 exports run at once across
+        the service; beyond that 503 NOT_READY at once, which does not count toward the hourly limit. The file is streamed: if it fails part
         way the connection is cut: a transfer error, or a body that does not parse as one JSON value,
         means the export is incomplete and the client must retry (the last character proves nothing).
       security: [{ bearerAuth: [] }]
@@ -849,7 +854,8 @@ paths:
         so logout can stop pushes to this device. push_token null (or empty) means this device takes no
         pushes, e.g. the user turned notifications off. A locale outside ja, ko, zh-Hant, zh-Hans and en is
         stored as null. Another account's registration of the same installation, and any other row holding
-        the same token, are removed. Limited to 10 a minute per user.
+        the same token, are removed. Limited to 10 a minute per user. An account keeps at most 10
+        installations: registering another removes the least recently updated ones.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
