@@ -52,6 +52,41 @@ tasks:
     cmds:
       - go run ./cmd/tools/modctl {{.CLI_ARGS}}
 
+  backup:
+    desc: "Back up a database into backups/, e.g. task backup -- -Database petbridge -Keep 7"
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 {{.CLI_ARGS}}
+
+  restore-drill:
+    desc: "Restore the newest backup into petbridge_restore and compare it with its source"
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-drill.ps1 {{.CLI_ARGS}}
+
+  drill-redis:
+    desc: "Failure drill: stop Redis and check the fallbacks (API on petbridge_drill, AI_PROVIDER=fake)"
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/drill-redis.ps1
+
+  drill-db:
+    desc: "Failure drill: stop PostgreSQL and check fast 503s and recovery (administrator PowerShell)"
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/drill-db.ps1
+
+  drill-kill:
+    desc: "Failure drill: kill and restart a process, e.g. task drill-kill -- -Process worker-b8a -Exe tmp/worker-b8a.exe"
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/drill-kill.ps1 {{.CLI_ARGS}}
+
+  drill-budget:
+    desc: "Failure drill: push today's AI cost past the budget and check polish, then translation, stop"
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/drill-budget.ps1
+
+  loadgen:
+    desc: "Load test against an API on a *_load database, e.g. task loadgen -- ws -users 1000 -hold 5m"
+    cmds:
+      - go run ./cmd/tools/loadgen {{.CLI_ARGS}}
+
   test:
     desc: Unit tests (no external services)
     cmds:

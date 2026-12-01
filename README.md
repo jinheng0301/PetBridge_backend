@@ -31,6 +31,12 @@ Redis 不是系统服务，**重启电脑后需要重新执行 `task up`**。
 | `task lint` | `go vet` |
 | `task down` | 停掉 Redis |
 | `task modctl -- whois <哈希>` | 由日志里的 `user_id` 哈希反查用户 |
+| `task modctl -- find-email <邮箱>` / `delete <user_id>` | 处理网页删除申请：按登录邮箱找账号、替他发起删除（流程见 `docs/ops/runbook.md` 第 4 节） |
+| `task backup` / `task restore-drill` | 备份开发库到 `backups/`；把最新备份恢复到 `petbridge_restore` 并逐表核对 |
+| `task drill-redis` / `drill-db` / `drill-budget` | 本机故障演练（api 要用 `petbridge_drill` 库与假 AI，见运维手册第 3 节） |
+| `task loadgen -- ws …` | 压测工具，只写名字以 `_load` 结尾的库（见运维手册第 7 节） |
+
+出事时先看 `docs/ops/runbook.md`（运维手册），演练记录在 `docs/ops/drills/`。
 
 ## 推送与真机联调（B7a）
 
@@ -47,6 +53,7 @@ Redis 不是系统服务，**重启电脑后需要重新执行 `task up`**。
 - `TRUSTED_PROXIES`：反向代理的 IP 或 CIDR，直接对外写 `none`。漏填拒绝启动。
 - `DATABASE_URL` 用 `postgres://…?sslmode=verify-full`；`REDIS_URL` 用 `rediss://`，只有内网明文时才设 `REDIS_ALLOW_PLAINTEXT=true`。
 - `API_METRICS_ADDR`、`WORKER_METRICS_ADDR`：Prometheus 指标端口，**不要对公网开放**，空为关闭。
+- `SENTRY_DSN`：错误上报，空为关闭；`SENTRY_ENVIRONMENT` 默认取 `APP_ENV`。`SUPPORT_EMAIL`：网页删除入口 `/account/delete` 上显示的运营邮箱。
 - CI 用 `govulncheck` 扫描已知漏洞，扫出即失败。Go 不低于 1.26.11（`go.mod`），本机较旧的 Go 会自动下载该版本。
 
 ## 探活
