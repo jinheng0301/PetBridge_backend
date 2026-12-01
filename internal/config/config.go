@@ -63,6 +63,7 @@ type Config struct {
 	FCMCredentialsFile      string   // FCM_CREDENTIALS_FILE: service-account JSON; empty = pushes are only logged
 	FCMEndpoint             string   // FCM_ENDPOINT: FCM API host; tests point it at a fake server
 	MinAppVersion           string   // sent in the WebSocket hello as min_app_version
+	SupportEmail            string   // shown on GET /account/delete; empty shows a notice (B8a)
 	TrustedProxies          []string // IPs or CIDRs whose X-Forwarded-For is believed; empty trusts none
 	RedisAllowPlaintext     bool     // REDIS_ALLOW_PLAINTEXT: accept redis:// outside local (private network)
 	APIMetricsAddr          string   // API_METRICS_ADDR: private metrics listener; empty = off
@@ -135,6 +136,10 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	c.AppHost = get("APP_HOST", defHost)
 	oneOf("LOG_LEVEL", c.LogLevel, "debug", "info", "warn", "error")
+	c.SupportEmail = strings.TrimSpace(get("SUPPORT_EMAIL", ""))
+	if c.SupportEmail != "" && (!strings.Contains(c.SupportEmail, "@") || strings.ContainsAny(c.SupportEmail, " <>\"")) {
+		add("SUPPORT_EMAIL must be an email address")
+	}
 	oneOf("AI_PROVIDER", c.AIProvider, "fake", "live")
 
 	port, err := strconv.Atoi(get("APP_PORT", "8080"))

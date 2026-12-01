@@ -21,7 +21,9 @@ const usage = `usage:
   modctl reports dismiss <id> [-note N]
   modctl ban <user_id>
   modctl unban <user_id>
-  modctl whois <logged user_id>`
+  modctl whois <logged user_id>
+  modctl find-email <email>
+  modctl delete <user_id>`
 
 func usageErr(msg string) error {
 	if msg == "" {
@@ -34,6 +36,12 @@ func usageErr(msg string) error {
 // hash the logs use for user ids.
 func Run(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer, now func() time.Time,
 	hashID func(string) string) error {
+	return RunWith(ctx, pool, args, out, now, hashID, Deps{})
+}
+
+// RunWith is Run with what find-email and delete need.
+func RunWith(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer, now func() time.Time,
+	hashID func(string) string, deps Deps) error {
 	if len(args) == 0 {
 		return usageErr("")
 	}
@@ -55,6 +63,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer, 
 		return setBan(ctx, pool, false, rest, out, now)
 	case "whois":
 		return whois(ctx, pool, rest, out, hashID)
+	case "find-email":
+		return findEmail(ctx, pool, rest, out, deps)
+	case "delete":
+		return deleteUser(ctx, rest, out, deps)
 	}
 	return usageErr("unknown command " + args[0])
 }

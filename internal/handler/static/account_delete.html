@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PetBridge — Delete your account</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans CJK JP", sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #222; }
+  h1 { font-size: 1.4rem; }
+  details { border: 1px solid #ddd; border-radius: .5rem; padding: .5rem 1rem; margin: .75rem 0; }
+  summary { font-weight: 600; cursor: pointer; }
+  .mail { font-weight: 600; }
+  .missing { color: #a00; }
+</style>
+</head>
+<body>
+<h1>PetBridge</h1>
+
+<details lang="ja" data-lang="ja">
+<summary>アカウントの削除</summary>
+<ol>
+<li><b>アプリから削除する：</b>設定 → アカウントを削除。3日間の取り消し期間があり、その間にログインすれば取り消せます。</li>
+<li><b>アプリを削除済みの場合：</b>PetBridge にログインしていた Google アカウントのメールアドレスから {{MAIL}} 宛てに、件名「アカウント削除」でメールを送ってください。確認の返信をお送りし、ご確認後に削除を開始します。ほかのアドレスからのご依頼はお受けできません。</li>
+<li><b>削除されるもの：</b>3日後にすべての部屋から退出し、ご自身の部屋は解散され、ニックネームなどのプロフィールはすぐに消去されます。送った手紙は送信から30日で削除され、それまでは「退会したユーザー」と表示されます。未処理の通報に関わる記録は、処理が終わるまで保管されます。</li>
+</ol>
+</details>
+
+<details lang="ko" data-lang="ko">
+<summary>계정 삭제</summary>
+<ol>
+<li><b>앱에서 삭제:</b> 설정 → 계정 삭제. 3일의 취소 기간이 있으며, 그 사이에 로그인하면 취소할 수 있습니다.</li>
+<li><b>앱을 이미 삭제했다면:</b> PetBridge에 로그인했던 Google 계정의 이메일 주소로 {{MAIL}} 에 제목 "계정 삭제"로 메일을 보내 주세요. 확인 답장을 드리고, 확인되면 삭제를 시작합니다. 다른 주소에서 보낸 요청은 처리할 수 없습니다.</li>
+<li><b>삭제되는 내용:</b> 3일 후 모든 방에서 나가고, 본인의 방은 해산되며, 닉네임 등 프로필은 즉시 지워집니다. 보낸 편지는 30일 후 삭제되며 그때까지 "탈퇴한 사용자"로 표시됩니다. 처리되지 않은 신고와 관련된 기록은 처리가 끝날 때까지 보관됩니다.</li>
+</ol>
+</details>
+
+<details lang="zh-Hant" data-lang="zh-hant">
+<summary>刪除帳號</summary>
+<ol>
+<li><b>在 App 內刪除：</b>設定 → 刪除帳號。有 3 天的反悔期，期間再次登入即可取消。</li>
+<li><b>已經移除 App：</b>請用登入 PetBridge 的那個 Google 帳號的電子郵件，寄信到 {{MAIL}}，主旨寫「刪除帳號」。我們會回信確認，確認後才開始刪除。其他信箱寄來的申請恕不受理。</li>
+<li><b>會刪除什麼：</b>3 天後離開所有小屋，自己的小屋解散，暱稱等個人資料立即抹除。寄出的信在寄出 30 天後刪除，在那之前顯示為「已註銷用戶」。尚未處理的檢舉相關紀錄會保留到處理完畢。</li>
+</ol>
+</details>
+
+<details lang="zh-Hans" data-lang="zh-hans">
+<summary>删除账号</summary>
+<ol>
+<li><b>在 App 内删除：</b>设置 → 删除账号。有 3 天的反悔期，期间再次登录即可撤销。</li>
+<li><b>已经卸载 App：</b>请用登录 PetBridge 的那个 Google 账号的邮箱，发邮件到 {{MAIL}}，主题写“删除账号”。我们会回信确认，确认后才开始删除。其他邮箱发来的申请不予受理。</li>
+<li><b>会删除什么：</b>3 天后离开所有小屋，自己的小屋解散，昵称等个人资料立即抹掉。寄出的信在寄出 30 天后删除，在那之前显示为“已注销用户”。尚未处理的举报相关记录会保留到处理完毕。</li>
+</ol>
+</details>
+
+<details lang="en" data-lang="en">
+<summary>Delete your account</summary>
+<ol>
+<li><b>In the app:</b> Settings → Delete account. You have 3 days to change your mind: sign in again within them to cancel.</li>
+<li><b>App already removed:</b> email {{MAIL}} from the address of the Google account you signed in to PetBridge with, subject “Delete account”. We reply to confirm and start the deletion once you do. Requests from any other address cannot be accepted.</li>
+<li><b>What is deleted:</b> after 3 days you leave every room, your own room is dissolved, and your nickname and profile are erased at once. Letters you sent are deleted 30 days after sending and show as “deleted user” until then. Records tied to an open report are kept until it is handled.</li>
+</ol>
+</details>
+
+<script>
+  (function () {
+    var langs = (navigator.languages || [navigator.language || "en"]).map(function (l) { return l.toLowerCase(); });
+    function pick(l) {
+      if (l.indexOf("zh") === 0) return /hant|tw|hk|mo/.test(l) ? "zh-hant" : "zh-hans";
+      return l.slice(0, 2);
+    }
+    var all = document.querySelectorAll("details[data-lang]");
+    for (var i = 0; i < langs.length; i++) {
+      var want = pick(langs[i]);
+      for (var j = 0; j < all.length; j++) {
+        if (all[j].getAttribute("data-lang") === want) { all[j].open = true; return; }
+      }
+    }
+    document.querySelector('details[data-lang="en"]').open = true;
+  })();
+</script>
+</body>
+</html>

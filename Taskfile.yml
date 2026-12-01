@@ -48,7 +48,7 @@ tasks:
       - go run ./cmd/tools/polisheval {{.CLI_ARGS}}
 
   modctl:
-    desc: "Moderation CLI, e.g. task modctl -- flags | reports | ban <user_id>"
+    desc: "Moderation CLI, e.g. task modctl -- flags | reports | ban <user_id> | find-email <email> | delete <user_id>"
     cmds:
       - go run ./cmd/tools/modctl {{.CLI_ARGS}}
 

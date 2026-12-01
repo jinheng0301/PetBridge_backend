@@ -245,6 +245,9 @@ func main() {
 			middleware.RateLimitUser(counter, "widget", 30, time.Minute)),
 		handler.NewDeviceHandler(service.NewDeviceService(devices, time.Now), authn,
 			middleware.RateLimitUser(counter, "device", 10, time.Minute)))
+	// The page app stores link to; outside /api/v1, so it is limited per IP here (B8a spec 5.2).
+	router.GET("/account/delete", middleware.RateLimitIP(counter, "page", 60, time.Minute),
+		handler.NewAccountPageHandler(cfg.SupportEmail).Serve)
 
 	log.Info("starting api", "app_env", cfg.AppEnv, "port", cfg.AppPort)
 	if err := server.Run(ctx, net.JoinHostPort(cfg.AppHost, strconv.Itoa(cfg.AppPort)), router, log, func() { wsHandler.Shutdown(5 * time.Second) }); err != nil {
