@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,7 +17,9 @@ import (
 	"github.com/jinheng0301/petbridge/internal/bootstrap"
 	"github.com/jinheng0301/petbridge/internal/config"
 	"github.com/jinheng0301/petbridge/internal/platform/aistore"
+	"github.com/jinheng0301/petbridge/internal/platform/buildinfo"
 	"github.com/jinheng0301/petbridge/internal/platform/db"
+	"github.com/jinheng0301/petbridge/internal/platform/errreport"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
 	"github.com/jinheng0301/petbridge/internal/platform/logid"
 	"github.com/jinheng0301/petbridge/internal/platform/metrics"
@@ -46,7 +49,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	log := logger.NewHashed(cfg.LogLevel, os.Stdout, logid.New(cfg.JWTSigningKey))
+	// ERROR logs and recovered panics also go to Sentry when SENTRY_DSN is set (B8a spec 5.5).
+	release := buildinfo.Revision()
+	stopReports, err := errreport.Init(cfg.SentryDSN, cfg.SentryEnvironment, release, nil)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "invalid SENTRY_DSN:", err)
+		os.Exit(1)
+	}
+	defer stopReports()
+	hashID := logid.New(cfg.JWTSigningKey)
+	log := slog.New(errreport.Handler(logger.NewHashed(cfg.LogLevel, os.Stdout, hashID).Handler(), hashID))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -186,7 +198,7 @@ func main() {
 		log.Error("worker failed to start", "error", err.Error())
 		os.Exit(1)
 	}
-	log.Info("worker consuming", "app_env", cfg.AppEnv, "concurrency", cfg.WorkerConcurrency)
+	log.Info("worker consuming", "app_env", cfg.AppEnv, "concurrency", cfg.WorkerConcurrency, "release", release, "error_reports", errreport.Enabled())
 	<-ctx.Done()
 	log.Info("worker shutting down")
 	srv.Shutdown() // waits for running tasks

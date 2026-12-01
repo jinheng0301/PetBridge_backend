@@ -64,6 +64,8 @@ type Config struct {
 	FCMEndpoint             string   // FCM_ENDPOINT: FCM API host; tests point it at a fake server
 	MinAppVersion           string   // sent in the WebSocket hello as min_app_version
 	SupportEmail            string   // shown on GET /account/delete; empty shows a notice (B8a)
+	SentryDSN               string   // empty turns error reporting off (B8a)
+	SentryEnvironment       string   // defaults to APP_ENV
 	TrustedProxies          []string // IPs or CIDRs whose X-Forwarded-For is believed; empty trusts none
 	RedisAllowPlaintext     bool     // REDIS_ALLOW_PLAINTEXT: accept redis:// outside local (private network)
 	APIMetricsAddr          string   // API_METRICS_ADDR: private metrics listener; empty = off
@@ -140,6 +142,13 @@ func Load(getenv func(string) string) (*Config, error) {
 	if c.SupportEmail != "" && (!strings.Contains(c.SupportEmail, "@") || strings.ContainsAny(c.SupportEmail, " <>\"")) {
 		add("SUPPORT_EMAIL must be an email address")
 	}
+	c.SentryDSN = strings.TrimSpace(get("SENTRY_DSN", ""))
+	if c.SentryDSN != "" {
+		if u, err := url.Parse(c.SentryDSN); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User == nil {
+			add("SENTRY_DSN must be a Sentry DSN (https://key@host/project)")
+		}
+	}
+	c.SentryEnvironment = get("SENTRY_ENVIRONMENT", c.AppEnv)
 	oneOf("AI_PROVIDER", c.AIProvider, "fake", "live")
 
 	port, err := strconv.Atoi(get("APP_PORT", "8080"))

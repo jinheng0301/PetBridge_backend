@@ -18,8 +18,10 @@ import (
 	"github.com/jinheng0301/petbridge/internal/handler"
 	"github.com/jinheng0301/petbridge/internal/middleware"
 	"github.com/jinheng0301/petbridge/internal/platform/aistore"
+	"github.com/jinheng0301/petbridge/internal/platform/buildinfo"
 	"github.com/jinheng0301/petbridge/internal/platform/db"
 	"github.com/jinheng0301/petbridge/internal/platform/emailhash"
+	"github.com/jinheng0301/petbridge/internal/platform/errreport"
 	"github.com/jinheng0301/petbridge/internal/platform/logger"
 	"github.com/jinheng0301/petbridge/internal/platform/logid"
 	"github.com/jinheng0301/petbridge/internal/platform/metrics"
@@ -52,7 +54,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	log := logger.NewHashed(cfg.LogLevel, os.Stdout, logid.New(cfg.JWTSigningKey))
+	// ERROR logs and recovered panics also go to Sentry when SENTRY_DSN is set (B8a spec 5.5).
+	release := buildinfo.Revision()
+	stopReports, err := errreport.Init(cfg.SentryDSN, cfg.SentryEnvironment, release, nil)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "invalid SENTRY_DSN:", err)
+		os.Exit(1)
+	}
+	defer stopReports()
+	hashID := logid.New(cfg.JWTSigningKey)
+	log := slog.New(errreport.Handler(logger.NewHashed(cfg.LogLevel, os.Stdout, hashID).Handler(), hashID))
 	slog.SetDefault(log) // services that log through slog.Default() carry the configured handler
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -249,7 +260,7 @@ func main() {
 	router.GET("/account/delete", middleware.RateLimitIP(counter, "page", 60, time.Minute),
 		handler.NewAccountPageHandler(cfg.SupportEmail).Serve)
 
-	log.Info("starting api", "app_env", cfg.AppEnv, "port", cfg.AppPort)
+	log.Info("starting api", "app_env", cfg.AppEnv, "port", cfg.AppPort, "release", release, "error_reports", errreport.Enabled())
 	if err := server.Run(ctx, net.JoinHostPort(cfg.AppHost, strconv.Itoa(cfg.AppPort)), router, log, func() { wsHandler.Shutdown(5 * time.Second) }); err != nil {
 		log.Error("server stopped", "error", err.Error())
 		os.Exit(1)
