@@ -188,3 +188,53 @@ func TestOwnerOfHash(t *testing.T) {
 		t.Fatalf("unknown: %v", err)
 	}
 }
+
+// Past MaxDevicesPerUser the least recently updated rows go; the one just
+// registered always stays, and other users are untouched.
+func TestRegisterDevice_KeepsNewestPerUser(t *testing.T) {
+	p := dbtest.Reset(t)
+	r := repository.NewDeviceRepo(p)
+	u, other := mkUser(t, p), mkUser(t, p)
+	t0 := time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)
+	if err := r.Register(bg, other, reg("o1", str("ot1")), t0); err != nil {
+		t.Fatal(err)
+	}
+	n := repository.MaxDevicesPerUser + 3
+	for i := 0; i < n; i++ {
+		install := "i" + string(rune('a'+i))
+		if err := r.Register(bg, u, reg(install, str("t"+install)), t0.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A registration with an older clock than the rest still keeps itself.
+	if err := r.Register(bg, u, reg("late", str("tlate")), t0.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	rows, err := p.Query(bg, `select install_id from devices where user_id=$1 order by updated_at desc`, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var s string
+		rows.Scan(&s)
+		kept = append(kept, s)
+	}
+	if len(kept) != repository.MaxDevicesPerUser {
+		t.Fatalf("kept %d: %v", len(kept), kept)
+	}
+	want := map[string]bool{"late": true}
+	for i := n - repository.MaxDevicesPerUser + 1; i < n; i++ {
+		want["i"+string(rune('a'+i))] = true
+	}
+	for _, k := range kept {
+		if !want[k] {
+			t.Fatalf("kept %v, want the newest %d plus late", kept, repository.MaxDevicesPerUser-1)
+		}
+	}
+	var others int
+	p.QueryRow(bg, `select count(*) from devices where user_id=$1`, other).Scan(&others)
+	if others != 1 {
+		t.Fatalf("other user rows %d", others)
+	}
+}

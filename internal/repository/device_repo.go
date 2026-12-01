@@ -10,6 +10,12 @@ import (
 	"github.com/jinheng0301/petbridge/internal/model"
 )
 
+// MaxDevicesPerUser is how many installations one account keeps. Registering
+// another drops the least recently updated ones: install ids are chosen by
+// the client, and the worker sends to every device in turn, so one account
+// must not grow a long list.
+const MaxDevicesPerUser = 10
+
 // DeviceRepo stores the installations that receive pushes (B7a spec 5).
 type DeviceRepo struct{ pool *pgxpool.Pool }
 
@@ -17,7 +23,8 @@ func NewDeviceRepo(pool *pgxpool.Pool) *DeviceRepo { return &DeviceRepo{pool: po
 
 // Register records d for userID in one transaction (a savepoint inside an
 // outer one): another account's row for the same installation goes, the
-// token leaves every other row, then (user, install) is upserted.
+// token leaves every other row, then (user, install) is upserted and the
+// user's rows beyond MaxDevicesPerUser, oldest first, are deleted.
 func (r *DeviceRepo) Register(ctx context.Context, userID string, d model.DeviceRegistration, now time.Time) error {
 	fn := func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `delete from devices where user_id <> $1 and install_id = $2`, userID, d.InstallID); err != nil {
@@ -35,6 +42,12 @@ func (r *DeviceRepo) Register(ctx context.Context, userID string, d model.Device
 				locale = excluded.locale, widget_installed = excluded.widget_installed,
 				last_seen_at = excluded.last_seen_at, updated_at = excluded.updated_at`,
 			userID, d.InstallID, d.Platform, d.PushToken, d.Locale, d.WidgetInstalled, now)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `delete from devices where id in (
+			select id from devices where user_id = $1 and install_id <> $2
+			order by updated_at desc, id desc offset $3)`, userID, d.InstallID, MaxDevicesPerUser-1)
 		return err
 	}
 	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
