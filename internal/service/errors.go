@@ -4,6 +4,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -18,11 +19,16 @@ var (
 
 	ErrOnboardingRequired = errors.New("onboarding required")
 	ErrCodeInvalid        = errors.New("invite code invalid")
-	ErrCodeNotFound       = errors.New("invite code not found") // not the caller's, or no such code
-	ErrRoomFull           = errors.New("room full")
-	ErrRoomLimit          = errors.New("room limit reached")
-	ErrAgeRestricted      = errors.New("age restricted")
-	ErrRoomNotFound       = errors.New("room not found")
+	// ErrCodeTaken is ErrCodeInvalid for a real code someone else used first,
+	// or one voided when its room filled or was dissolved: the caller lost a race, not a guess,
+	// so it does not count toward the wrong-code limits. The client sees
+	// CODE_INVALID as for any other invalid code.
+	ErrCodeTaken     = fmt.Errorf("%w: taken", ErrCodeInvalid)
+	ErrCodeNotFound  = errors.New("invite code not found") // not the caller's, or no such code
+	ErrRoomFull      = errors.New("room full")
+	ErrRoomLimit     = errors.New("room limit reached")
+	ErrAgeRestricted = errors.New("age restricted")
+	ErrRoomNotFound  = errors.New("room not found")
 
 	ErrNotRoomOwner      = errors.New("not the room owner")
 	ErrOwnerCannotLeave  = errors.New("owner cannot leave own room")

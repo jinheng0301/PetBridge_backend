@@ -130,39 +130,40 @@ func TestJoin_InvalidCases(t *testing.T) {
 	cases := []struct {
 		name  string
 		setup func(t *testing.T, e *joinEnv, a, b string) (joiner, code string)
+		taken bool // a lost race (ErrCodeTaken): not counted as a wrong guess
 	}{
-		{"unknown code", func(t *testing.T, e *joinEnv, a, b string) (string, string) { return b, "ZZZZ2345" }},
-		{"malformed code", func(t *testing.T, e *joinEnv, a, b string) (string, string) { return b, "ABC" }},
-		{"own code", func(t *testing.T, e *joinEnv, a, b string) (string, string) { return a, e.signupCode(t, a) }},
+		{"unknown code", func(t *testing.T, e *joinEnv, a, b string) (string, string) { return b, "ZZZZ2345" }, false},
+		{"malformed code", func(t *testing.T, e *joinEnv, a, b string) (string, string) { return b, "ABC" }, false},
+		{"own code", func(t *testing.T, e *joinEnv, a, b string) (string, string) { return a, e.signupCode(t, a) }, false},
 		{"used by someone else", func(t *testing.T, e *joinEnv, a, b string) (string, string) {
 			c := e.user(t, "c@local", "18_plus")
 			code := e.signupCode(t, a)
 			e.mustJoin(t, c, code)
 			return b, code
-		}},
+		}, true},
 		{"void", func(t *testing.T, e *joinEnv, a, b string) (string, string) {
 			code := e.signupCode(t, a)
 			e.exec(t, `update invite_codes set status='void' where code=$1`, code)
 			return b, code
-		}},
+		}, true},
 		{"status expired", func(t *testing.T, e *joinEnv, a, b string) (string, string) {
 			code := e.signupCode(t, a)
 			e.exec(t, `update invite_codes set status='expired' where code=$1`, code)
 			return b, code
-		}},
+		}, false},
 		{"expires_at == now", func(t *testing.T, e *joinEnv, a, b string) (string, string) {
 			code := e.signupCode(t, a)
 			e.exec(t, `update invite_codes set expires_at=$2 where code=$1`, code, e.now)
 			return b, code
-		}},
+		}, false},
 		{"banned", func(t *testing.T, e *joinEnv, a, b string) (string, string) {
 			e.exec(t, `insert into room_bans(room_id, user_id, banned_by) values($1,$2,$3)`, e.roomOf(t, a), b, a)
 			return b, e.signupCode(t, a)
-		}},
+		}, false},
 		{"closed room", func(t *testing.T, e *joinEnv, a, b string) (string, string) {
 			e.exec(t, `update rooms set status='closed' where id=$1`, e.roomOf(t, a))
 			return b, e.signupCode(t, a)
-		}},
+		}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -177,7 +178,14 @@ func TestJoin_InvalidCases(t *testing.T) {
 			if !errors.Is(err, ErrCodeInvalid) {
 				t.Fatalf("err = %v, want ErrCodeInvalid", err)
 			}
-			if f, s := e.guard.counts(); f != f0+1 || s != s0 {
+			want := f0 + 1
+			if c.taken {
+				want = f0
+			}
+			if errors.Is(err, ErrCodeTaken) != c.taken {
+				t.Fatalf("err = %v, taken = %v", err, c.taken)
+			}
+			if f, s := e.guard.counts(); f != want || s != s0 {
 				t.Fatalf("failures %d->%d successes %d->%d", f0, f, s0, s)
 			}
 			if len(e.pub.all()) != events0 {
@@ -334,8 +342,8 @@ func TestJoin_RoomFull_VoidsRemainingCodes(t *testing.T) {
 	if _, err := e.join(u6, leftover); !errors.Is(err, ErrCodeInvalid) {
 		t.Fatalf("voided code: err = %v", err)
 	}
-	if f, _ := e.guard.counts(); f != 1 {
-		t.Fatalf("failures=%d, want 1", f)
+	if f, _ := e.guard.counts(); f != 0 {
+		t.Fatalf("failures=%d, want 0 (a voided code is a lost race)", f)
 	}
 
 	// A room that is at capacity while its code is still unused: ROOM_FULL, not a failure.
@@ -345,7 +353,7 @@ func TestJoin_RoomFull_VoidsRemainingCodes(t *testing.T) {
 	if _, err := e.join(u6, dCode); !errors.Is(err, ErrRoomFull) {
 		t.Fatalf("err = %v, want ErrRoomFull", err)
 	}
-	if f, _ := e.guard.counts(); f != 1 {
+	if f, _ := e.guard.counts(); f != 0 {
 		t.Fatalf("ROOM_FULL counted as failure: %d", f)
 	}
 	if e.codeStatus(t, dCode) != "unused" {
@@ -704,4 +712,59 @@ func TestJoin_PendingOwnerRoomRejected(t *testing.T) {
 	}
 	e.exec(t, `update users set status='active', delete_after=null where id=$1`, owner)
 	e.mustJoin(t, joiner, code)
+}
+
+// A code someone else used first, or one voided when its room filled, is a
+// lost race, not a guess: CODE_INVALID to the client, but no wrong-code count.
+// Unknown and expired codes still count.
+func TestJoin_TakenCodeIsNotAWrongGuess(t *testing.T) {
+	e := newJoinEnv(t)
+	a := e.user(t, "a@local", "18_plus")
+	b := e.user(t, "b@local", "18_plus")
+	c := e.user(t, "c@local", "18_plus")
+	used := e.signupCode(t, a)
+	e.mustJoin(t, b, used)
+	void := e.extraCode(t, a)
+	e.exec(t, `update invite_codes set status='void' where code=$1`, void)
+	expired := e.extraCode(t, a)
+	e.exec(t, `update invite_codes set expires_at=$2 where code=$1`, expired, e.now.Add(-time.Minute))
+	f0, _ := e.guard.counts()
+
+	for _, code := range []string{used, void} {
+		_, err := e.join(c, code)
+		if !errors.Is(err, ErrCodeTaken) || !errors.Is(err, ErrCodeInvalid) {
+			t.Fatalf("%s: err = %v, want ErrCodeTaken (an ErrCodeInvalid)", code, err)
+		}
+	}
+	if f, _ := e.guard.counts(); f != f0 {
+		t.Fatalf("taken codes recorded %d failures, want 0", f-f0)
+	}
+	for _, code := range []string{"ZZZZ2345", expired} {
+		_, err := e.join(c, code)
+		if !errors.Is(err, ErrCodeInvalid) || errors.Is(err, ErrCodeTaken) {
+			t.Fatalf("%s: err = %v, want plain ErrCodeInvalid", code, err)
+		}
+	}
+	if f, _ := e.guard.counts(); f != f0+2 {
+		t.Fatalf("unknown and expired codes recorded %d failures, want 2", f-f0)
+	}
+}
+
+// With the real limiter, losing the race for one code many times never cools
+// the user down.
+func TestJoin_TakenCodeNeverCoolsDown(t *testing.T) {
+	e := newJoinEnv(t)
+	clk := func() time.Time { return e.now }
+	e.svc.guard = ratelimit.NewJoinGuard(ratelimit.NewMemory(clk))
+	a := e.user(t, "a@local", "18_plus")
+	b := e.user(t, "b@local", "18_plus")
+	c := e.user(t, "c@local", "18_plus")
+	used := e.signupCode(t, a)
+	e.mustJoin(t, b, used)
+	for i := 0; i < 8; i++ {
+		if _, err := e.join(c, used); !errors.Is(err, ErrCodeTaken) {
+			t.Fatalf("try %d: err = %v", i+1, err)
+		}
+	}
+	e.mustJoin(t, c, e.extraCode(t, a))
 }

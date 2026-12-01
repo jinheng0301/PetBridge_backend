@@ -80,6 +80,8 @@ func joinResult(err error) string {
 	switch {
 	case err == nil:
 		return "ok"
+	case errors.Is(err, service.ErrCodeTaken):
+		return "taken"
 	case errors.Is(err, service.ErrCodeInvalid):
 		return "invalid"
 	case errors.As(err, &cooldown):

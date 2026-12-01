@@ -109,7 +109,8 @@ func (s *JoinService) Join(ctx context.Context, userID, ip, rawCode string) (mod
 	})
 	post := context.WithoutCancel(ctx)
 	if err != nil {
-		if errors.Is(err, ErrCodeInvalid) {
+		// A code someone else got first is not a wrong guess (ErrCodeTaken).
+		if errors.Is(err, ErrCodeInvalid) && !errors.Is(err, ErrCodeTaken) {
 			s.guard.RecordFailure(post, userID, ip)
 		}
 		return model.JoinResult{}, err
@@ -183,11 +184,13 @@ func (s *JoinService) joinTx(ctx context.Context, userID, code string, wellForme
 	case "unused":
 	case "used":
 		if c.UsedBy == nil || *c.UsedBy != userID {
-			return model.JoinResult{}, nil, false, ErrCodeInvalid
+			return model.JoinResult{}, nil, false, ErrCodeTaken // someone else was first
 		}
 		res, err := s.replay(ctx, userID, c)
 		return res, nil, err == nil, err
-	default: // expired, void
+	case "void":
+		return model.JoinResult{}, nil, false, ErrCodeTaken // voided when the room filled or was dissolved
+	default: // expired
 		return model.JoinResult{}, nil, false, ErrCodeInvalid
 	}
 
