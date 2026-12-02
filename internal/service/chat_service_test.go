@@ -487,6 +487,29 @@ func TestList_Visibility(t *testing.T) {
 	}
 }
 
+// A member who left or was kicked gets no more DMs from the room: the send
+// is refused and nothing is stored.
+func TestSend_DMToLeftMemberRefused(t *testing.T) {
+	for _, reason := range []string{"left", "kicked"} {
+		t.Run(reason, func(t *testing.T) {
+			e := newChatEnv(t, 2)
+			k := e.seat(t, "k@example.com", "ko", "18_plus", 2)
+			dm := SendInput{ClientMsgID: "d-" + reason, Kind: model.KindText, Text: "hi",
+				Scope: model.ScopeDM, ToUserID: k}
+			e.exec(t, `update room_members set left_at=now(), left_reason=$3 where room_id=$1 and user_id=$2`,
+				e.room, k, reason)
+			_, err := e.svc.Send(bg, e.owner, e.room, dm)
+			var ve *ValidationError
+			if !errors.As(err, &ve) || ve.Fields[0] != "to_user_id" {
+				t.Fatalf("err = %v", err)
+			}
+			if _, err := e.repo.FindByClientMsgID(bg, e.owner, dm.ClientMsgID); err == nil {
+				t.Fatal("message stored")
+			}
+		})
+	}
+}
+
 func TestList_LeftMemberNotFound(t *testing.T) {
 	e := newChatEnv(t, 2)
 	k := e.seat(t, "k@example.com", "ko", "18_plus", 2)
