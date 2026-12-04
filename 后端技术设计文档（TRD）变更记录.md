@@ -4,6 +4,18 @@
 
 ---
 
+## V1.24 变更说明
+
+消息语言识别与修改母语，设计见前端仓库 `docs/superpowers/specs/2026-12-03-message-language-detection-design.md`。对齐 PRD v1.19 与前端 TRD v1.24。
+
+**用户的决定**：① 不管用户实际打什么语言都要认出来，翻译成接收方母语（不是界面语言）。② 识别方法用“按文字种类判断 + 翻译时模型兜底”（不接外部识别库，同语言聊天继续不花钱）。③ 新增修改母语接口，30 天一次。④ 润色强度不改。
+
+**本文的改动**：版本格与表头；数据模型 `users` 加 `native_lang_changed_at`（迁移 0011）；7.4 源语言一段（`pkg/lang.Detect` 规则、翻译提示词、`PromptVersion t3`）；接口表 `PATCH /me`；错误码表 `NATIVE_LANG_COOLDOWN`；配置样例 `NATIVE_LANG_CHANGE_DAYS`；18.3 删去“修改母语”，原第 8 条改为第 7 条。
+
+**我替用户定的（可推翻）**：简繁对照表用 Windows 自带的 `LCMapStringEx` 生成（不下载 OpenCC 字表；生成器只能在 Windows 上跑，生成结果提交进仓库），两边都通用、Windows 却会转换的常用字（台、准、只、面、著等）用生成器里的手工清单排除，否则台湾用户互发“台北”也会被当成简体、白花翻译费；不超过 2 个拉丁词按发送者母语；混打时“拉丁词数 × 2 > 中日韩字数”算英语；`PATCH /me` 这次只开放 `native_lang`；同一语言不算一次修改；`POST /me/restore` 返回的资料不计算 `native_lang_next_change_at`（下次 `GET /me` 才有）；改母语不发 WS 事件，同屋的人下次拉小屋时看到新国旗。
+
+---
+
 ## V1.23 变更说明
 
 配合前端 F4b（前端 TRD v1.21）与 PRD v1.18；无迁移、无接口改动、无新错误码。

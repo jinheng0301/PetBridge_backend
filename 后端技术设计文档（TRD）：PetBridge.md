@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.23（草案，待自评审）<br>• v1.23 较 v1.22：前端 F4b 接上举报屏蔽、删号与撤销、share-card；18.3 演进路线新增两条：修改母语的接口、网页运营后台需要的管理员接口与管理员登录；无迁移、无接口改动；对齐 PRD v1.18 与前端 TRD v1.21。<br>• v1.22 较 v1.21：验证码是真的、只是被别人先用掉或已作废（满员、解散），返回的仍是 `CODE_INVALID`，但不再计入输错冷却与 IP 输错上限（抢输了不是猜错）；指标 `petbridge_join_total` 新增 `result="taken"`；对齐 PRD v1.17；无迁移、无新错误码，前端不用改。<br>• v1.21 较 v1.20：B8a 之后补一轮加固，把 B6c 的规则用到 B7a–B8a 的新接口：`DELETE /me` 与 `POST /me/restore` 每用户每小时合计 5 次；全站同时最多 3 个数据导出，满了立即 503；每个账号最多保留 10 台设备；worker 的日志同样哈希用户 id、送 Sentry；CI 加 gofmt 检查；本机竞态检测全量通过；无迁移、无新错误码；PRD 不变（仍对齐 v1.16）。<br>• v1.20 较 v1.19：B8 拆为 B8a（本机能做完的上线门槛，已完成）与 B8b（有服务器后、公开上线前）；B8a 落地：数据导出 `GET /me/export`（当场生成 JSON 文件、反悔期内也可用、每人每小时 3 次）、网页删除入口 `GET /account/delete` 与运营命令 `modctl find-email` / `modctl delete`（迁移 0010：`auth_identities.email_hash` 存经验证邮箱的哈希）、Sentry 接入（没配 DSN 不工作，只送白名单字段）、备份与恢复演练脚本、压测工具 `loadgen`（取代 k6）、本机故障演练与运维手册 `docs/ops/runbook.md`；对齐 PRD v1.16。<br>• v1.19 较 v1.18：B7b 合规落地：`DELETE /me` 进入 3 天反悔期（迁移 0009：`users.status` 新增 `pending_deletion`、新列 `delete_after`），期内只能看资料、撤销（`POST /me/restore`）、刷新与登出，其余返回 403 `ACCOUNT_PENDING_DELETION`；同屋收到“申请注销 / 回心转意”推送与 WS `member.leaving`，成员信息带 `leaving_at`；系统每天替期内账号打卡；满 3 天离开所有小屋、解散并关闭自己的小屋、抹掉资料与登录身份；消息与已复核的审核记录满 30 天整行删除，未处理举报指向的消息与未复核记录留到处理完；worker 每 5 分钟一轮清理；对齐 PRD v1.15。<br>• v1.18 较 v1.17：B7a 触达落地：设备登记 `PUT /devices/current`（迁移 0008，登出清这台设备的 token）、FCM HTTP v1 真推送（没配凭据只打日志）、推送规则（在线不推、同屋 5 分钟合并、夜间丢弃、每天 10 条、屏蔽过滤、打卡提醒）、Widget 静默刷新与 `GET /widget/snapshot`、`GET /codes/{code}/share-card`、新错误码 `CODE_NOT_FOUND`；B7 拆为 B7a / B7b，已读继续延后；对齐 PRD v1.14。<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
-| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.18》 |
-| 配套文档 | 《前端 TRD（Flutter）v1.21》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
+| 版本 | v1.24（草案，待自评审）<br>• v1.24 较 v1.23：消息语言识别（新包 `pkg/lang`，按文字种类判断 `src_lang`，翻译提示词把源语言当提示、`PromptVersion` 升为 `t3`）；新增 `PATCH /me` 修改母语（`NATIVE_LANG_CHANGE_DAYS` 默认 30 天，新错误码 409 `NATIVE_LANG_COOLDOWN`，`Profile` 新增 `native_lang_next_change_at`，迁移 0011）；18.3 删去“修改母语”；对齐 PRD v1.19 与前端 TRD v1.24。<br>• v1.23 较 v1.22：前端 F4b 接上举报屏蔽、删号与撤销、share-card；18.3 演进路线新增两条：修改母语的接口、网页运营后台需要的管理员接口与管理员登录；无迁移、无接口改动；对齐 PRD v1.18 与前端 TRD v1.21。<br>• v1.22 较 v1.21：验证码是真的、只是被别人先用掉或已作废（满员、解散），返回的仍是 `CODE_INVALID`，但不再计入输错冷却与 IP 输错上限（抢输了不是猜错）；指标 `petbridge_join_total` 新增 `result="taken"`；对齐 PRD v1.17；无迁移、无新错误码，前端不用改。<br>• v1.21 较 v1.20：B8a 之后补一轮加固，把 B6c 的规则用到 B7a–B8a 的新接口：`DELETE /me` 与 `POST /me/restore` 每用户每小时合计 5 次；全站同时最多 3 个数据导出，满了立即 503；每个账号最多保留 10 台设备；worker 的日志同样哈希用户 id、送 Sentry；CI 加 gofmt 检查；本机竞态检测全量通过；无迁移、无新错误码；PRD 不变（仍对齐 v1.16）。<br>• v1.20 较 v1.19：B8 拆为 B8a（本机能做完的上线门槛，已完成）与 B8b（有服务器后、公开上线前）；B8a 落地：数据导出 `GET /me/export`（当场生成 JSON 文件、反悔期内也可用、每人每小时 3 次）、网页删除入口 `GET /account/delete` 与运营命令 `modctl find-email` / `modctl delete`（迁移 0010：`auth_identities.email_hash` 存经验证邮箱的哈希）、Sentry 接入（没配 DSN 不工作，只送白名单字段）、备份与恢复演练脚本、压测工具 `loadgen`（取代 k6）、本机故障演练与运维手册 `docs/ops/runbook.md`；对齐 PRD v1.16。<br>• v1.19 较 v1.18：B7b 合规落地：`DELETE /me` 进入 3 天反悔期（迁移 0009：`users.status` 新增 `pending_deletion`、新列 `delete_after`），期内只能看资料、撤销（`POST /me/restore`）、刷新与登出，其余返回 403 `ACCOUNT_PENDING_DELETION`；同屋收到“申请注销 / 回心转意”推送与 WS `member.leaving`，成员信息带 `leaving_at`；系统每天替期内账号打卡；满 3 天离开所有小屋、解散并关闭自己的小屋、抹掉资料与登录身份；消息与已复核的审核记录满 30 天整行删除，未处理举报指向的消息与未复核记录留到处理完；worker 每 5 分钟一轮清理；对齐 PRD v1.15。<br>• v1.18 较 v1.17：B7a 触达落地：设备登记 `PUT /devices/current`（迁移 0008，登出清这台设备的 token）、FCM HTTP v1 真推送（没配凭据只打日志）、推送规则（在线不推、同屋 5 分钟合并、夜间丢弃、每天 10 条、屏蔽过滤、打卡提醒）、Widget 静默刷新与 `GET /widget/snapshot`、`GET /codes/{code}/share-card`、新错误码 `CODE_NOT_FOUND`；B7 拆为 B7a / B7b，已读继续延后；对齐 PRD v1.14。<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
+| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.19》 |
+| 配套文档 | 《前端 TRD（Flutter）v1.24》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
 | 语言 / 运行时 | Go 1.26（以 `go.mod` 为准；v1.17 起不低于 1.26.11，修复 1.26.2 标准库的已知漏洞） |
 | 开发模式 | **单人全栈开发**，所有选型以“一个人能长期维护”为第一约束 |
 | 目标区域 | 日本东京区域起步（覆盖 JP / KR / TW 延迟；中国大陆暂不首发） |
@@ -472,7 +472,7 @@ petbridge/
 
 | 表 | 关键字段 | 说明 |
 | :-- | :-- | :-- |
-| users | id(uuid), nickname, native\_lang, mbti, pet\_type, age\_band, tz, region, mbti\_changed\_at, status(active/banned/pending\_deletion/deleted), deleted\_at, delete\_after | pet\_type 由 mbti 映射后落库，保证宠物形象长期稳定；v1.19（迁移 0009）：`pending_deletion` 是删除反悔期，`delete_after` 是到期时间，最终处理开始时状态改为 `deleted`、`delete_after` 留到抹完资料才清空；删号后这一行留作墓碑（很多表的外键指向它），资料字段全部置空；部分索引 `(delete_after) where delete_after is not null` |
+| users | id(uuid), nickname, native\_lang, mbti, pet\_type, age\_band, tz, region, mbti\_changed\_at, status(active/banned/pending\_deletion/deleted), deleted\_at, delete\_after, native\_lang\_changed\_at | pet\_type 由 mbti 映射后落库，保证宠物形象长期稳定；v1.19（迁移 0009）：`pending_deletion` 是删除反悔期，`delete_after` 是到期时间，最终处理开始时状态改为 `deleted`、`delete_after` 留到抹完资料才清空；删号后这一行留作墓碑（很多表的外键指向它），资料字段全部置空；部分索引 `(delete_after) where delete_after is not null`；v1.24（迁移 0011）：`native_lang_changed_at` 是上次修改母语的时间，为空表示从没改过（注册时选的不算） |
 | auth\_identities | provider, subject, user\_id, email\_hash | 唯一键 (provider, subject)，一个用户可绑多种登录方式；`email_hash`（v1.20，迁移 0010）是经提供方验证的登录邮箱的 HMAC-SHA256（密钥由 `JWT_SIGNING_KEY` 派生），只用于运营按邮箱找到删除申请人，不存邮箱本身，见 7.11 |
 | refresh\_tokens | id, user\_id, token\_hash, device\_id, expires\_at, revoked\_at | 只存哈希 |
 | devices | id, user\_id, install\_id, platform, push\_token, locale, widget\_installed, last\_seen\_at, updated\_at | 推送与 Widget 使用（v1.18，迁移 0008）：`install_id` 是客户端安装标识，等于登录时的 `device_id`；唯一键 (user\_id, install\_id)；`push_token` 非空时全表唯一；`locale` 只存五种 UI 语言之一，否则为 null；`widget_installed` 由 `PUT /devices/current` 上报，决定是否发送 `widget.refresh`；FCM 报 token 失效时置 null；v1.21：每个账号最多保留 10 台（`repository.MaxDevicesPerUser`），登记第 11 台时删掉最久没更新的，刚登记的这台一定留下：`install_id` 由客户端决定，worker 给一个用户推送时逐台发送，列表不能无限长 |
@@ -650,7 +650,7 @@ v1.9 按 B5 设计（`docs/superpowers/specs/2026-11-21-b5-messaging-ai-gateway-
 
 **小屋通知上限**（v1.16）【假设】：`scope=room` 的消息，每人每间小屋每天 **10 条**，文本与短语都算，写成代码常量；私聊不受限。“天”按发送者时区（`LocalDayBounds`，与润色配额一致），条数从 `messages` 表计，被前置审核拦下的没有入库，不计。检查放在查重放之后、前置审核之前，所以重放不受限，超限的消息不送审、不扣配额。超出返回 429 `RATE_LIMITED`，`Retry-After` 为距发送者下一个零点的秒数，`error.details.reason = "notice_daily"`；第 2 步的每分钟 / 每日限流不带 `reason`，前端靠这个区分文案。并发首发最多多放过一两条，可接受。
 
-**源语言**：取发送者的 `native_lang`，不做语言识别（PRD 8.1，v1.9）。
+**源语言**（v1.24，取代 v1.9 的“取发送者母语”）：文本消息发送时由 `pkg/lang.Detect(正文, 发送者母语)` 按文字种类判断，结果存进 `messages.src_lang`；短语消息仍取发送者母语。规则：数完韩文、假名、汉字的字数和拉丁字母的词数后，韩文占中日韩字符一半以上 → `ko`；有假名 → `ja`；拉丁词数 × 2 大于中日韩字数 → `en`（只有拉丁字母且不超过 2 个词时按发送者母语）；有汉字 → 发送者母语是 `ja` 就算 `ja`，否则按简繁对照表（`cmd/tools/genhanzi` 用 Windows `LCMapStringEx` 生成的 `pkg/lang/hanzi_tables.go`）比较只在简体 / 只在繁体出现的字数，多的一方胜，一样多按发送者的中文母语，不是中文就当 `zh-Hans`；什么都没有（纯 emoji、数字）→ 发送者母语。接收者母语等于 `src_lang` 就不翻译。翻译提示词把源语言写成“大概是 X（按文字判断，可能不准）”，让模型按实际语言翻成目标语言、已经是目标语言就原样返回；`PromptVersion` 升为 `t3`，旧缓存自然失效（PRD 8.1 v1.19）。
 
 **拉取** `GET /rooms/{id}/messages?before=|after=&limit=&scope=|peer_id=`（v1.9；`scope` / `peer_id` 为 v1.16 新增）：`limit` 默认 30、最大 100；不给游标取最新的，`before` 取紧挨着它之前的，`after` 取紧挨着它之后的，二者不能同时给。返回 `{ items, has_more }`，`items` 一律按 id 从旧到新。只返回调用者自己发的或有自己 delivery 的（私聊只有双方可见）；调用者必须当前在席。接收者在发送那一刻确定：之后入房的人看不到之前的消息。v1.14：调用者自己那份 delivery 被审核隐藏（`mod_status = block`）的消息不返回；发送者与调用者有屏蔽关系的消息也不返回（自己发的照常返回），解除屏蔽后重新出现（7.9）。**断线恢复**：重新 `room.sub` 后，客户端用 `after=` 补齐（不带筛选；起点怎么取见前端 TRD 第 7 章规则 11，`after` 只要求是 UUID，不要求真有这条消息，v1.16），不做 Redis Stream 重放。
 
@@ -938,7 +938,7 @@ ja / ko 文案待母语者检查。FCM 消息：`android.priority = HIGH`，`and
 | :-- | :-- | :-- |
 | 认证 | POST /auth/login/apple、/auth/login/google | 换取 token；手机号登录列为 P1【假设】 |
 |  | POST /auth/refresh、/auth/logout | 刷新令牌轮换 |
-| 用户 | GET /me；PATCH /me | 昵称、母语（30 天一次）、推送与隐私设置；改昵称必须走 7.1 的昵称过滤（v1.14） |
+| 用户 | GET /me；PATCH /me | v1.24：`PATCH /me` 目前只接受 `{"native_lang"}`（五种之一；其他字段或缺字段 400 `VALIDATION_FAILED`），同一语言直接 200、不算一次；距上次修改不足 `NATIVE_LANG_CHANGE_DAYS`（默认 30）天 → 409 `NATIVE_LANG_COOLDOWN`（`details.next_change_at`），注册时选的不算；锁用户行防两台设备同时改；只影响之后的消息，已有 `deliveries` 不动，不发 WS 事件。`Profile`（`GET /me`、`PATCH /me` 的返回）带 `native_lang_next_change_at`，冷却期内是可再改的时间，否则为 null。改昵称、推送与隐私设置以后再开放，改昵称必须走 7.1 的昵称过滤（v1.14） |
 |  | POST /me/onboarding | 见 7.1，幂等；昵称被拦返回 422 `CONTENT_BLOCKED`（v1.14） |
 |  | POST /me/mbti-change | 注册后 7 天内可改 1 次【假设】 |
 |  | DELETE /me | 账号删除（应用商店要求）：进入 3 天反悔期，返回 `{account_state, delete_after}`，见 7.10（v1.19） |
@@ -984,6 +984,7 @@ ja / ko 文案待母语者检查。FCM 消息：`android.priority = HIGH`，`and
 | BLOCK_LIMIT | 409 | 已屏蔽 500 人，不能再屏蔽（v1.14） |
 | ACCOUNT_DISABLED | 403 | 账号已被封禁或删除（B2 起；v1.14 起可由 `modctl ban` 触发，见 7.9） |
 | ACCOUNT_PENDING_DELETION | 403 | 账号在删除反悔期内，`details.delete_after` 是到期时间；只有 `GET /me`、`DELETE /me`、`POST /me/restore`、`GET /me/export`（v1.20）放行，客户端进入挽留页（v1.19，见 7.10） |
+| NATIVE_LANG_COOLDOWN | 409 | `PATCH /me` 距上次改母语不足 `NATIVE_LANG_CHANGE_DAYS` 天；`details.next_change_at` 是可以再改的时间（v1.24） |
 | CODE_NOT_FOUND | 404 | 分享卡：码不存在或不是调用者的（不区分，v1.18） |
 
 **业务错误码（节选）**
@@ -1372,6 +1373,7 @@ REFRESH_TOKEN_TTL=720h
 APPLE_CLIENT_ID=                           # 本地可留空（Apple 登录延后）
 GOOGLE_CLIENT_ID=                          # Google Cloud「Web 应用」类型 OAuth 客户端 ID；留空则 Google 登录返回 501
 DEV_LOGIN_ENABLED=true                     # 仅 local 允许为 true；APP_ENV 不是 local 时若为 true，启动直接失败
+NATIVE_LANG_CHANGE_DAYS=30                 # 修改母语的冷却天数（v1.24）；0–3650，只有 APP_ENV=local 可以设 0
 
 # ===== AI 网关 =====
 AI_PROVIDER=fake                           # fake | live；本地默认 fake，不花钱；production 必须为 live
@@ -1593,7 +1595,7 @@ volumes:
 6. **中国大陆**：已确认暂不首发。本文按海外单区域部署设计；大陆的独立部署、备案、生成式 AI 服务合规、厂商推送通道均不在 MVP 范围，后续进入大陆时再评估。
 7. 供应商选择：LLM 开发期定为 Gemini 主力 + Claude 备用（v1.9），上线前用评测集再定谁当主力；不接机器翻译；内容审核 MVP 不接外部供应商（v1.14：本地词库 + 模型 `risk`），送审前再定，只需新写一个 `Moderator` 实现。
 8. MBTI 语气重构（10.3，v1.7）：只按接收方 MBTI 调整，不用发送方 MBTI 和双方关系；MVP 只开放“轻”档；敬语等级固定，用户自定义延后；极短文本不调用模型；改写越界直接回退基础译文、不换供应商重试；评测门槛的各项数值。
-9. 消息与 AI 网关（v1.9，B5）：落库即推原文卡片；翻译失败不提供手动重试，24 小时内自动重试；源语言取发送者母语，不做语言识别；发送方润色开关每条消息扣 1 次、失败不退；超过 2 倍日预算停止翻译；纯 emoji / 标点的文本不翻译；已读与 30 天清理移到 B7。
+9. 消息与 AI 网关（v1.9，B5）：落库即推原文卡片；翻译失败不提供手动重试，24 小时内自动重试；源语言取发送者母语、不做语言识别（v1.24 改为按文字种类识别，见 7.4）；发送方润色开关每条消息扣 1 次、失败不退；超过 2 倍日预算停止翻译；纯 emoji / 标点的文本不翻译；已读与 30 天清理移到 B7。
 10. 内容审核与屏蔽（v1.14，B6a）：面向熟人内测，不是送审；词库随代码发版、不做热更新，所有语种合成一个自动机；译文高危按来源区分（只有词库命中隐藏一组，模型判 block 整条撤回）；整条撤回时发送者照常看到消息；翻译失败的不做译后审核；屏蔽双向不投递、对方无感知、不影响同屋；屏蔽上限 500；举报每日 20 次；`mod_flags` 保留 30 天、随消息清理一起做；被封者的席位不动。
 11. 打卡与装扮（v1.15，B6b）：打卡 +10、全员奖励固定 +20；奖励只算 active 的在席成员、至少 2 人，只在打卡时判断，长期不来的成员不豁免；12 件装扮与阈值写在代码里；`checkins` 不清理；重复打卡返回 200；两个事件不带 seq。
 12. 会话筛选与小屋通知（v1.16，F3）：消息接口加 `scope` / `peer_id` 筛选，不建 conversations 表与会话接口（用户选定），不加索引；小屋通知每人每间小屋每天 10 条，文本与短语都算，按发送者时区，写成代码常量，从 `messages` 计数，并发时最多多放过一两条。
@@ -1623,8 +1625,7 @@ volumes:
 4. 团队扩大后 → 先拆出 AI 网关为独立服务，其次才是消息服务。
 5. 第二版宠物养成（v1.13，对应 PRD v1.9）：吃 / 洗 / 睡累积 level、level 决定亲密度并解锁玩法。MVP 的接口与数据模型不为它预留字段，到第二版再单独设计；现有接口不变。
 6. 第二版小屋群聊（v1.16，对应 PRD v1.12）：MVP 的 `scope=room` 只作小屋通知，不为群聊预留字段，到第二版再单独设计。
-7. 修改母语（v1.23，对应 PRD v1.18）：现在只有 `GET /me` / `DELETE /me`，没有修改资料的接口，前端设置里母语只显示。要做时新增修改接口，带 PRD 写的每 30 天一次的限制，并先定下改母语之后已经翻好的旧消息怎么处理（不重译，还是只影响新消息）。
-8. 网页运营后台（v1.23，对应 PRD v1.18 第二版）：代替 `modctl`，处理举报、复核审核记录、封禁与解封、删号与导出申请、客服查询、敏感词库、指标与种子验证码。需要另一套管理员接口与管理员登录（不复用 App 的用户令牌），运营人员分账号与权限、每个操作写审计日志；现有 `modctl` 的查询与处置逻辑可以直接复用。
+7. 网页运营后台（v1.23，对应 PRD v1.18 第二版）：代替 `modctl`，处理举报、复核审核记录、封禁与解封、删号与导出申请、客服查询、敏感词库、指标与种子验证码。需要另一套管理员接口与管理员登录（不复用 App 的用户令牌），运营人员分账号与权限、每个操作写审计日志；现有 `modctl` 的查询与处置逻辑可以直接复用。
 
 ---
 
