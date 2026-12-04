@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jinheng0301/petbridge/internal/model"
+	"github.com/jinheng0301/petbridge/pkg/lang"
 	"github.com/jinheng0301/petbridge/pkg/llm"
 )
 
@@ -161,6 +162,11 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		if t, ok := PhraseText(in.PhraseID, srcLang); ok {
 			body = t
 		}
+	} else {
+		// A text's language is what it is written in, not the sender's
+		// native language (language detection spec 6.1). Phrases keep the
+		// sender's: they are looked up by id, not translated.
+		srcLang = lang.Detect(body, srcLang)
 	}
 
 	// A replay returns the stored message before anything is charged (spec 5.2).

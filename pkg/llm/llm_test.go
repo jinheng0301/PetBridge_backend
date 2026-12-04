@@ -75,7 +75,23 @@ func TestTranslatePrompt_MarkersInSourceAreNeutralised(t *testing.T) {
 }
 
 func TestPromptVersion(t *testing.T) {
-	if llm.PromptVersion != "t2" {
+	if llm.PromptVersion != "t3" {
 		t.Errorf("PromptVersion = %q", llm.PromptVersion)
+	}
+}
+
+func TestTranslatePromptTreatsSourceAsHint(t *testing.T) {
+	system, _ := llm.TranslatePrompt(llm.TranslateRequest{Text: "x", SrcLang: "zh-Hant", TgtLang: "zh-Hans"})
+	for _, want := range []string{
+		`probably in language code "zh-Hant"`,
+		`Translate it from whatever language it is actually in into language code "zh-Hans"`,
+		`If it is already entirely in "zh-Hans", return it unchanged`,
+	} {
+		if !strings.Contains(system, want) {
+			t.Errorf("system prompt lacks %q", want)
+		}
+	}
+	if strings.Contains(system, "from language code") {
+		t.Error("system prompt still states the source language as a fact")
 	}
 }

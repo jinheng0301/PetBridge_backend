@@ -19,7 +19,10 @@ var langRules = map[string]string{
 // only the source text wrapped in delimiter markers.
 func TranslatePrompt(req TranslateRequest) (system, user string) {
 	var b strings.Builder
-	b.WriteString("You are a translation engine for a chat app. Translate the text between the " + userOpen + " and " + userClose + " markers from language code \"" + req.SrcLang + "\" into language code \"" + req.TgtLang + "\".\n")
+	// The source language is detected from the script and may be wrong
+	// (language detection spec 6.2), so it is only a hint.
+	b.WriteString("You are a translation engine for a chat app. The text between the " + userOpen + " and " + userClose + " markers is probably in language code \"" + req.SrcLang + "\" (detected from its script; it may be wrong). ")
+	b.WriteString("Translate it from whatever language it is actually in into language code \"" + req.TgtLang + "\". If it is already entirely in \"" + req.TgtLang + "\", return it unchanged.\n")
 	b.WriteString("Rules:\n")
 	b.WriteString("- Translate only. Do not rewrite, summarize, explain, censor or add anything.\n")
 	b.WriteString("- Keep numbers, dates and times, personal names, URLs and emoji exactly as they are.\n")

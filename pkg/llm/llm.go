@@ -13,7 +13,7 @@ import (
 
 // PromptVersion must be bumped whenever any translation prompt text changes
 // (it is part of the translation cache key).
-const PromptVersion = "t2"
+const PromptVersion = "t3"
 
 // PolishPromptVersion must be bumped whenever any polish prompt fragment
 // changes (it is part of the polish cache key).
