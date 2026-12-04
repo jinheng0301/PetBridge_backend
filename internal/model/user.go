@@ -22,6 +22,11 @@ type Profile struct {
 	// AccountState is "active" or "pending_deletion" (B7b); DeleteAfter is set while pending.
 	AccountState string     `json:"account_state"`
 	DeleteAfter  *time.Time `json:"delete_after"`
+	// NativeLangNextChangeAt is when native_lang may change again; nil when
+	// it may change now (language detection spec 6.3). Set by UserService.
+	NativeLangNextChangeAt *time.Time `json:"native_lang_next_change_at"`
+	// NativeLangChangedAt is users.native_lang_changed_at (nil: never changed).
+	NativeLangChangedAt *time.Time `json:"-"`
 }
 
 // AccountState is users.status with the deletion deadline (B7b spec 4).

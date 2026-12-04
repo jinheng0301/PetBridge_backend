@@ -193,6 +193,39 @@ paths:
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/Busy' }
+    patch:
+      operationId: updateMe
+      tags: [me]
+      summary: Change the native language
+      description: >
+        Only native_lang may change for now (a body with any other or missing field is 400
+        VALIDATION_FAILED with fields [native_lang]). The same language returns 200 and does not count
+        as a change. A different one within NATIVE_LANG_CHANGE_DAYS (default 30) of the last change is
+        409 NATIVE_LANG_COOLDOWN with details.next_change_at; the onboarding choice does not count, so
+        the first change is always allowed. Only messages received afterwards are translated into the
+        new language; earlier ones stay as they are.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        '200':
+          description: The caller's updated profile
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '409': { $ref: '#/components/responses/NativeLangCooldown' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
     delete:
       operationId: deleteMe
       tags: [me]
@@ -1039,6 +1072,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    NativeLangCooldown:
+      description: NATIVE_LANG_COOLDOWN. The native language changed recently; error.details.next_change_at says when it may change again.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     NotRoomOwner:
       description: NOT_ROOM_OWNER. The caller is seated in the room but does not own it.
       content:
@@ -1127,7 +1165,7 @@ components:
                 REFRESH_INVALID, REFRESH_REUSED, PROVIDER_NOT_CONFIGURED, ONBOARDING_REQUIRED,
                 CODE_INVALID, ROOM_FULL, ALREADY_MEMBER, ROOM_LIMIT, AGE_RESTRICTED, CODE_COOLDOWN,
                 RATE_LIMITED, DELIVERY_NOT_FOUND, POLISH_NOT_READY, QUOTA_EXCEEDED, CONTENT_BLOCKED, BLOCK_LIMIT,
-                ACCOUNT_PENDING_DELETION.
+                ACCOUNT_PENDING_DELETION, NATIVE_LANG_COOLDOWN.
             message: { type: string, description: 'For debugging only; localise by code.' }
             request_id: { type: string }
             details:
@@ -1135,13 +1173,14 @@ components:
               description: >
                 fields on VALIDATION_FAILED from onboarding, messages, blocks and reports, and on CONTENT_BLOCKED from onboarding (nickname); room_id on ALREADY_MEMBER;
                 retry_after_seconds on CODE_COOLDOWN; reason on CODE_ISSUE_LIMIT and QUOTA_EXCEEDED;
-                delete_after on ACCOUNT_PENDING_DELETION.
+                delete_after on ACCOUNT_PENDING_DELETION; next_change_at on NATIVE_LANG_COOLDOWN.
               properties:
                 fields:
                   type: array
                   items: { type: string }
                 room_id: { type: string, format: uuid }
                 delete_after: { type: string, format: date-time }
+                next_change_at: { type: string, format: date-time }
                 retry_after_seconds: { type: integer, minimum: 1 }
                 reason:
                   type: string
@@ -1374,6 +1413,17 @@ components:
         onboarded: { type: boolean }
         account_state: { $ref: '#/components/schemas/AccountState' }
         delete_after: { type: string, format: date-time, nullable: true, description: 'Set while pending_deletion.' }
+        native_lang_next_change_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'When native_lang may change again (PATCH /me); null when it may change now.'
+    UpdateMeRequest:
+      type: object
+      required: [native_lang]
+      additionalProperties: false
+      properties:
+        native_lang: { type: string, enum: [ja, ko, zh-Hant, zh-Hans, en] }
     OnboardingRequest:
       type: object
       required: [native_lang, mbti, nickname, age_band, tz]

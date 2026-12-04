@@ -54,6 +54,7 @@ type Config struct {
 	ClaudeModelPolish       string
 	AIPolishEnabled         bool // AI_POLISH_ENABLED: master switch for polishing
 	AIPolishDailyQuota      int  // AI_POLISH_DAILY_QUOTA: per user per local day; >= 0
+	NativeLangChangeDays    int  // NATIVE_LANG_CHANGE_DAYS: days between native-language changes; 0 only when local
 	FakeAILatency           time.Duration
 	FakeAIFailRate          float64  // 0..1, fake-primary
 	FakeAISecondaryFailRate float64  // 0..1, fake-secondary
@@ -208,6 +209,13 @@ func Load(getenv func(string) string) (*Config, error) {
 		add("AI_POLISH_DAILY_QUOTA must be an integer between 0 and 10000")
 	}
 	c.AIPolishDailyQuota = quota
+	langDays, err := strconv.Atoi(get("NATIVE_LANG_CHANGE_DAYS", "30"))
+	if err != nil || langDays < 0 || langDays > 3650 {
+		add("NATIVE_LANG_CHANGE_DAYS must be an integer between 0 and 3650")
+	} else if langDays == 0 && c.AppEnv != "local" {
+		add("NATIVE_LANG_CHANGE_DAYS may be 0 only when APP_ENV=local")
+	}
+	c.NativeLangChangeDays = langDays
 	freeTier, err := strconv.ParseBool(get("GEMINI_FREE_TIER", "true"))
 	if err != nil {
 		add("GEMINI_FREE_TIER must be true or false")

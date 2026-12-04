@@ -14,7 +14,7 @@ import (
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-const profileCols = `id::text, nickname, native_lang, mbti, pet_type, age_band, tz, onboarded_at is not null, status, delete_after`
+const profileCols = `id::text, nickname, native_lang, mbti, pet_type, age_band, tz, onboarded_at is not null, status, delete_after, native_lang_changed_at`
 
 type UserRepo struct{ pool *pgxpool.Pool }
 
@@ -138,7 +138,7 @@ func (r *UserRepo) LoadProfile(ctx context.Context, userID string, lock bool) (m
 		sql += ` for no key update`
 	}
 	err := conn(ctx, r.pool).QueryRow(ctx, sql, userID).
-		Scan(&p.ID, &p.Nickname, &p.NativeLang, &p.MBTI, &p.PetType, &p.AgeBand, &p.TZ, &p.Onboarded, &status, &p.DeleteAfter)
+		Scan(&p.ID, &p.Nickname, &p.NativeLang, &p.MBTI, &p.PetType, &p.AgeBand, &p.TZ, &p.Onboarded, &status, &p.DeleteAfter, &p.NativeLangChangedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Profile{}, "", model.ErrNotFound
 	}
@@ -147,6 +147,12 @@ func (r *UserRepo) LoadProfile(ctx context.Context, userID string, lock bool) (m
 	}
 	p.AccountState = status
 	return p, status, nil
+}
+
+// SetNativeLang changes native_lang and stamps native_lang_changed_at.
+func (r *UserRepo) SetNativeLang(ctx context.Context, userID, lang string, at time.Time) error {
+	_, err := conn(ctx, r.pool).Exec(ctx, `update users set native_lang=$2, native_lang_changed_at=$3 where id=$1`, userID, lang, at)
+	return err
 }
 
 // CompleteOnboarding writes the profile columns and marks onboarding done.

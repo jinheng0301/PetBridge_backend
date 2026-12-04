@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -75,11 +76,13 @@ func (h *UserHandler) Routes(v1 *gin.RouterGroup) {
 	if h.authnPending == nil {
 		g := v1.Group("/me", h.authn)
 		g.GET("", h.me)
+		g.PATCH("", h.patchMe)
 		g.POST("/onboarding", h.onboarding)
 		return
 	}
 	g := v1.Group("/me")
 	g.GET("", h.authnPending, h.me)
+	g.PATCH("", h.authn, h.patchMe)
 	del := append([]gin.HandlerFunc{h.authnPending}, h.delLimits...)
 	del = del[:len(del):len(del)] // each append below gets its own array
 	g.DELETE("", append(del, h.deleteMe)...)
@@ -162,6 +165,27 @@ func (h *UserHandler) me(c *gin.Context) {
 	OK(c, http.StatusOK, p)
 }
 
+// patchMe is PATCH /me (language detection spec 6.3). Only native_lang may
+// change for now; any other or missing field is VALIDATION_FAILED.
+func (h *UserHandler) patchMe(c *gin.Context) {
+	var in map[string]json.RawMessage
+	if !BindJSON(c, &in) {
+		return
+	}
+	var lang string
+	raw, ok := in["native_lang"]
+	if !ok || len(in) != 1 || json.Unmarshal(raw, &lang) != nil {
+		h.fail(c, &service.ValidationError{Fields: []string{"native_lang"}})
+		return
+	}
+	p, err := h.svc.ChangeNativeLang(c.Request.Context(), UserID(c), lang)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	OK(c, http.StatusOK, p)
+}
+
 func (h *UserHandler) onboarding(c *gin.Context) {
 	var in model.OnboardingInput
 	if !BindJSON(c, &in) {
@@ -178,9 +202,13 @@ func (h *UserHandler) onboarding(c *gin.Context) {
 func (h *UserHandler) fail(c *gin.Context, err error) {
 	var ve *service.ValidationError
 	var cb *service.ContentBlockedError
+	var nl *service.NativeLangCooldownError
 	switch {
 	case errors.As(err, &ve):
 		FailDetails(c, http.StatusBadRequest, model.CodeValidationFailed, "invalid fields", gin.H{"fields": ve.Fields})
+	case errors.As(err, &nl):
+		FailDetails(c, http.StatusConflict, model.CodeNativeLangCooldown, "native language changed recently",
+			gin.H{"next_change_at": nl.Next.UTC().Format(time.RFC3339)})
 	case errors.As(err, &cb):
 		failContentBlocked(c, cb)
 	case errors.Is(err, service.ErrAccountDisabled):

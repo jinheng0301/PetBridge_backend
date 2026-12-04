@@ -112,6 +112,8 @@ type UserService struct {
 	newCode     func() (string, error) // tests replace it to force collisions
 	mod         Moderator              // nil: nicknames are not moderated
 	flags       ModFlagStore           // nil: no review-queue rows are written
+	// nativeLangDays is NATIVE_LANG_CHANGE_DAYS (language detection spec 6.3).
+	nativeLangDays int
 }
 
 // WithModeration checks nicknames at onboarding with m and records flagged
@@ -124,7 +126,8 @@ func (s *UserService) WithModeration(m Moderator, f ModFlagStore) *UserService {
 func NewUserService(users UserStore, rooms RoomStore, members RoomMemberStore, codes InviteCodeStore,
 	tx TxRunner, codeTTLDays int, now func() time.Time) *UserService {
 	return &UserService{users: users, rooms: rooms, members: members, codes: codes, tx: tx,
-		codeTTLDays: codeTTLDays, capacity: DefaultRoomCapacity, now: now, newCode: NewCode}
+		codeTTLDays: codeTTLDays, capacity: DefaultRoomCapacity, now: now, newCode: NewCode,
+		nativeLangDays: DefaultNativeLangChangeDays}
 }
 
 // DefaultRoomCapacity is ROOM_CAPACITY's default: the owner and four guests.
@@ -173,7 +176,11 @@ func (s *UserService) Me(ctx context.Context, userID string) (model.Profile, err
 	if err == nil && status == "pending_deletion" {
 		return p, nil
 	}
-	return profileOf(p, status, err)
+	p, err = profileOf(p, status, err)
+	if err == nil {
+		p.NativeLangNextChangeAt = s.nextNativeLangChange(p)
+	}
+	return p, err
 }
 
 // Onboard completes onboarding in one transaction (profile, pet, own room,

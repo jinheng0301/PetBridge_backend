@@ -1,6 +1,8 @@
 package db_test
 
 import (
+	"time"
+
 	"context"
 	"errors"
 	"testing"
@@ -230,8 +232,8 @@ func TestMigration0003_AddsRewardForColumn(t *testing.T) {
 	if err != nil || refs != 1 {
 		t.Fatalf("self-referencing fk count=%d err=%v", refs, err)
 	}
-	// 0010 is the latest migration now: roll back 0010 down to 0004 first, then 0003.
-	for i := 0; i < 8; i++ {
+	// 0011 is the latest migration now: roll back 0011 down to 0004 first, then 0003.
+	for i := 0; i < 9; i++ {
 		if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
 			t.Fatal(err)
 		}
@@ -251,4 +253,22 @@ func TestMigrate_0009StatusValues(t *testing.T) {
 	}
 	_, err := p.Exec(bg, `update users set status='bogus' where id=$1`, u)
 	wantState(t, err, "23514")
+}
+
+// 0011 adds a nullable users.native_lang_changed_at and drops it on down.
+func TestMigrate_0011NativeLangChangedAt(t *testing.T) {
+	p := dbtest.Reset(t)
+	u := newUser(t, p)
+	var at *time.Time
+	if err := p.QueryRow(bg, `select native_lang_changed_at from users where id=$1`, u).Scan(&at); err != nil || at != nil {
+		t.Fatalf("new user: at=%v err=%v", at, err)
+	}
+	if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := p.QueryRow(bg, `select count(*) from information_schema.columns
+		where table_name='users' and column_name='native_lang_changed_at'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("column after down: n=%d err=%v", n, err)
+	}
 }

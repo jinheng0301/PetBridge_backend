@@ -20,6 +20,7 @@ type UserStore interface {
 	Account(ctx context.Context, userID string) (model.AccountState, error)
 	LoadProfile(ctx context.Context, userID string, lock bool) (model.Profile, string, error)
 	CompleteOnboarding(ctx context.Context, userID string, in model.OnboardingInput, pet string, at time.Time) error
+	SetNativeLang(ctx context.Context, userID, lang string, at time.Time) error
 }
 
 // DeletionUserStore is the users side of account deletion (B7b). Lock and

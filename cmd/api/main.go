@@ -129,7 +129,7 @@ func main() {
 	authSvc := service.NewAuthService(users, repository.NewAuthIdentityRepo(pool),
 		repository.NewRefreshTokenRepo(pool), tx, issuer, cfg.RefreshTokenTTL).WithDevices(devices)
 	userSvc := service.NewUserService(users, rooms, members, codes, tx, cfg.CodeTTLDays, time.Now).
-		WithRoomCapacity(cfg.RoomCapacity).WithModeration(mod, flags)
+		WithRoomCapacity(cfg.RoomCapacity).WithModeration(mod, flags).WithNativeLangCooldown(cfg.NativeLangChangeDays)
 
 	// Rate limits live in Redis and fall back to in-process counters while it is down.
 	memFull := newFallbackLogger(log, "in-process rate limit counters are full, new keys are not limited", 30*time.Second, time.Now)

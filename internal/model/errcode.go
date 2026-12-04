@@ -31,6 +31,8 @@ const (
 	CodeOwnerCannotLeave   = "OWNER_CANNOT_LEAVE"
 	CodeCodeIssueLimit     = "CODE_ISSUE_LIMIT"
 
+	CodeNativeLangCooldown = "NATIVE_LANG_COOLDOWN"
+
 	CodeDeliveryNotFound = "DELIVERY_NOT_FOUND"
 	CodePolishNotReady   = "POLISH_NOT_READY"
 	CodeQuotaExceeded    = "QUOTA_EXCEEDED"
