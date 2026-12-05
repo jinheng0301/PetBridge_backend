@@ -4,6 +4,18 @@
 
 ---
 
+## V1.25 变更说明
+
+F5a：推送、个人资料页与设置页，设计见 `docs/superpowers/specs/2026-12-05-f5a-push-me-design.md`，计划见 `docs/superpowers/plans/2026-12-05-f5a-push-me.md`。F5 拆成 F5a（推送 + 「我的」与设置）和 F5b（Android 桌面 Widget）；深链等有真实域名再做。接口不变，对齐 PRD v1.20，后端 TRD 不受影响。
+
+**用户的决定**：① App 内横幅用效果图 A（白色浮卡，左边对方宠物）。② 推送权限说明用效果图 A（居中弹窗）。③ 「我的」改为个人资料页（效果图 A“宠物名片”），原有设置搬到新开的设置页。④ 真机测试等前后端全部完成后统一做。
+
+**本文的改动**：版本格与对应 PRD；路由表 `/home/me` 改为个人资料页、新增 `/home/me/settings`；11.0 线框⑧；11.8 挽留页导出入口的位置；11.9 「我的」与设置页重写；15.1 开头与“F5a 实现约定”一节（安装 ID 与 `X-Device-ID`、设备登记的时机与去重、空字符串 token、权限说明框、推送开关三种显示、点击跳转、App 内横幅、Android 构建）。
+
+**我替用户定的（可推翻）**：横幅不受推送开关影响；老会话不强制重新登录补 `X-Device-ID`；已在别人小屋的老用户进小屋页时补问一次权限（只有自己小屋的不问）；横幅新的替换旧的、不排队；母语从设置挪到「我的」的资料组，界面语言留在设置；时区显示 IANA 原名；`/home/me/blocks`、`/home/me/native-language` 路径不变；设备登记失败不提示、不自动重试；信件横幅在小屋 Tab 照弹；`compileSdk` 改为 37。
+
+---
+
 ## V1.24 变更说明
 
 消息语言识别与修改母语，设计见 `docs/superpowers/specs/2026-12-03-message-language-detection-design.md`，计划见 `docs/superpowers/plans/2026-12-03-message-language-detection.md`。对齐 PRD v1.19 与后端 TRD v1.24。
