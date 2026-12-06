@@ -4,6 +4,42 @@
 
 ---
 
+## V1.25 变更说明
+
+后端计划（B1–B8a 与其后的加固、语言识别）全部完成后，按代码重新核对全文，把一直停在 B1 时期的“骨架”章节改成现状。只改文档：无迁移、无接口改动、无新错误码，前端不用改。对齐 PRD v1.20 与前端 TRD v1.25。
+
+**用户的决定**：① 按核对清单改文档。② 下面“未记录的偏离”三项与 `app_config` 影响都不大，**暂时放着，正文照实写**，上线前（B8b）再定是否补代码。
+
+**本文的改动**：
+
+1. 版本格与表头（对应 PRD v1.20、前端 TRD v1.25）。
+2. 第 3 章技术选型：数据访问改为 pgx 手写 SQL（没有 `sqlc`）；限流是固定窗口计数（不是令牌桶）；asynq 队列与权重；定时任务是 worker 进程内的两个循环（没有 asynq Scheduler）；配置用标准库读环境变量（没有 `koanf`）；指标只有 Prometheus（没有 OpenTelemetry）；对象存储暂不使用；接口契约手写、后端用契约测试代替 `oapi-codegen`；部署一行标为 B8b 计划。1.2 的“30 天脱敏”改为整行删除。
+3. 4.1 架构图：去掉没接入的“内容审核 API”和 S3、去掉 v1.9 已删的 Stream，中间件与 Service 按实际列出，加上 Sentry 和 Redis 不可用时 api 直接调用模型的虚线。
+4. 4.2 工具清单按实际改为 `migrate`、`seed`、`modctl`、`polisheval`、`loadgen`、`genhanzi`；原写的 `seedcodes`、`backfill` 没有做；注明线上生成零号种子码的工具还没有。
+5. 4.3 分层：补 `internal/bootstrap`、`internal/server`；platform 与 pkg 清单按实际；中间件依赖 `AccountChecker`。
+6. 4.4 整节改写：路由由各 handler 的 `Routes(v1)` 注册、限流挂在各自路由上；全站中间件与 `/api/v1` 过载保护的实际顺序；onboarding 与版本检查的现状（见下）；`GET /account/delete` 补进公开接口。4.5 入房时序图同步。
+7. 第 5 章目录结构整段重写，按代码逐个文件列出。
+8. 6.1 补漏写的列与约束：`users.onboarded_at` / `created_at`、`auth_identities.id`、`refresh_tokens.family_id` / `replaced_by`（迁移 0002，令牌轮换与重放检测靠它们）、`invite_codes.issued_at` 与三个索引、`messages (created_at)` 索引、各表的取值约束、故意不加外键的列（`ai_usage_daily.user_id`、`reports.room_id` / `message_id`）；`app_config` 标为“建了未启用”。“为什么不分区”一段写明清理按批删除（每批 1000 行、每轮每表最多 20 批）。
+9. 7.2 奖励码数量改为读 `REWARD_CODE_COUNT`；10.3.4 注明代码里只有“轻”档，“标准”档提示词与开关都还没写。
+10. 第 11 章：补通用限流键 `rl:{name}:u|ip:…` 及全部 name，`rl:polish:u` 单列；删去 `cfg:app`；asynq 队列权重。
+11. 12.1 补数据导出、share-card、Widget 快照、网页删除入口几行，以及 WS 单进程 1 万条连接上限；12.2 降级开关改为环境变量（重启生效）。
+12. 15.2 CI 目标流水线改为服务容器（不用 testcontainers）；15.4 去掉 koanf 与 `S3_*`，`APPLE_CLIENT_ID` 注明代码还不读，补 `TEST_DATABASE_URL` 说明；15.5 改为原生 PostgreSQL + Memurai、命令表换成 `Taskfile.yml` 的真实任务（原来的 Docker / `compose.dev.yml` / MinIO / air / `make load` 删去）；15.6 本地与线上两行同步。
+13. 16 章契约测试一行按实际改写；19 章 F6 不再引用 `app_config`。
+14. 18.1 新增第 18 条。
+
+**核对中发现的问题**（按性质分两类，便于区分哪些是当时就决定的、哪些是事后补记的）：
+
+- **当时有记录的决定，只是没写回本文**：不引入 `sqlc`（B2、B3 设计）；`app_config` 推迟（B3、B5 设计）；不用 Docker（B1 计划）；压测改用 `loadgen`（v1.20 已写）。
+- **当时没有记录的偏离，这次补记**：
+  - 配置：B1 计划写的是 `koanf`，第一次提交就直接用了 `os.Getenv` + `godotenv`。没有功能影响，启动自检照 15.4 实现。
+  - REST 版本检查（426 `UPGRADE_REQUIRED`）：B4 设计写的是“中间件另做”，之后没做。现在靠 WS `hello` 的 `min_app_version` 强制更新（前端两种都已处理）；只发 REST 不连 WS 的旧版本拦不住，App 还没发布所以现在没影响。建议公开上线前补上。
+  - onboarding：没有统一的 `RequireOnboarded()`；入房、屏蔽、举报和 WS 升级各自检查，其余接口靠“小屋在 onboarding 时才建、未 onboarding 的用户不在任何小屋里”兜住，没有越权，只是错误码不是 `ONBOARDING_REQUIRED`。
+- **上线前要补的**：线上生成零号种子码的工具（原计划 `seedcodes`）还没有，`cmd/tools/seed` 只能在本地用，记入 B8b。
+
+**我的决定（可推翻）**：`app_config` 表先留着不删（删要多写一个迁移，以后启用还得再建）；第 5 章不列测试文件；契约测试的范围照实写（只对路由与错误外壳，不逐字段比对响应）。
+
+---
+
 ## V1.24 变更说明
 
 消息语言识别与修改母语，设计见前端仓库 `docs/superpowers/specs/2026-12-03-message-language-detection-design.md`。对齐 PRD v1.19 与前端 TRD v1.24。

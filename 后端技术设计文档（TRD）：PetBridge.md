@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.24（草案，待自评审）<br>• v1.24 较 v1.23：消息语言识别（新包 `pkg/lang`，按文字种类判断 `src_lang`，翻译提示词把源语言当提示、`PromptVersion` 升为 `t3`）；新增 `PATCH /me` 修改母语（`NATIVE_LANG_CHANGE_DAYS` 默认 30 天，新错误码 409 `NATIVE_LANG_COOLDOWN`，`Profile` 新增 `native_lang_next_change_at`，迁移 0011）；18.3 删去“修改母语”；对齐 PRD v1.19 与前端 TRD v1.24。<br>• v1.23 较 v1.22：前端 F4b 接上举报屏蔽、删号与撤销、share-card；18.3 演进路线新增两条：修改母语的接口、网页运营后台需要的管理员接口与管理员登录；无迁移、无接口改动；对齐 PRD v1.18 与前端 TRD v1.21。<br>• v1.22 较 v1.21：验证码是真的、只是被别人先用掉或已作废（满员、解散），返回的仍是 `CODE_INVALID`，但不再计入输错冷却与 IP 输错上限（抢输了不是猜错）；指标 `petbridge_join_total` 新增 `result="taken"`；对齐 PRD v1.17；无迁移、无新错误码，前端不用改。<br>• v1.21 较 v1.20：B8a 之后补一轮加固，把 B6c 的规则用到 B7a–B8a 的新接口：`DELETE /me` 与 `POST /me/restore` 每用户每小时合计 5 次；全站同时最多 3 个数据导出，满了立即 503；每个账号最多保留 10 台设备；worker 的日志同样哈希用户 id、送 Sentry；CI 加 gofmt 检查；本机竞态检测全量通过；无迁移、无新错误码；PRD 不变（仍对齐 v1.16）。<br>• v1.20 较 v1.19：B8 拆为 B8a（本机能做完的上线门槛，已完成）与 B8b（有服务器后、公开上线前）；B8a 落地：数据导出 `GET /me/export`（当场生成 JSON 文件、反悔期内也可用、每人每小时 3 次）、网页删除入口 `GET /account/delete` 与运营命令 `modctl find-email` / `modctl delete`（迁移 0010：`auth_identities.email_hash` 存经验证邮箱的哈希）、Sentry 接入（没配 DSN 不工作，只送白名单字段）、备份与恢复演练脚本、压测工具 `loadgen`（取代 k6）、本机故障演练与运维手册 `docs/ops/runbook.md`；对齐 PRD v1.16。<br>• v1.19 较 v1.18：B7b 合规落地：`DELETE /me` 进入 3 天反悔期（迁移 0009：`users.status` 新增 `pending_deletion`、新列 `delete_after`），期内只能看资料、撤销（`POST /me/restore`）、刷新与登出，其余返回 403 `ACCOUNT_PENDING_DELETION`；同屋收到“申请注销 / 回心转意”推送与 WS `member.leaving`，成员信息带 `leaving_at`；系统每天替期内账号打卡；满 3 天离开所有小屋、解散并关闭自己的小屋、抹掉资料与登录身份；消息与已复核的审核记录满 30 天整行删除，未处理举报指向的消息与未复核记录留到处理完；worker 每 5 分钟一轮清理；对齐 PRD v1.15。<br>• v1.18 较 v1.17：B7a 触达落地：设备登记 `PUT /devices/current`（迁移 0008，登出清这台设备的 token）、FCM HTTP v1 真推送（没配凭据只打日志）、推送规则（在线不推、同屋 5 分钟合并、夜间丢弃、每天 10 条、屏蔽过滤、打卡提醒）、Widget 静默刷新与 `GET /widget/snapshot`、`GET /codes/{code}/share-card`、新错误码 `CODE_NOT_FOUND`；B7 拆为 B7a / B7b，已读继续延后；对齐 PRD v1.14。<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
-| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.19》 |
-| 配套文档 | 《前端 TRD（Flutter）v1.24》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
+| 版本 | v1.25（草案，待自评审）<br>• v1.25 较 v1.24：后端计划全部完成后，按代码重新核对全文的“骨架”章节并改写：第 3 章技术选型（没有引入 `sqlc`、`koanf`、`oapi-codegen`、asynq Scheduler、对象存储）、4.1 架构图、4.2 工具清单、4.3 分层、4.4 路由与中间件链（onboarding 由 service 检查，426 版本检查还没做）、第 5 章目录结构整段重写、6.1 补漏写的列与索引（`refresh_tokens` 令牌族等）、`app_config` 标为“建了未启用”、第 11 章 Redis 键、12.1 补几行限流、12.2 降级开关改为环境变量、15.4–15.6 配置与本地环境（不用 Docker / MinIO，命令改为 `Taskfile.yml`）、16 章契约测试；新增 18.1 第 18 条；无迁移、无接口改动、无新错误码；对齐 PRD v1.20 与前端 TRD v1.25。<br>• v1.24 较 v1.23：消息语言识别（新包 `pkg/lang`，按文字种类判断 `src_lang`，翻译提示词把源语言当提示、`PromptVersion` 升为 `t3`）；新增 `PATCH /me` 修改母语（`NATIVE_LANG_CHANGE_DAYS` 默认 30 天，新错误码 409 `NATIVE_LANG_COOLDOWN`，`Profile` 新增 `native_lang_next_change_at`，迁移 0011）；18.3 删去“修改母语”；对齐 PRD v1.19 与前端 TRD v1.24。<br>• v1.23 较 v1.22：前端 F4b 接上举报屏蔽、删号与撤销、share-card；18.3 演进路线新增两条：修改母语的接口、网页运营后台需要的管理员接口与管理员登录；无迁移、无接口改动；对齐 PRD v1.18 与前端 TRD v1.21。<br>• v1.22 较 v1.21：验证码是真的、只是被别人先用掉或已作废（满员、解散），返回的仍是 `CODE_INVALID`，但不再计入输错冷却与 IP 输错上限（抢输了不是猜错）；指标 `petbridge_join_total` 新增 `result="taken"`；对齐 PRD v1.17；无迁移、无新错误码，前端不用改。<br>• v1.21 较 v1.20：B8a 之后补一轮加固，把 B6c 的规则用到 B7a–B8a 的新接口：`DELETE /me` 与 `POST /me/restore` 每用户每小时合计 5 次；全站同时最多 3 个数据导出，满了立即 503；每个账号最多保留 10 台设备；worker 的日志同样哈希用户 id、送 Sentry；CI 加 gofmt 检查；本机竞态检测全量通过；无迁移、无新错误码；PRD 不变（仍对齐 v1.16）。<br>• v1.20 较 v1.19：B8 拆为 B8a（本机能做完的上线门槛，已完成）与 B8b（有服务器后、公开上线前）；B8a 落地：数据导出 `GET /me/export`（当场生成 JSON 文件、反悔期内也可用、每人每小时 3 次）、网页删除入口 `GET /account/delete` 与运营命令 `modctl find-email` / `modctl delete`（迁移 0010：`auth_identities.email_hash` 存经验证邮箱的哈希）、Sentry 接入（没配 DSN 不工作，只送白名单字段）、备份与恢复演练脚本、压测工具 `loadgen`（取代 k6）、本机故障演练与运维手册 `docs/ops/runbook.md`；对齐 PRD v1.16。<br>• v1.19 较 v1.18：B7b 合规落地：`DELETE /me` 进入 3 天反悔期（迁移 0009：`users.status` 新增 `pending_deletion`、新列 `delete_after`），期内只能看资料、撤销（`POST /me/restore`）、刷新与登出，其余返回 403 `ACCOUNT_PENDING_DELETION`；同屋收到“申请注销 / 回心转意”推送与 WS `member.leaving`，成员信息带 `leaving_at`；系统每天替期内账号打卡；满 3 天离开所有小屋、解散并关闭自己的小屋、抹掉资料与登录身份；消息与已复核的审核记录满 30 天整行删除，未处理举报指向的消息与未复核记录留到处理完；worker 每 5 分钟一轮清理；对齐 PRD v1.15。<br>• v1.18 较 v1.17：B7a 触达落地：设备登记 `PUT /devices/current`（迁移 0008，登出清这台设备的 token）、FCM HTTP v1 真推送（没配凭据只打日志）、推送规则（在线不推、同屋 5 分钟合并、夜间丢弃、每天 10 条、屏蔽过滤、打卡提醒）、Widget 静默刷新与 `GET /widget/snapshot`、`GET /codes/{code}/share-card`、新错误码 `CODE_NOT_FOUND`；B7 拆为 B7a / B7b，已读继续延后；对齐 PRD v1.14。<br>• v1.17 较 v1.16：B6c 稳定性与安全加固落地：可信代理、全局与单 IP 并发上限、请求与数据库时限、Redis 熔断、限流计数有上限、登录与入房限流规则调整、日志带 IP 与哈希后的用户 id、指标端口、连接强制校验证书；B8 列为公开上线的硬门槛；无迁移、无新错误码；对齐 PRD v1.13。<br>• v1.16 较 v1.15：为前端 F3 聊天补三项小改动：拉消息可按 `scope=room` 或 `peer_id` 筛选，小屋通知（`scope=room`）每人每间小屋每天 10 条（429 `RATE_LIMITED`，`details.reason = "notice_daily"`），`MessageView.delivery` 的可空对象契约写法；`scope=room` 的产品含义改为小屋通知，真正的群聊列入第二版；对齐 PRD v1.12。<br>• v1.15 较 v1.14：B6b 打卡与装扮落地：按小屋打卡、全员奖励（24 小时窗口、用掉打卡记录）、12 件装扮按能量解锁，迁移 0007，快照新增能量 / 装扮 / 打卡状态，新 WS 事件 `checkin.updated` 与 `decor.unlocked`（不带 seq），`LocalDayBounds` 修正没有零点的日期。<br>• v1.14 较 v1.13：B6a 内容审核、举报与屏蔽落地：本地五语种词库 + 模型 `risk` 两层审核（发送前拦截 422 `CONTENT_BLOCKED`，译文高危只隐藏该语言组或整条撤回，润色高危回退基础译文），审核记录表 `mod_flags` 与运营 CLI `modctl`，屏蔽（双向不投递、对方无感知）与举报接口，新 WS 事件 `message.removed` 与关闭码 4403，翻译 / 润色缓存改存 JSON 并带上 `risk`，B6 拆为 B6a / B6b。<br>• v1.13 较 v1.12：对齐 PRD v1.9 与前端 TRD v1.11：演进路线（18.3）补一句第二版宠物养成，接口与数据模型不变。<br>• v1.12 较 v1.11：B5b 润色与成本落地：重放在扣配额前判定，接收方按钮先认领再扣配额，网关缓存先于预算检查，润色校验的长度下限与数字规范化细则，`ai_usage_daily` 按用户记账，新增评测工具 `polisheval`。<br>• v1.11 较 v1.10：B5a 总审阅后修正：付费 Gemini 按配置的价格计入成本，production 缺价格拒绝启动；asynq 共用应用的 Redis 客户端，入队最多等 1 秒。<br>• v1.10 较 v1.9：配合前端 F1，`GET /rooms/mine` 的自己小屋增加 `regen_remaining_today`（今日剩余补码次数）。<br>• v1.9 较 v1.8：B5 消息与 AI 网关设计定稿：落库即推原文卡片、译文与润色另发事件，断线后从数据库补消息，Gemini 主力 + Claude 备用，不接机翻，翻译失败自动重试，每日预算与翻译硬上限，B5 拆为 B5a / B5b。<br>• v1.8 较 v1.7：refresh token 轮换加 60 秒重试宽限，Google 公钥拉取失败返回 503，`ROOM_CAPACITY` 生效，presence 补发进程崩溃后的离线。<br>• v1.7 较 v1.6：新增 10.3 MBTI 语气重构逻辑，润色只按接收方 MBTI 调整，失败回退基础译文。<br>• v1.6 较 v1.5：F0 联调后修正契约中可空枚举的写法，补充本机集成测试须串行运行。<br>• v1.5 较 v1.4：B4 安全审查后加固 WebSocket：连接在 access token 到期时关闭（4401），连接与订阅限流。<br>• v1.4 较 v1.3：B4 WebSocket 协议定稿，断线恢复改为每次订阅下发快照，presence 只有在线 / 离线，Redis 故障时本机兜底推送。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与前端 TRD v1.3，Google 登录接入真实校验，Apple 登录延后，本地端口统一为 8090。<br>• v1.2 较 v1.1：对齐 PRD v1.4，新增房主管理，修正消息表分区方案，补充本地运行说明。 |
+| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.20》 |
+| 配套文档 | 《前端 TRD（Flutter）v1.25》：WebSocket 协议、API 调用方式以本文第 8、9 章为准 |
 | 语言 / 运行时 | Go 1.26（以 `go.mod` 为准；v1.17 起不低于 1.26.11，修复 1.26.2 标准库的已知漏洞） |
 | 开发模式 | **单人全栈开发**，所有选型以“一个人能长期维护”为第一约束 |
 | 目标区域 | 日本东京区域起步（覆盖 JP / KR / TW 延迟；中国大陆暂不首发） |
@@ -31,7 +31,7 @@
 | :-- | :-- | :-- |
 | 微服务拆分 | 不做，模块化单体 + 独立 worker | 单人维护成本过高 |
 | K8s + 自动扩缩容 | MVP 不上，用 Docker Compose；灰度后再评估托管容器服务 | 3–5 万在线一台 4C8G 可承载，K8s 的运维成本不划算 |
-| 分库分表 | 不做；消息表 MVP 也**不分区**，靠 30 天脱敏/清理任务控制体积 | 峰值写入约 200 QPS，单库远未到瓶颈；且分区表要求唯一键包含分区键，会破坏消息幂等约束 |
+| 分库分表 | 不做；消息表 MVP 也**不分区**，靠 30 天清理任务（整行删除，v1.19）控制体积 | 峰值写入约 200 QPS，单库远未到瓶颈；且分区表要求唯一键包含分区键，会破坏消息幂等约束 |
 | 限流 / 熔断 / 降级 | **第一天就做** | 真正会出事的是 LLM 调用与验证码刷量，见第 12 章 |
 | 读写分离、多级缓存 | 灰度后按监控数据再决定 | 没有数据就不优化 |
 
@@ -65,22 +65,22 @@
 | Web 框架 | Gin | 生态成熟，资料多，单人上手快 |
 | WebSocket | `coder/websocket` | 维护活跃，API 简洁，原生支持 context |
 | 数据库 | **PostgreSQL 16** | JSONB、行级锁、`FOR UPDATE SKIP LOCKED` 一套搞定 |
-| 数据访问 | `pgx` + `sqlc` | 编译期生成类型安全查询，单人开发能少写大量样板；复杂事务手写 SQL |
-| 迁移 | `goose` | 纯 SQL 迁移，简单可靠 |
-| 缓存 / 限流 / 在线状态 | Redis 7（`go-redis`） | 缓存、令牌桶限流、presence、Pub/Sub |
-| 异步任务 | `asynq`（基于 Redis） | 重试、延迟、优先级队列、Web UI，省去自己搭 Kafka |
-| 定时任务 | worker 内置 cron（asynq 的 Scheduler） | 过期验证码清理、数据脱敏、统计汇总 |
+| 数据访问 | `pgx`，SQL 手写在 repository 里 | v1.25：原计划的 `sqlc` 没有引入（B2、B3 设计时决定：查询量不大，手写更直接），以后查询多到难管理再评估 |
+| 迁移 | `goose` | 纯 SQL 迁移，简单可靠；迁移文件用 `go:embed` 打进二进制（`db/migrations/embed.go`），由 `cmd/tools/migrate` 执行 |
+| 缓存 / 限流 / 在线状态 | Redis 7（`go-redis`） | 缓存、固定窗口计数限流、presence、Pub/Sub（v1.25：原写“令牌桶”，实际一直是固定窗口计数） |
+| 异步任务 | `asynq`（基于 Redis） | 重试、延迟、优先级队列，省去自己搭 Kafka；队列 `translate` / `push` / `polish` / `default`，权重 6 / 4 / 3 / 1 |
+| 定时任务 | worker 进程内的两个循环（v1.25：没有用 asynq 的 Scheduler） | 补偿扫描每 60 秒（`task.RunSweeper`）；清理每 5 分钟（`task.RunCleanup`：自动打卡、到期删号、消息清理、审核记录清理）。只跑一个 worker 时足够；加第二个 worker 前要先确认两个 worker 同时跑这些循环不会出问题 |
 | 熔断 | `sony/gobreaker` | 给每个 AI 供应商单独一个熔断器 |
 | LLM 供应商（v1.9） | 主：Google Gemini（`google.golang.org/genai`）；备用：Anthropic Claude（`github.com/anthropics/anthropic-sdk-go/v2`） | 都用官方 Go SDK；开发期 Gemini 用免费层，有真实用户前须换付费层或让 Claude 当主力（见 10.2）；MVP 不接机器翻译兜底 |
 | 鉴权 | `golang-jwt/jwt/v5` + Apple / Google ID Token 校验 | 见第 13 章 |
 | 推送 | FCM HTTP v1（iOS 通过 FCM 转 APNs） | 一个入口覆盖双端；中国大陆厂商推送通道暂不做 |
-| 配置 | 环境变量 + `koanf` | 12-factor，密钥不进仓库 |
+| 配置 | 环境变量，`os.Getenv` 读取；local 时用 `godotenv` 读 `.env`（不覆盖已有变量） | 12-factor，密钥不进仓库。v1.25：原计划的 `koanf` 没有用，B1 实现时直接用标准库（变量都是扁平字符串，不需要多来源合并），当时没有记录，这次补记；启动自检照 15.4 实现 |
 | 日志 | 标准库 `log/slog`（JSON） | 零依赖，够用 |
-| 指标 / 追踪 | Prometheus metrics + OpenTelemetry（可选） | 先指标，后追踪 |
-| 错误上报 | Sentry | 免费额度足够 MVP |
-| 对象存储 | S3 兼容（分享海报、美术资源）+ CDN |  |
-| 接口契约 | OpenAPI 3（`openapi.yaml`）+ `oapi-codegen` | **前后端都是你一个人写**，用契约生成 Go 服务端桩与 Dart 客户端，能避免大量对接错误 |
-| 部署 | Docker + Docker Compose + Caddy（自动 HTTPS，原生支持 WebSocket） | 见第 15 章 |
+| 指标 / 追踪 | Prometheus metrics（`prometheus/client_golang`） | 先指标；OpenTelemetry 追踪没有接，等多节点后再说 |
+| 错误上报 | Sentry（`sentry-go`） | 免费额度足够 MVP；没配 DSN 不工作 |
+| 对象存储 | 暂不使用（v1.25） | 分享海报由客户端渲染，宠物与装扮由客户端代码绘制；原写的 S3 + CDN 到真正需要时再接 |
+| 接口契约 | OpenAPI 3（`api/openapi.yaml`），手写维护 | **前后端都是你一个人写**，契约是对接的唯一依据。v1.25：后端没有用 `oapi-codegen` 生成桩代码，改为契约测试（`internal/server/contract_test.go`，用 `kin-openapi` 加载契约：契约本身合法、真实路由与契约里的接口一一对应、每个接口都声明了错误外壳；响应字段不逐一比对，靠各 handler 的测试）；前端用 `swagger_parser` 生成客户端（前端 TRD v1.3） |
+| 部署 | Docker + Docker Compose + Caddy（自动 HTTPS，原生支持 WebSocket） | 计划，B8b 才做；现在只在本机运行，见第 15 章 |
 
 **刻意不选**：Kafka（量级不需要，asynq 足够）、gRPC（对外是移动端，REST + WS 更省事）、Elasticsearch（没有搜索需求）、自建 K8s。
 
@@ -101,31 +101,30 @@ flowchart TB
 
     subgraph ApiProc["api 进程（cmd/api）"]
         direction TB
-        MW["Middleware 层\n版本检查(426) · 请求ID · 日志 · Recovery\n鉴权 · 限流 · onboarding 校验"]
-        Handler["Handler 层\nREST 接口 + ws_handler（HTTP→WS 升级）"]
-        Service["Service 层\nauth · user · invite · room · chat · checkin · safety\nmoderation · hub · presence"]
-        Repo["Repository 层\n（pgx + sqlc，唯一访问 PostgreSQL 的地方）"]
+        MW["Middleware 层\n请求ID · 访问日志 · 指标 · Recovery · 写时限\n并发上限 · 请求时限 · 鉴权 · 限流"]
+        Handler["Handler 层\nREST 接口 + ws_handler（HTTP→WS 升级）\n+ /account/delete 静态页"]
+        Service["Service 层\nauth · user · join · room · manage · code · chat · translation\ncheckin · block · report · moderation · deletion · export\ndevice · widget · push_dispatcher · hub · presence · realtime"]
+        Repo["Repository 层\n（pgx 手写 SQL，唯一访问 PostgreSQL 的地方）"]
         Hub["WS Hub（hub_service）\n本机连接池 · 订阅 ws:events 后只推本机连接"]
     end
 
     subgraph WorkerProc["worker 进程（cmd/worker）"]
         direction TB
-        Tasks["Task 层（asynq 消费者）\ntranslate · polish · push · cleanup\n+ Scheduler 定时任务"]
-        WService["Service 层（与 api 同一份代码）\nai_gateway（AI 网关）· push_service · moderation"]
+        Tasks["Task 层\nasynq 消费者：translate · polish · push\n进程内循环：补偿扫描（60 秒）· 清理（5 分钟）"]
+        WService["Service 层（与 api 同一份代码）\nai_gateway · translation · polish · push_service\nmoderation · deletion · retention"]
         WRepo["Repository 层"]
     end
 
     subgraph Storage["存储"]
         PG[("PostgreSQL 16\n业务数据 · messages · 行锁事务")]
-        Redis[("Redis 7\n缓存 · 限流 · presence\nPub/Sub · Stream · asynq 队列")]
+        Redis[("Redis 7\n缓存 · 限流 · presence\nPub/Sub · asynq 队列")]
     end
 
     subgraph External["外部依赖"]
         LLM["LLM 供应商\nGemini（主）/ Claude（备用）"]
         FCM["FCM（iOS 经 APNs）"]
-        ModAPI["内容审核 API"]
-        IDP["Apple / Google\nID Token 校验"]
-        S3["S3 兼容存储 + CDN"]
+        IDP["Google ID Token 校验\n（Apple 延后）"]
+        Sentry["Sentry\n（配了 DSN 才上报）"]
     end
 
     AppRest --> Caddy
@@ -150,9 +149,12 @@ flowchart TB
     WService -->|"message.translated 等事件 publish"| Redis
     WService --> LLM
     WService --> FCM
-    WService --> ModAPI
-    Service -.->|"海报/美术资源"| S3
+    Service -.->|"Redis 不可用时本进程内翻译（v1.9）"| LLM
+    ApiProc -.->|"ERROR 日志 · panic"| Sentry
+    WorkerProc -.->|"ERROR 日志 · panic"| Sentry
 ```
+
+v1.25：图里去掉了没有接入的“内容审核 API”和“S3 兼容存储”，Redis 里去掉了 v1.9 已删的 Stream；中间件换成实际的链（见 4.4），Service 列表按现有文件补齐。
 
 **读图要点：**
 
@@ -166,22 +168,22 @@ flowchart TB
 | 进程 | 入口 | 职责 | 扩容方式 |
 | :-- | :-- | :-- | :-- |
 | api | `cmd/api` | REST、WebSocket 长连接、事件分发、同步校验与落库 | 加节点；因事件走 Redis Pub/Sub，节点之间无状态依赖 |
-| worker | `cmd/worker` | AI 翻译/润色、推送、定时任务（过期码清理、数据脱敏、统计汇总） | 调大 asynq 并发数或加节点，与 api 独立伸缩 |
-| tools | `cmd/tools/*` | 一次性命令行工具：`seedcodes`（零号用户种子码）、`backfill` 等；不参与线上常规请求 | 不扩容，手动运行 |
+| worker | `cmd/worker` | AI 翻译/润色、推送、补偿扫描（每 60 秒）、清理循环（每 5 分钟：删除反悔期内自动打卡、到期删号、消息与审核记录 30 天清理） | 调大 asynq 并发数或加节点，与 api 独立伸缩（加节点前见第 3 章“定时任务”一行） |
+| tools | `cmd/tools/*` | 手动运行的命令行工具，不参与线上常规请求（v1.25 按实际补齐）：`migrate`（`up` / `down` / `status`）、`seed`（本地测试数据，只能 `APP_ENV=local`）、`modctl`（运营：审核记录、举报、封禁与解封、`whois`、`find-email`、`delete`）、`polisheval`（润色评测）、`loadgen`（压测）、`genhanzi`（生成 `pkg/lang` 的简繁字表，只能在 Windows 上跑）。原写的 `seedcodes`、`backfill` 没有做；**线上生成零号种子码的工具还没有**，`seed` 只能在本地用，上线前要补（B8b） | 不扩容，手动运行 |
 
 ### 4.3 分层架构与依赖方向
 
 ```mermaid
 flowchart LR
-    Entry["入口层\ncmd/api · cmd/worker"]
-    MW["middleware\n鉴权 · 限流 · 版本检查"]
+    Entry["入口层\ncmd/api · cmd/worker\n（装配用 internal/bootstrap、internal/server）"]
+    MW["middleware\n鉴权 · 限流 · 并发与时限"]
     H["handler\nREST / WS 接入"]
-    T["task\nasynq 任务入口"]
+    T["task\nasynq 任务入口 · 后台循环"]
     S["service\n业务逻辑"]
     R["repository\n数据访问"]
-    P["platform\ndb · redis · queue · storage · clock"]
+    P["platform\ndb · redis · queue · ratelimit · realtime\naistore · pushstore · metrics · errreport 等"]
     M["model\n实体 · DTO · 事件帧 · 错误码"]
-    PK["pkg\nllm · fcm · idtoken · wordfilter"]
+    PK["pkg\nllm · fcm · idtoken · wordfilter · lang"]
 
     Entry --> MW --> H --> S
     Entry --> T --> S
@@ -195,30 +197,37 @@ flowchart LR
 
 | 层 | 目录 | 职责 | 不允许做的事 |
 | :-- | :-- | :-- | :-- |
-| 入口 | `cmd/*` | 读配置、装配依赖、启动 HTTP 服务 / asynq 消费者 / 后台任务 | 不含业务逻辑 |
-| middleware | `internal/middleware` | 请求ID、日志、Recovery、版本检查（426）、JWT 鉴权、onboarding 校验、限流 | 不直接查库（鉴权通过 Service 接口） |
-| handler | `internal/handler` | 参数绑定与校验、调用 service、组装 `{data}` / `{error}` 响应、WS 升级 | 不含业务规则，不直接访问 Repository |
-| task | `internal/task` | asynq 任务处理函数与 Scheduler 定时任务；与 handler 同级，都只是 Service 的调用方 | 不含业务规则 |
+| 入口 | `cmd/*` | 读配置、装配依赖、启动 HTTP 服务 / asynq 消费者 / 后台循环；`internal/bootstrap` 放 api 与 worker 共用的装配（AI 供应商链、价格），`internal/server` 放路由与 HTTP 服务 | 不含业务逻辑 |
+| middleware | `internal/middleware` | 请求ID、访问日志、指标、Recovery、写时限、全局与单 IP 并发上限、请求时限、JWT 鉴权（`Auth` / `AuthAllowPending`）、按 IP / 用户限流 | 不直接查库（鉴权通过 `AccountChecker` 接口） |
+| handler | `internal/handler` | 参数绑定与校验、调用 service、组装 `{data}` / `{error}` 响应、WS 升级、`/account/delete` 静态页；每个 handler 用 `Routes(v1)` 注册自己的路由，并用 `With…Limit` 挂自己的限流 | 不含业务规则，不直接访问 Repository |
+| task | `internal/task` | asynq 任务处理函数（translate、polish、push）与两个后台循环（补偿扫描、清理）；与 handler 同级，都只是 Service 的调用方 | 不含业务规则 |
 | service | `internal/service` | 核心业务逻辑：验证码入房、消息发送、AI 网关、打卡、举报屏蔽、事件发布；事务边界在这里划定 | 不写 SQL，不依赖 Gin |
 | repository | `internal/repository` | **唯一**访问 PostgreSQL 的地方，对上暴露 interface，便于单测 mock；跨表事务通过 `TxManager` 传入 | 不含业务规则 |
 | model | `internal/model` | 数据库实体、接口 DTO、WS 事件帧、业务错误码；不依赖任何其他层 | 不含逻辑 |
-| platform | `internal/platform` | 数据库连接池、Redis 客户端、asynq 队列、对象存储、时钟等基础设施 | 不含业务概念 |
-| pkg | `pkg/*` | 与业务无关、可复用的外部能力封装（LLM 供应商、FCM、Apple/Google ID Token 校验、敏感词自动机） | 不依赖 `internal/*` |
+| platform | `internal/platform` | 数据库连接池与迁移、Redis 客户端与熔断、asynq 队列、限流计数（Redis + 进程内兜底）、事件总线与 presence 存储、AI 缓存与成本计数、推送状态、指标、Sentry、日志等基础设施（清单见第 5 章）；时间统一由构造函数传入 `time.Now`，没有单独的 clock 包 | 不含业务概念 |
+| pkg | `pkg/*` | 与业务无关、可复用的外部能力封装（LLM 供应商、FCM、Apple/Google ID Token 校验、敏感词自动机、按文字种类识别语言） | 不依赖 `internal/*` |
 
-**依赖规则（单向）：** `handler / task → service → repository → platform`；`model` 被所有层引用但自身不引用任何层；`middleware` 只依赖自己声明的小接口（如 `TokenParser`，由 `service.Issuer` 满足），写错误响应时复用 `handler` 的 `Fail`；`handler` 不反向依赖 `middleware`，请求ID、用户ID 通过 `model` 里的上下文键常量在两者之间传递；`service` 之间通过接口通信，禁止循环依赖，例如 `chat_service` 只依赖 `Translator`、`Publisher` 接口，不依赖具体的 `ai_gateway`。
+**依赖规则（单向）：** `handler / task → service → repository → platform`；`model` 被所有层引用但自身不引用任何层；`middleware` 只依赖自己声明的小接口（如 `TokenParser`，由 `service.Issuer` 满足；`AccountChecker`，由 `user_service` 满足），写错误响应时复用 `handler` 的 `Fail`；`handler` 不反向依赖 `middleware`，请求ID、用户ID 通过 `model` 里的上下文键常量在两者之间传递；`service` 之间通过接口通信，禁止循环依赖，例如 `chat_service` 只依赖 `Translator`、`Publisher` 接口，不依赖具体的 `ai_gateway`。
 
 ### 4.4 路由分组与鉴权
 
-| 分组 | 覆盖接口 | 中间件链 |
-| :-- | :-- | :-- |
-| 公开 | `POST /auth/login/apple`、`/auth/login/google`、`POST /auth/refresh`、`POST /auth/login/dev`（仅 `APP_ENV=local` 且 `DEV_LOGIN_ENABLED=true`）；健康检查 `/healthz`、`/readyz` | 版本检查 → 限流（按 IP） |
-| 登录即可（含未 onboarding） | `POST /auth/logout`、`GET /me`、`PATCH /me`、`POST /me/onboarding`、`PUT /devices/current`、`DELETE /me`、`POST /me/restore`、`GET /me/export` | 版本检查 → `Auth()`；`GET /me`、`DELETE /me`、`POST /me/restore`、`GET /me/export` 用 `AuthAllowPending()`，放行删除反悔期内的账号（v1.19，见 7.10；导出 v1.20，见 7.11） |
-| 登录且已 onboarding | `/codes*`、`/rooms*`、`/deliveries*`、`/config/phrases`、`/reports`、`/blocks*`、`/widget/snapshot`、`GET /ws` | 版本检查 → `Auth()` → `RequireOnboarded()` → 限流（按用户） |
-| 房主专属（在上一组基础上） | `DELETE /rooms/{id}/members/{uid}`、`POST /rooms/{id}/dissolve`、`POST /rooms/{id}/codes` | 同上；房主身份由 `room_service` 在事务内校验，失败返回 `NOT_ROOM_OWNER` |
+所有路由由 `internal/server/router.go` 装配：每个 handler 实现 `Routes(v1)`，在 `/api/v1` 下注册自己的路由，鉴权与限流由 handler 自己挂在路由上（v1.25：原写的“按分组统一挂中间件链”没有这样实现）。
 
-- 分组依据来自 7.1 的“账号状态与前后顺序”：已登录但未 onboarding 的用户只能访问 `GET /me`、`POST /me/onboarding` 等少数接口，其余一律返回 `ONBOARDING_REQUIRED`【假设：该错误码随 B3 落地，届时补入第 8 章清单】。
-- `Auth()` 负责校验 access token 并把 `user_id` 写入请求上下文；`RequireOnboarded()` 读取用户 `onboarded_at`；版本检查在最外层，客户端版本低于 `min_app_version` 时直接返回 HTTP 426 `UPGRADE_REQUIRED`。
-- **WebSocket** 沿用 7.3：升级请求用 `Authorization` 头携带 access token，通过与 REST 相同的中间件链后才由 `ws_handler` 升级并注册进 Hub。
+**全站中间件（`router.go`，所有请求）**：`JoinForwardedFor` → `RequestID` → `AccessLog` → `Metrics` → `Recovery` → `WriteDeadline`（15 秒）。
+
+**`/api/v1` 下的过载保护（WS 除外）**：`InFlightIP`（单 IP 连同上传中的请求 200）→ `BufferBody`（先读完请求体）→ `InFlightIP`（单 IP 50）→ `InFlight`（全局 200）→ `Deadline`（8 秒；`GET /me/export` 为 60 秒）。数值见 12.1。
+
+| 类别 | 接口 | 路由上挂的中间件 |
+| :-- | :-- | :-- |
+| 公开 | `POST /auth/login/apple`、`/auth/login/google`、`POST /auth/refresh`、`POST /auth/login/dev`（仅 `APP_ENV=local` 且 `DEV_LOGIN_ENABLED=true`）；探活 `/healthz`、`/readyz`（不在 `/api/v1` 下，也不受过载保护）；网页删除入口 `GET /account/delete`（不在 `/api/v1` 下） | 登录：按 IP 限流 + 登录并发上限；刷新与登出：按 IP 限流；删除入口页：按 IP 限流 |
+| 登录即可（含未 onboarding） | `POST /auth/logout`、`GET /me`、`PATCH /me`、`POST /me/onboarding`、`PUT /devices/current`、`DELETE /me`、`POST /me/restore`、`GET /me/export` | `Auth()`；`GET /me`、`DELETE /me`、`POST /me/restore`、`GET /me/export` 用 `AuthAllowPending()`，放行删除反悔期内的账号（v1.19，见 7.10；导出 v1.20，见 7.11）；删除与撤销、导出、设备登记各有按用户限流 |
+| 登录后的业务接口 | `/codes*`、`/rooms*`、`/deliveries*`、`/config/phrases`、`/reports`、`/blocks*`、`/widget/snapshot`、`GET /ws` | `Auth()` + 各自的按用户限流（12.1） |
+| 房主专属 | `DELETE /rooms/{id}/members/{uid}`、`POST /rooms/{id}/dissolve`、`POST /rooms/{id}/codes` | 同上；房主身份由 `room_manage_service` 在事务内校验，失败返回 `NOT_ROOM_OWNER` |
+
+- **onboarding 校验（v1.25 按实际改写）**：没有统一的 `RequireOnboarded()` 中间件。`POST /rooms/join`、`/blocks*`、`POST /reports` 在 service 里检查、WS 升级在 `ws_handler` 里检查，未 onboarding 返回 403 `ONBOARDING_REQUIRED`。其余业务接口不单独检查：自己的小屋在 onboarding 事务里才建（`user_service`），未 onboarding 的用户不在任何小屋里，按“不是成员”处理或拿到空结果，不会越权。这一点当时没有写进设计，v1.25 补记；是否补一个统一中间件，放到上线前（B8b）再定。
+- **版本检查（v1.25 按实际改写）**：REST 的版本检查中间件（低于 `min_app_version` 返回 HTTP 426 `UPGRADE_REQUIRED`）**还没有做**；B4 设计时写的是“hello 先下发 `min_app_version`，中间件另做”，之后一直没做。现在靠 WS `hello` 下发的 `min_app_version` 强制更新（前端两种都已处理），只发 REST 请求、不连 WS 的旧版本拦不住；App 还没发布，不存在旧版本。**公开上线前（B8b）补上**。错误码 `UPGRADE_REQUIRED` 保留在第 8 章，作为既定契约。
+- `Auth()` 校验 access token，并通过 `AccountChecker` 查一次 `users.status`，把 `user_id` 写入请求上下文；被封或已删返回 403 `ACCOUNT_DISABLED`，反悔期内（非 `AuthAllowPending` 路由）返回 403 `ACCOUNT_PENDING_DELETION`。
+- **WebSocket** 沿用 7.3：升级请求用 `Authorization` 头携带 access token，经按 IP 限流、`Auth()`、按用户限流与连接总数上限后，由 `ws_handler` 升级并注册进 Hub；WS 不受上面的过载保护与请求时限。
 
 ### 4.5 三条关键链路（跨层调用示意）
 
@@ -229,15 +238,16 @@ sequenceDiagram
     participant C as Flutter App
     participant MW as middleware
     participant H as room_handler
-    participant S as invite_service / room_service
+    participant S as join_service
     participant R as repository（TxManager）
     participant PG as PostgreSQL
     participant Pub as Publisher（Redis）
 
     C->>MW: POST /rooms/join {code}
-    MW->>MW: 版本检查 → Auth → RequireOnboarded → 限流（按用户，防刷码）
+    MW->>MW: 过载保护 → Auth → 入房并发上限（8）
     MW->>H: 通过
     H->>S: Join(userID, code)
+    S->>S: 未 onboarding → ONBOARDING_REQUIRED；输错冷却与 IP 计数（JoinGuard，防刷码）
     S->>R: WithTx(fn) 开启事务
     R->>PG: 按固定顺序加锁 users → invite_codes → rooms → room_members
     S->>S: 校验：码有效、非自己的码、未被 ban、房间未满、≤2 间房、年龄规则
@@ -326,139 +336,177 @@ sequenceDiagram
 
 采用经典分层：`handler`（接入）→ `service`（业务）→ `repository`（数据）→ `model`（实体），外加 `middleware`、`task`、`platform`、`pkg`。api 与 worker 共用同一套 service / repository / model。
 
+v1.25：本章按代码重写。原写的 `seedcodes`、`backfill`、`invite_handler`、`app_config_service` / `app_config_repo`、`delivery_repo`、`sqlcgen/`、`version_middleware`、`onboarding_middleware`、`task/scheduler.go`、`platform/storage`、`platform/clock`、`db/queries/`、`deploy/`、`test/` 都不存在（原因见第 3 章与 4.4）；测试文件（`*_test.go`）与源文件放在同一目录，下表不列。
+
 ```
 petbridge/
+├── .github/workflows/ci.yml           # CI：gofmt → go vet → 测试（PostgreSQL 16 / Redis 7 服务容器）→ govulncheck
+├── Taskfile.yml                       # go-task 任务（Windows 上代替 make），见 15.5
+├── .env.example                       # 本地配置样例（不含真实密钥）
 ├── cmd/
 │   ├── api/
-│   │   └── main.go                    # 入口：装配依赖，启动 HTTP + WS 服务
+│   │   ├── main.go                    # 入口：装配依赖、各 handler 的限流，启动 HTTP + WS 服务
+│   │   └── fallback_log.go            # Redis 不可用时“已改用本机兜底”的限频日志
 │   ├── worker/
-│   │   └── main.go                    # 入口：启动 asynq 消费者 + Scheduler
+│   │   ├── main.go                    # 入口：asynq 消费者（translate / polish / push）+ 补偿扫描与清理两个循环
+│   │   └── fallback_log.go
 │   └── tools/
-│       ├── seedcodes/main.go          # 一次性：生成零号用户种子码
-│       ├── backfill/main.go           # 一次性：数据回填
-│       └── modctl/main.go             # 运营 CLI：审核记录、举报处理、封禁 / 解封（v1.14，见 7.9）
+│       ├── migrate/                   # 迁移：up / down / status
+│       ├── seed/                      # 本地测试数据（只能 APP_ENV=local，见 15.5）
+│       ├── modctl/                    # 运营 CLI：flags、reports、ban / unban、whois、find-email、delete（v1.14、v1.20）
+│       ├── polisheval/                # 润色评测（v1.12），testdata/ 放评测集
+│       ├── loadgen/                   # 压测：ws / room / join / ai（v1.20）
+│       └── genhanzi/                  # 生成 pkg/lang/hanzi_tables.go，只能在 Windows 上跑（v1.24）
 ├── api/
-│   └── openapi.yaml                   # 接口契约（前后端共用）
+│   └── openapi.yaml                   # 接口契约（前后端共用），手写维护，契约测试见 internal/server
+├── db/
+│   └── migrations/                    # goose SQL（0001–0011）+ embed.go（打进二进制）
 ├── internal/
+│   ├── bootstrap/
+│   │   └── ai.go                      # api 与 worker 共用：按配置组装 AI 供应商链、价格、是否计成本
 │   ├── config/
-│   │   └── config.go                  # koanf 配置加载（环境变量），启动自检
+│   │   └── config.go                  # 读环境变量（local 时先读 .env），启动自检（15.4）
 │   ├── server/
-│   │   └── router.go                  # 路由分组与中间件链装配（见 4.4）
+│   │   ├── router.go                  # 全站中间件、/api/v1 过载保护、挂各 handler 的路由（4.4）
+│   │   └── server.go                  # HTTP 服务：超时、优雅停机（先给 WS 发 server.restart）
 │   ├── handler/                       # HTTP / WS 接入层（Gin）
-│   │   ├── response.go                # 统一 {data} / {error} 响应、错误码映射
+│   │   ├── response.go                # 统一 {data} / {error} 响应
+│   │   ├── overload.go                # 503 NOT_READY：过载、数据库超时或断开
+│   │   ├── limit_ip.go                # 按 IP 计数用的地址（IPv6 取 /64）
 │   │   ├── health_handler.go          # /healthz、/readyz
-│   │   ├── auth_handler.go            # 登录（Apple/Google）、刷新、登出
-│   │   ├── user_handler.go            # /me、onboarding、mbti-change、账号删除
+│   │   ├── auth_handler.go            # 登录（Google；Apple 延后）、dev 登录、刷新、登出
+│   │   ├── user_handler.go            # /me（含 PATCH 改母语）、onboarding、删号与撤销、数据导出
 │   │   ├── device_handler.go          # PUT /devices/current
-│   │   ├── invite_handler.go          # /codes、share-card
-│   │   ├── room_handler.go            # join、详情、leave、移除成员、解散、补码
-│   │   ├── chat_handler.go            # 发送/拉取消息、接收方润色（已读随 B7）
+│   │   ├── code_handler.go            # GET /codes、share-card
+│   │   ├── room_handler.go            # 入房、我的小屋
+│   │   ├── room_manage_handler.go     # 移除成员、解散、补码、退出
+│   │   ├── chat_handler.go            # 发送 / 拉取消息、接收方润色
 │   │   ├── checkin_handler.go         # 打卡、装扮
 │   │   ├── config_handler.go          # /config/phrases
-│   │   ├── block_handler.go           # /blocks（v1.14）
-│   │   ├── report_handler.go          # /reports（v1.14）
+│   │   ├── block_handler.go           # /blocks
+│   │   ├── report_handler.go          # /reports
 │   │   ├── widget_handler.go          # /widget/snapshot
-│   │   └── ws_handler.go              # HTTP → WebSocket 升级，连接注册进 Hub
-│   ├── service/                       # 业务逻辑层（不写 SQL，不依赖 Gin）
-│   │   ├── auth_service.go            # ID Token 校验、JWT 签发/校验、刷新令牌轮换
-│   │   ├── user_service.go            # 用户、onboarding 事务、MBTI→宠物映射
-│   │   ├── invite_service.go          # 验证码生成、校验、奖励发放（核心）
-│   │   ├── token_service.go           # JWT Issuer（签发/校验 access token）、刷新令牌生成与哈希
-│   │   ├── pet.go                     # MBTI → 宠物映射
-│   │   ├── errors.go                  # 业务哨兵错误（ErrAccountDisabled 等）、ValidationError
-│   │   ├── ports.go                   # service 依赖的 repository 接口（TxRunner、UserStore 等）
-│   │   ├── room_service.go            # 入房事务、成员、房主管理（踢人/解散/补码）
-│   │   ├── chat_service.go            # 消息同步段：校验、审核、幂等落库、推原文卡片、入队；拉取；润色入口
-│   │   ├── translation_service.go     # 翻译任务：按语言分组、写 deliveries、发 message.translated（v1.9）
-│   │   ├── polish_service.go          # 润色任务与 10.3 程序校验（v1.9）
-│   │   ├── ai_gateway.go              # AI 网关：缓存→并发上限→熔断→供应商链→降级（v1.9，原 ai_service）
-│   │   ├── quota_service.go           # 润色配额、每分钟上限、全局每日预算与翻译硬上限（v1.9）
-│   │   ├── phrases.go                 # 短语模板表（代码常量，带版本号）（v1.9）
-│   │   ├── checkin_service.go         # 打卡事务、全员奖励、装扮列表（v1.15）
-│   │   ├── decor.go                   # 装扮目录与数值（代码常量，v1.15）
-│   │   ├── moderation_service.go      # Moderator 接口与 WordlistModerator（v1.14：本地词库 + 模型 risk）
-│   │   ├── modwords/                  # 五语种种子词库（go:embed 打进二进制，v1.14）
-│   │   ├── block_service.go           # 屏蔽（v1.14）
-│   │   ├── report_service.go          # 举报（v1.14）
-│   │   ├── push_service.go            # worker 侧推送判断与发送（v1.18；在线、夜间、合并、每日上限）
-│   │   ├── deletion_service.go        # 账号删除：申请、撤销、自动打卡、最终处理（v1.19）
-│   │   ├── retention_service.go       # 消息与审核记录 30 天清理（v1.19）
-│   │   ├── push_dispatcher.go         # api 侧：算接收人、过滤屏蔽、入队（v1.18）
-│   │   ├── push_rules.go              # 夜间判断、语言选择、五语种文案（v1.18）
-│   │   ├── widget_service.go          # Widget 快照（v1.18）
-│   │   ├── hub_service.go             # WS Hub：本机连接池、订阅 ws:events、分发
-│   │   ├── presence_service.go        # presence 刷新与状态广播
-│   │   ├── event_publisher.go         # Publisher：房间 seq、写 ws:events 频道、Redis 故障时本机兜底
-│   │   └── app_config_service.go      # app_config 读取（进程内缓存 30 秒）
-│   ├── repository/                    # 数据访问层（pgx + sqlc），唯一访问 PostgreSQL 的地方
-│   │   ├── tx.go                      # TxManager：WithTx，保证全局加锁顺序
-│   │   ├── sqlcgen/                   # sqlc 生成代码（勿手改）
-│   │   ├── user_repo.go
-│   │   ├── auth_identity_repo.go
-│   │   ├── refresh_token_repo.go
-│   │   ├── device_repo.go
-│   │   ├── room_repo.go
-│   │   ├── room_member_repo.go        # 含 room_bans
-│   │   ├── invite_code_repo.go
-│   │   ├── reward_repo.go             # reward_grants、invite_edges
-│   │   ├── message_repo.go
-│   │   ├── delivery_repo.go
-│   │   ├── checkin_repo.go            # 含 room_progress、room_decor
-│   │   ├── block_repo.go              # blocks（v1.14）
-│   │   ├── report_repo.go             # reports（v1.14）
-│   │   ├── mod_flag_repo.go           # mod_flags（v1.14）
-│   │   ├── ai_usage_repo.go
-│   │   └── app_config_repo.go
-│   ├── model/                         # 实体、DTO、事件帧、错误码（不依赖其他层）
-│   │   ├── user.go
-│   │   ├── room.go
-│   │   ├── invite_code.go
-│   │   ├── message.go                 # Message、Delivery
-│   │   ├── checkin.go
-│   │   ├── moderation.go              # 审核取值、mod_flags 记录（v1.14）
-│   │   ├── auth.go                    # Tokens、LoginResult 等认证相关 DTO
-│   │   ├── event.go                   # WS 帧与事件负载（对应第 9 章）
-│   │   └── errcode.go                 # 业务错误码（对应第 8 章）、上下文键常量、ErrNotFound / ErrAlreadyExists
+│   │   ├── account_page_handler.go    # GET /account/delete（网页删除入口，v1.20）
+│   │   ├── static/account_delete.html # 上面那一页（go:embed）
+│   │   └── ws_handler.go              # HTTP → WebSocket 升级、读写循环、关闭码、停机
 │   ├── middleware/
 │   │   ├── request_id_middleware.go
-│   │   ├── logger_middleware.go       # slog JSON 日志
+│   │   ├── logger_middleware.go       # AccessLog：slog JSON，IP 与哈希后的用户 id
+│   │   ├── metrics_middleware.go      # 按路由模板与状态码计数、计时
 │   │   ├── recovery_middleware.go
-│   │   ├── version_middleware.go      # min_app_version 校验，低版本返回 426
-│   │   ├── auth_middleware.go         # Auth()：校验 access token，写入 user_id
-│   │   ├── onboarding_middleware.go   # RequireOnboarded()
-│   │   └── ratelimit_middleware.go    # Redis 令牌桶：按 IP / 用户 / 接口
-│   ├── task/                          # worker 入口层（asynq）
-│   │   ├── translate_task.go          # translate:{message_id}：翻译 + 后置审核 + 发布事件
-│   │   ├── polish_task.go             # polish:{delivery_id}
-│   │   ├── sweep_task.go              # 补偿扫描：重新入队停住的翻译 / 润色（v1.9）
-│   │   ├── push_task.go
-│   │   ├── cleanup_task.go            # 每 5 分钟一轮：自动打卡、到期删号、消息与审核记录清理（v1.19）
-│   │   └── scheduler.go               # 定时任务注册
-│   └── platform/                      # 基础设施
-│       ├── db/                        # pgx 连接池、迁移执行
+│   │   ├── limit_middleware.go        # 并发上限（全局 / 单 IP）、先读完请求体、请求时限、写时限、X-Forwarded-For 合并
+│   │   ├── auth_middleware.go         # Auth()、AuthAllowPending()
+│   │   └── ratelimit_middleware.go    # 按 IP / 用户的固定窗口限流
+│   ├── service/                       # 业务逻辑层（不写 SQL，不依赖 Gin）
+│   │   ├── ports.go                   # service 依赖的 repository 接口（TxRunner、UserStore 等）
+│   │   ├── realtime_ports.go          # 实时相关接口：Conn、Bus、PresenceStore 等
+│   │   ├── errors.go                  # 业务哨兵错误与带详情的错误类型
+│   │   ├── retry_tx.go                # 遇到序列化 / 死锁类错误最多重试一次的事务
+│   │   ├── local_day.go               # 按用户时区算“当天”的起止（处理没有零点的日期）
+│   │   ├── auth_service.go            # ID Token 登录、刷新令牌轮换与重放检测、登出
+│   │   ├── token_service.go           # JWT Issuer、刷新令牌生成与哈希
+│   │   ├── user_service.go            # 资料、onboarding 事务（同时建自己的小屋与注册验证码）、账号状态
+│   │   ├── native_lang.go             # 修改母语与冷却（v1.24）
+│   │   ├── pet.go                     # MBTI → 宠物映射
+│   │   ├── invite_service.go          # 验证码生成与格式
+│   │   ├── reward.go                  # 入房奖励码数量
+│   │   ├── join_service.go            # 验证码入房事务（7.2）
+│   │   ├── room_service.go            # 我的小屋查询
+│   │   ├── room_manage_service.go     # 房主管理：移除、解散、补码；成员退出（7.8）
+│   │   ├── code_service.go            # 我的验证码、share-card
+│   │   ├── chat_service.go            # 消息同步段：校验、审核、幂等落库、推原文卡片、入队；拉取；润色入口
+│   │   ├── translation_service.go     # 翻译任务、本进程内翻译池（Redis 不可用时）、补偿扫描
+│   │   ├── polish_service.go          # 润色任务与 10.3 程序校验
+│   │   ├── ai_gateway.go              # AI 网关：缓存 → 并发上限 → 预算 → 熔断 → 供应商链
+│   │   ├── quota_service.go           # 润色配额与每日预算
+│   │   ├── phrases.go                 # 短语模板表（代码常量，带版本号）
+│   │   ├── moderation_service.go      # Moderator 接口与 WordlistModerator（本地词库 + 模型 risk）
+│   │   ├── modwords/                  # 五语种种子词库（go:embed）
+│   │   ├── block_service.go           # 屏蔽
+│   │   ├── report_service.go          # 举报
+│   │   ├── checkin_service.go         # 打卡事务、全员奖励、装扮列表
+│   │   ├── decor.go                   # 装扮目录与阈值（代码常量）
+│   │   ├── device_service.go          # 设备登记
+│   │   ├── widget_service.go          # Widget 快照
+│   │   ├── push_dispatcher.go         # api 与 worker 共用：算接收人、过滤屏蔽、入队推送
+│   │   ├── push_rules.go              # 夜间判断、语言选择、五语种文案
+│   │   ├── push_service.go            # worker：在线、合并、每日上限判断后经 FCM 发送
+│   │   ├── deletion_service.go        # 账号删除：申请、撤销、反悔期内自动打卡、到期最终处理
+│   │   ├── retention_service.go       # 消息与审核记录 30 天清理
+│   │   ├── export_service.go          # 数据导出（一个只读快照事务）
+│   │   ├── events.go                  # 事件类型、编号与路由方式
+│   │   ├── event_publisher.go         # Publisher：房间 seq、写 ws:events、Redis 故障时本机兜底
+│   │   ├── hub_service.go             # WS Hub：本机连接池、订阅 ws:events、分发
+│   │   ├── presence_service.go        # presence 刷新与上下线广播
+│   │   └── realtime_service.go        # WS 的房间请求：订阅快照、pet.tap
+│   ├── repository/                    # 数据访问层（pgx 手写 SQL），唯一访问 PostgreSQL 的地方
+│   │   ├── tx.go                      # TxManager：WithTx、只读快照事务、可重试错误判断；全局加锁顺序
+│   │   ├── user_repo.go
+│   │   ├── auth_identity_repo.go      # 含 email_hash
+│   │   ├── refresh_token_repo.go      # 含令牌族
+│   │   ├── device_repo.go
+│   │   ├── room_repo.go
+│   │   ├── room_member_repo.go
+│   │   ├── ban_repo.go                # room_bans
+│   │   ├── invite_code_repo.go
+│   │   ├── reward_repo.go             # reward_grants、invite_edges
+│   │   ├── message_repo.go            # messages 与 deliveries
+│   │   ├── checkin_repo.go            # checkins、room_progress、room_decor
+│   │   ├── block_repo.go
+│   │   ├── report_repo.go
+│   │   ├── mod_flag_repo.go
+│   │   ├── ai_usage_repo.go
+│   │   ├── account_cleanup_repo.go    # 删号：吊销令牌、删设备、抹资料与登录身份
+│   │   └── export_repo.go             # 数据导出要读的全部内容
+│   ├── model/                         # 实体、DTO、事件帧、错误码（不依赖其他层）
+│   │   ├── user.go
+│   │   ├── auth.go
+│   │   ├── room.go                    # 小屋、成员、验证码
+│   │   ├── message.go
+│   │   ├── checkin.go
+│   │   ├── moderation.go
+│   │   ├── push.go                    # 推送任务负载
+│   │   ├── export.go                  # 导出文件结构
+│   │   ├── event.go                   # WS 帧、事件负载、关闭码（第 9 章）
+│   │   └── errcode.go                 # 业务错误码（第 8 章）、上下文键常量、ErrNotFound 等
+│   ├── task/                          # worker 入口层
+│   │   ├── translate_task.go          # translate
+│   │   ├── polish_task.go             # polish
+│   │   ├── push_task.go               # push:send、push:widget
+│   │   ├── sweep_task.go              # RunSweeper：每 60 秒重新入队停住的翻译 / 润色
+│   │   └── cleanup_task.go            # RunCleanup：每 5 分钟依次跑自动打卡、到期删号、消息清理、审核记录清理
+│   └── platform/                      # 基础设施，不含业务概念
+│       ├── db/                        # pgx 连接池（语句、锁、空闲事务超时）、迁移执行；dbtest/ 是测试用的库
+│       ├── redis/                     # 客户端与熔断
+│       ├── queue/                     # asynq 入队、队列名、重试间隔、队列积压
+│       ├── ratelimit/                 # 计数器（Redis、进程内、二者兜底）、入房与润色的限流规则
+│       ├── realtime/                  # 房间 seq 与 ws:events（bus）、presence 存储
+│       ├── aistore/                   # 翻译 / 润色缓存、AI 成本计数
+│       ├── pushstore/                 # 推送合并、每日计数、Widget 刷新窗口等键
+│       ├── metrics/                   # Prometheus 指标与指标端口
+│       ├── errreport/                 # Sentry（白名单字段）
 │       ├── logger/                    # slog JSON 日志构造
-│       ├── redis/
-│       ├── queue/                     # asynq client / server 封装
-│       ├── storage/                   # S3 兼容存储
-│       └── clock/
+│       ├── logid/                     # 日志里的用户 id 哈希
+│       ├── emailhash/                 # 登录邮箱哈希（v1.20）
+│       ├── buildinfo/                 # 当前构建的 git 提交号（Sentry release）
+│       └── safego/                    # 后台 goroutine 的 panic 兜底与计数
 ├── pkg/                               # 与业务无关、可复用，不依赖 internal/*
-│   ├── llm/                           # Translator / Polisher 接口；gemini/、claude/、fake/ 三个实现（v1.9）
-│   ├── fcm/                           # FCM HTTP v1 封装
-│   ├── idtoken/                       # Apple / Google ID Token 校验（Verifier 接口；Google 用 JWKS 真实校验，Apple 暂为占位）
-│   └── wordfilter/                    # Aho-Corasick 敏感词自动机（v1.14：所有语种合成一个自动机，见 7.9）
-├── db/
-│   ├── migrations/                    # goose SQL
-│   └── queries/                       # sqlc 查询源文件
-├── deploy/                            # compose.yml、Caddyfile、备份脚本
-├── scripts/                           # 本地开发脚本（Windows PowerShell）
-└── test/                              # 集成测试、k6 压测脚本
+│   ├── llm/                           # 接口、提示词、润色校验、价目表；gemini/、claude/、fake/ 三个实现
+│   ├── fcm/                           # FCM HTTP v1；没配凭据时用只打日志的实现
+│   ├── idtoken/                       # ID Token 校验（Google 用 JWKS 真实校验，Apple 暂未配置）
+│   ├── wordfilter/                    # Aho-Corasick 敏感词自动机与归一化
+│   └── lang/                          # 按文字种类识别语言、简繁字表（v1.24）
+├── scripts/                           # 本地 PowerShell 脚本：起 Redis、查 PostgreSQL、备份与恢复演练、故障演练、冒烟；lib/ 是共用函数
+└── docs/
+    ├── ops/                           # 运维手册 runbook.md、本机演练记录 drills/
+    └── superpowers/                   # 各阶段的设计（specs/）与实现计划（plans/）
 ```
 
 各层职责与允许/禁止事项见 4.3 的表格；这里再补充几条目录层面的约定：
 
 - **handler 只做接入**：参数绑定与校验、调用 service、组装响应，不含业务规则。
-- **service 划定事务边界**：需要多表原子性的操作（入房、onboarding、房主解散）由 service 通过 `repository.TxManager.WithTx` 开启事务，Repository 方法接收事务句柄；全局加锁顺序 `users → invite_codes → rooms → room_members`（见 7.2）统一在 `tx.go` 的约定与注释里维护。
-- **repository 暴露 interface**：service 依赖接口而不是具体实现，单元测试用 mock，集成测试用真实 PostgreSQL。
+- **service 划定事务边界**：需要多表原子性的操作（入房、onboarding、房主解散、删号）由 service 通过 `TxRunner`（`repository.TxManager` 实现，必要时包一层 `RetryTx`）开启事务，Repository 方法从 context 取事务句柄；全局加锁顺序 `users → invite_codes → rooms → room_members`（见 7.2）统一在 `tx.go` 的约定与注释里维护。
+- **repository 由接口隔离**：接口声明在 `service/ports.go`（service 需要什么就声明什么），repository 只提供实现；单元测试用假实现，集成测试用真实 PostgreSQL。
 - **model 零依赖**：只放结构体与常量，任何层都可引用。
 - **task 与 handler 同级**：二者都只是 service 的调用方；worker 进程不加载 Gin 与 handler。
 - **pkg 不依赖 internal**：保证外部供应商封装可单独测试、可复用。
@@ -472,28 +520,28 @@ petbridge/
 
 | 表 | 关键字段 | 说明 |
 | :-- | :-- | :-- |
-| users | id(uuid), nickname, native\_lang, mbti, pet\_type, age\_band, tz, region, mbti\_changed\_at, status(active/banned/pending\_deletion/deleted), deleted\_at, delete\_after, native\_lang\_changed\_at | pet\_type 由 mbti 映射后落库，保证宠物形象长期稳定；v1.19（迁移 0009）：`pending_deletion` 是删除反悔期，`delete_after` 是到期时间，最终处理开始时状态改为 `deleted`、`delete_after` 留到抹完资料才清空；删号后这一行留作墓碑（很多表的外键指向它），资料字段全部置空；部分索引 `(delete_after) where delete_after is not null`；v1.24（迁移 0011）：`native_lang_changed_at` 是上次修改母语的时间，为空表示从没改过（注册时选的不算） |
-| auth\_identities | provider, subject, user\_id, email\_hash | 唯一键 (provider, subject)，一个用户可绑多种登录方式；`email_hash`（v1.20，迁移 0010）是经提供方验证的登录邮箱的 HMAC-SHA256（密钥由 `JWT_SIGNING_KEY` 派生），只用于运营按邮箱找到删除申请人，不存邮箱本身，见 7.11 |
-| refresh\_tokens | id, user\_id, token\_hash, device\_id, expires\_at, revoked\_at | 只存哈希 |
+| users | id(uuid), nickname, native\_lang, mbti, pet\_type, age\_band, tz, region, mbti\_changed\_at, onboarded\_at, status(active/banned/pending\_deletion/deleted), deleted\_at, delete\_after, native\_lang\_changed\_at, created\_at | 登录时只建空行，onboarding 时填资料并写 `onboarded_at`（为空即“待 onboarding”，v1.25 补记）；`native_lang`、`age_band`、`mbti` 有取值约束；pet\_type 由 mbti 映射后落库，保证宠物形象长期稳定；v1.19（迁移 0009）：`pending_deletion` 是删除反悔期，`delete_after` 是到期时间，最终处理开始时状态改为 `deleted`、`delete_after` 留到抹完资料才清空；删号后这一行留作墓碑（很多表的外键指向它），资料字段全部置空；部分索引 `(delete_after) where delete_after is not null`；v1.24（迁移 0011）：`native_lang_changed_at` 是上次修改母语的时间，为空表示从没改过（注册时选的不算） |
+| auth\_identities | id(bigserial), provider(apple/google/dev), subject, user\_id, email\_hash, created\_at | 唯一键 (provider, subject)，索引 (user\_id)，一个用户可绑多种登录方式；`email_hash`（v1.20，迁移 0010）是经提供方验证的登录邮箱的 HMAC-SHA256（密钥由 `JWT_SIGNING_KEY` 派生），只用于运营按邮箱找到删除申请人，不存邮箱本身，见 7.11 |
+| refresh\_tokens | id, user\_id, token\_hash, device\_id, family\_id, replaced\_by, expires\_at, revoked\_at, created\_at | 只存哈希（`token_hash` 唯一）；`family_id` 是同一次登录轮换出来的令牌族、`replaced_by` 指向轮换后的新令牌，用于重放检测与 60 秒重试宽限（迁移 0002，v1.8；v1.25 补记）；索引 (user\_id)、(family\_id) |
 | devices | id, user\_id, install\_id, platform, push\_token, locale, widget\_installed, last\_seen\_at, updated\_at | 推送与 Widget 使用（v1.18，迁移 0008）：`install_id` 是客户端安装标识，等于登录时的 `device_id`；唯一键 (user\_id, install\_id)；`push_token` 非空时全表唯一；`locale` 只存五种 UI 语言之一，否则为 null；`widget_installed` 由 `PUT /devices/current` 上报，决定是否发送 `widget.refresh`；FCM 报 token 失效时置 null；v1.21：每个账号最多保留 10 台（`repository.MaxDevicesPerUser`），登记第 11 台时删掉最久没更新的，刚登记的这台一定留下：`install_id` 由客户端决定，worker 给一个用户推送时逐台发送，列表不能无限长 |
-| rooms | id, owner\_id, capacity(默认5), member\_count, status(open/full/closed) | 每个用户注册时自动拥有一间“自己的小屋” |
-| room\_members | room\_id, user\_id, seat\_no, role, joined\_at, left\_at, left\_reason(left/kicked/dissolved) | 在席唯一约束见 6.2 |
+| rooms | id, owner\_id, capacity(默认5), member\_count, status(open/full/closed), created\_at | 每个用户 onboarding 时自动拥有一间“自己的小屋”，`owner_id` 唯一 |
+| room\_members | id(bigserial), room\_id, user\_id, seat\_no(1–5), role(owner/member), joined\_at, left\_at, left\_reason(left/kicked/dissolved) | 在席唯一约束见 6.2；`left_at` 与 `left_reason` 同时为空或同时有值；索引 (user\_id) |
 | room\_bans | room\_id, user\_id, banned\_by, created\_at | 被房主移除者的黑名单，主键 (room\_id, user\_id)；入房时命中则按 CODE\_INVALID 处理 |
-| invite\_codes | code, room\_id, issued\_to, source, status, used\_by, used\_at, expires\_at, reward\_for（B3 迁移 0003：奖励码由哪个码触发，可空） | source：zero / signup / join\_reward / owner\_regen；status：unused / used / expired / void |
+| invite\_codes | code, room\_id, issued\_to, source, status, used\_by, used\_at, expires\_at, issued\_at, reward\_for（B3 迁移 0003：奖励码由哪个码触发，可空） | source：zero / signup / join\_reward / owner\_regen；status：unused / used / expired / void；`code` 有格式约束（8 位，字符集见下）；索引 (room\_id, status)、(issued\_to)、(reward\_for) |
 | reward\_grants | user\_id, room\_id, granted\_count, created\_at | 唯一键 (user\_id, room\_id)，保证奖励幂等 |
 | invite\_edges | inviter\_id, invitee\_id, code, created\_at | 裂变关系树，运营分析与风控用 |
-| messages | id(uuidv7，服务端生成), room\_id, sender\_id, scope(room/dm), to\_user\_id, kind(text/phrase；sticker 延后), phrase\_id, src\_lang, body, client\_msg\_id, polish\_requested, mod\_status(ok/review/block), created\_at | **MVP 不分区**（见下方说明）；主键 id，唯一键 (sender\_id, client\_msg\_id) 保证重发幂等；索引 (room\_id, id) 支撑游标分页；B5a 迁移 0004（v1.9）。`mod_status`（v1.14，迁移 0006 加取值约束）：`review` 为发送前疑似；`block` 只由整条撤回写入（7.9），发送前被拦的消息不入库 |
-| deliveries | id, message\_id, receiver\_id, target\_lang, base\_text, translation\_status(pending/done/failed), translate\_attempts, polished\_text, polish\_status(none/pending/done/fallback), polish\_by, mod\_status(ok/review/block), read\_at, created\_at, updated\_at | 每个接收者一行（发送者没有），存各自语言的结果；唯一键 (message\_id, receiver\_id)；索引 (receiver\_id, message\_id)；补偿扫描用部分索引；B5a 迁移 0004（v1.9）。`mod_status`（v1.14，迁移 0006，默认 `ok`）是**这份译文**的审核结论，`block` 的行对接收者隐藏（7.9） |
+| messages | id(uuidv7，服务端生成), room\_id, sender\_id, scope(room/dm), to\_user\_id, kind(text/phrase；sticker 延后), phrase\_id, src\_lang, body, client\_msg\_id, polish\_requested, mod\_status(ok/review/block), created\_at | **MVP 不分区**（见下方说明）；主键 id，唯一键 (sender\_id, client\_msg\_id) 保证重发幂等；索引 (room\_id, id) 支撑游标分页，(created\_at) 供 30 天清理（迁移 0009）；`scope = dm` 时 `to_user_id` 必填，`room` 时必须为空；B5a 迁移 0004（v1.9）。`mod_status`（v1.14，迁移 0006 加取值约束）：`review` 为发送前疑似；`block` 只由整条撤回写入（7.9），发送前被拦的消息不入库 |
+| deliveries | id, message\_id, receiver\_id, target\_lang, base\_text, translation\_status(pending/done/failed), translate\_attempts, polished\_text, polish\_status(none/pending/done/fallback), polish\_by, mod\_status(ok/review/block), read\_at, created\_at, updated\_at | 每个接收者一行（发送者没有），存各自语言的结果；随消息级联删除；唯一键 (message\_id, receiver\_id)；索引 (receiver\_id, message\_id)；补偿扫描用部分索引 (updated\_at) where 翻译 pending / failed 或润色 pending；B5a 迁移 0004（v1.9）。`mod_status`（v1.14，迁移 0006，默认 `ok`）是**这份译文**的审核结论，`block` 的行对接收者隐藏（7.9） |
 | checkins | room\_id, user\_id, local\_day, energy, bonus\_at, created\_at | 打卡（v1.15，迁移 0007）；主键 (room\_id, user\_id, local\_day)，按用户时区算“当天”；`bonus_at` 是被全员奖励用掉的时间，null 为还没用；索引 (room\_id, created\_at)；不定期清理 |
 | room\_progress | room\_id, energy\_total, updated\_at | 小屋能量，只增不减；没有行等于 0（v1.15，迁移 0007；原写的 `level` 没有用处，去掉） |
 | room\_decor | room\_id, item\_id, unlocked\_at | 已解锁装扮（v1.15，迁移 0007）；主键 (room\_id, item\_id)；目录变化不影响已解锁的 |
 | mod\_flags | id, created\_at, stage(outgoing/translation/polish/nickname), verdict(review/block), source(wordlist/model/both), terms(text[]), user\_id, room\_id, message\_id, delivery\_id, target\_lang, text, status(open/reviewed) | 审核记录，即 MVP 的人工复核队列（v1.14，迁移 0006）；`user_id` 是内容作者，只有它有外键（消息清理后记录仍在）；`terms` 最多 10 个；`text` 只在内容没有别处可查时才存（被拒的发送原文、润色结果、昵称），其余到 messages / deliveries 里查；索引 (status, created\_at)；保留 30 天，随消息清理任务一起做；v1.19：只删已复核（`reviewed`）的，`open` 的留到复核完 |
 | blocks | blocker\_id, blocked\_id, created\_at | 屏蔽（v1.14，迁移 0006）；主键 (blocker\_id, blocked\_id)，索引 (blocked\_id)，`check (blocker_id <> blocked_id)`；每人最多 500 行 |
-| reports | id, reporter\_id, target\_id, room\_id, message\_id, reason(harassment/spam/sexual/self\_harm/minor\_safety/other), note, status(open/resolved/dismissed), created\_at, handled\_at, handled\_note | 举报（v1.14，迁移 0006），应用商店 UGC 合规必备；索引 (status, created\_at)、(reporter\_id, created\_at)；部分唯一索引 (reporter\_id, target\_id, coalesce(message\_id, 全零 uuid)) where status='open'，并发重复举报也只留一条 |
-| ai\_usage\_daily | day, user\_id, kind(translate/polish), calls, tokens\_in, tokens\_out, cost\_micro | 成本看板；主键 (day, user\_id, kind)；配额本身在 Redis（第 11 章）；B5b 迁移 0005（v1.9） |
-| app\_config | key, value(jsonb) | 运营开关：奖励数量、有效期、AI 开关等，进程内缓存 30 秒 |
+| reports | id, reporter\_id, target\_id, room\_id, message\_id, reason(harassment/spam/sexual/self\_harm/minor\_safety/other), note, status(open/resolved/dismissed), created\_at, handled\_at, handled\_note | 举报（v1.14，迁移 0006），应用商店 UGC 合规必备；只有 `reporter_id`、`target_id` 有外键（`room_id`、`message_id` 没有，消息清理后举报仍在）；索引 (status, created\_at)、(reporter\_id, created\_at)；部分唯一索引 (reporter\_id, target\_id, coalesce(message\_id, 全零 uuid)) where status='open'，并发重复举报也只留一条 |
+| ai\_usage\_daily | day, user\_id, kind(translate/polish), calls, tokens\_in, tokens\_out, cost\_micro | 成本看板；主键 (day, user\_id, kind)；`day` 是 UTC 日期；`user_id` 故意不加外键（统计表，不能挡住删号）；配额本身在 Redis（第 11 章）；B5b 迁移 0005（v1.9） |
+| app\_config | key, value(jsonb), updated\_at | **建了但没有启用**（v1.25 补记）：迁移 0001 建表，至今没有代码读写它。B3、B5 设计时决定业务数值与 AI 开关先放环境变量（改后重启生效），等出现必须不发版热切换的需求再接（届时加读取逻辑与进程内缓存）。表先留着，不删 |
 
-> **为什么 messages 不分区**：PostgreSQL 分区表上的主键和唯一索引必须包含分区键（`created_at`），这样 `(sender_id, client_msg_id)` 就无法全局唯一，重发幂等会失效。MVP 单库约 200 QPS 写入、每日 200 万行，30 天保留期内约 6000 万行，配合 `(room_id, id)` 索引完全够用。过期数据由 worker 的定时任务批量脱敏/删除（每批限量，避免长事务）。若日后确需分区，再用单独的 `msg_idempotency` 表承担幂等。
+> **为什么 messages 不分区**：PostgreSQL 分区表上的主键和唯一索引必须包含分区键（`created_at`），这样 `(sender_id, client_msg_id)` 就无法全局唯一，重发幂等会失效。MVP 单库约 200 QPS 写入、每日 200 万行，30 天保留期内约 6000 万行，配合 `(room_id, id)` 索引完全够用。过期数据由 worker 的清理循环整行删除（v1.19；每批 1000 行、每轮每张表最多 20 批，避免长事务）。若日后确需分区，再用单独的 `msg_idempotency` 表承担幂等。
 
 ### 6.2 验证码与房间核心约束
 
@@ -572,7 +620,7 @@ ALTER TABLE room_bans ADD CONSTRAINT pk_room_ban PRIMARY KEY (room_id, user_id);
 4. UPDATE invite_codes SET status='used', used_by, used_at
 5. INSERT invite_edges（zero 码没有持有人，邀请人记为该房房主）；INSERT reward_grants ON CONFLICT DO NOTHING（即使本次奖励数量为 0 也写入，granted_count=0，
       否则用户可退出再加入同一房间，在腾出空位后刷奖励）
-      → 本次真正插入才生成奖励码（invite_codes.reward_for 记录触发它的码，供重放回读），绑定到**用户自己的小屋**；数量 = min(app_config 配置值, 自己小屋空位数 − 现有未用有效码数)，下限 0，并受终身上限 20 约束（口径：除种子码外所有来源累计，见 PRD R6）
+      → 本次真正插入才生成奖励码（invite_codes.reward_for 记录触发它的码，供重放回读），绑定到**用户自己的小屋**；数量 = min(`REWARD_CODE_COUNT`（默认 3）, 自己小屋空位数 − 现有未用有效码数)，下限 0，并受终身上限 20 约束（口径：除种子码外所有来源累计，见 PRD R6）
 6. 若 member_count = capacity：rooms.status='full'；
       UPDATE invite_codes SET status='void' WHERE room_id=$room AND status='unused'
 7. COMMIT；提交后发布事件 member.joined、code.invalidated（对被作废码的持有者）
@@ -1153,7 +1201,7 @@ v1.12：缓存检查在预算检查之前，翻译与润色都一样。缓存命
 | 轻（默认） | 只改用词、语气词、标点；句子结构和顺序不变 | 相差不超过 30% |
 | 标准 | 另可调整语序、拆句并句 | 相差不超过 60% |
 
-MVP 只开放“轻”档【假设】。“标准”档的提示词片段照样写好、照样评测，由 `app_config` 的 `polish_standard_enabled` 控制，默认关闭；什么时候开放、由谁选择档位，等“轻”档上线后看反馈再定。
+MVP 只开放“轻”档【假设】。v1.25 补记：代码里只有“轻”档（`llm.TierLight`），“标准”档的提示词与开关都还没写（原计划用 `app_config` 的 `polish_standard_enabled` 控制，`app_config` 也没有启用，见 6.1）；什么时候做、由谁选择档位，等“轻”档上线后看反馈再定。
 
 #### 10.3.5 目标语言的礼貌规则（优先于四个旋钮）
 
@@ -1239,15 +1287,15 @@ MVP 的礼貌等级固定如上；PRD 8.2 提到的“用户可设置敬语等�
 | `ws:events` | pub/sub | 跨节点事件分发 | — |
 | `rl:join:u:{uid}`、`rl:join:um:{uid}`、`rl:join:ip:{ip}`、`rl:join:ipf:{ip}` | 计数 | 验证码输入限流：用户输错、用户每分钟、IP 总尝试、IP 输错（v1.17） | 固定窗口 |
 | `cd:join:u:{uid}`、`cd:join:ip:{ip}` | string | 输错冷却标记；IP 输错已满标记（v1.17） | 30 分钟；到该 IP 窗口结束 |
-| `rl:msg:u:{uid}`、`rl:polish:u:{uid}` | 令牌桶 | 消息与润色限流 | — |
+| `rl:{name}:u:{uid}`、`rl:{name}:ip:{ip}` | 计数 | 通用的按用户 / 按 IP 限流（`middleware.RateLimitUser` / `RateLimitIP`），`name` 现有：`login`、`refresh`（IP）；`msg`、`msgday`、`msglist`、`export`、`deletion`、`sharecard`、`checkin`、`widget`、`device`（用户）；`ws`（IP 与用户各一个）；`page`（IP，`/account/delete`）。数值见 12.1。v1.25：原写的 `rl:msg:u` “令牌桶”实际是固定窗口计数 | 固定窗口（窗口长度即限流周期） |
+| `rl:polish:u:{uid}` | 计数 | 润色每用户每分钟 6 次 | 1 分钟 |
 | `quota:polish:{uid}:{yyyymmdd}` | counter | 每日润色配额（日期按用户时区） | 到次日 |
 | `ai:cost:{yyyymmdd}` | counter | 当日（UTC）AI 估算成本，单位微美元；润色关闭线与翻译硬上限（v1.9） | 2 天 |
 | `tr:*`、`po:*` | string | 翻译与润色缓存；v1.14 起值为 JSON `{"t": 文本, "r": risk}`，读到非 JSON 的旧值（B5 留下的纯文本）当作未命中、重新调用模型，键前缀不变，旧值最多 7 天后自然过期；`risk = block` 的结果不写缓存 | 7 天 |
 | `push:merge:{uid}:{rid}`、`push:nudge:{uid}:{rid}:{day}`、`push:daily:{uid}:{day}`、`push:widget:{uid}:{rid}`、`push:gated:{task_id}` | string / counter | 推送合并、打卡提醒一天一次、每日 10 条计数（日期按接收者时区）、Widget 刷新窗口、任务已通过合并与计数的标记（v1.18，见 7.7） | 300 秒；26 小时；26 小时；300 秒；10 分钟 |
-| `asynq:*` | 多种 | asynq 任务队列（`translate`、`polish`、`push`（v1.18）、`default`）；丢失后由补偿扫描从数据库补回（v1.9）；api 的 asynq 客户端共用应用的 Redis 连接（2 秒超时、不重试，v1.11） | 由 asynq 管理 |
-| `cfg:app` | string | 运营配置缓存 | 30 秒 |
+| `asynq:*` | 多种 | asynq 任务队列（`translate`、`polish`、`push`（v1.18）、`default`；worker 按 6 / 3 / 4 / 1 的权重取任务）；丢失后由补偿扫描从数据库补回（v1.9）；api 的 asynq 客户端共用应用的 Redis 连接（2 秒超时、不重试，v1.11） | 由 asynq 管理 |
 
-v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断线后从数据库拉取（7.4），状态事件靠订阅快照（7.3），都不需要它。
+v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。v1.25：删除原 `cfg:app`（`app_config` 没有启用，见 6.1）。消息断线后从数据库拉取（7.4），状态事件靠订阅快照（7.3），都不需要它。
 
 约定：Redis 只存**可丢失**数据。Redis 整体丢失后，系统应能自动恢复（限流计数清零、presence 重建、缓存回源），不允许出现业务数据丢失。
 
@@ -1269,7 +1317,10 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 | 打卡（v1.15） | 每用户每分钟 10 次，超出 429 `RATE_LIMITED` |
 | 账号删除与撤销（v1.21） | `DELETE /me` 与 `POST /me/restore` 每用户每小时合计 5 次，超出 429 `RATE_LIMITED`（不带 `reason`）；两者每次成功都给全部室友发 WS 事件与推送，而这两种推送不合并、不计入每天 10 条，不限就能反复“注销—撤销”打扰室友。`GET /me` 不受此限 |
 | 设备登记（v1.18） | 每用户每分钟 10 次；v1.21：每个账号最多保留 10 台设备，见 6.1 |
-| WebSocket | 每用户最多 3 条连接；每连接每秒最多 10 帧；升级请求按 IP 每分钟 60 次、按用户每分钟 20 次；`room.sub` 每连接每 10 秒 10 次（v1.5） |
+| WebSocket | 每用户最多 3 条连接；每连接每秒最多 10 帧；升级请求按 IP 每分钟 60 次、按用户每分钟 20 次；`room.sub` 每连接每 10 秒 10 次（v1.5）；单个 api 进程最多 1 万条连接（v1.25 补记） |
+| 数据导出（v1.20） | 每用户每小时 3 次，超出 429 `RATE_LIMITED`，`details.reason = export_hourly`；全站同时最多 3 个（见“全局”） |
+| share-card、Widget 快照（v1.18） | 各自每用户每分钟 30 次（v1.25 补进本表，正文见第 8 章与 7.6） |
+| 网页删除入口（v1.20） | `GET /account/delete` 每 IP 每分钟 60 次（v1.25 补进本表，正文见 7.11） |
 | 全局（v1.17） | 普通请求同时处理最多 200 个、单个 IP 最多 50 个、入房最多 8 个、登录最多 40 个、数据导出最多 3 个（v1.21，不等待），超出返回 503 `NOT_READY` + `Retry-After: 3`，宁可部分用户稍后重试，也要保住核心链路；探活与 WS 不占名额。先读完请求体（64KB、10 秒）再占名额，慢速上传占不到；单个 IP 连同还在上传的请求最多 200 个；响应写时限 15 秒。数值写成代码常量，B8b 在服务器上压测后再调（v1.20：B8a 本机压测只证明没有明显瓶颈，不据此改） |
 
 > IP 限流的“一个 IP”：IPv4 为完整地址，IPv6 为 /64 网段（v1.17）。进程内计数每 30 秒清理一次过期项，最多 10 万条；满了不再跟踪新键（放行），已有的计数照常生效（v1.17）。
@@ -1285,7 +1336,7 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 | 数据库慢或断开 | 全面变慢，或请求全部失败 | 普通请求总时限 8 秒（短于前端的 10 秒）；api 与 worker 的连接设语句超时 5 秒、锁等待 3 秒、事务空闲 15 秒；超时返回 503 `NOT_READY`（v1.17）。数据库连不上也返回 503 `NOT_READY`，WS 请求回 `error{RATE_LIMITED}`，不再是 500：拨号被拒、连接池里的连接被断开、SQLSTATE 08 类、正在关闭或启动（57P01、57P02、57P03）、连接数已满（53300）都算；只认 pgx 自己包装的网络错误，Redis 与 HTTP 的网络错误不算（v1.20）。拒绝非核心写入仍未做 |
 | 推送通道故障 | 无推送 | 不影响应用内消息；FCM 429 / 5xx / 超时由 asynq 重试（最多 3 次尝试，间隔 10 秒、30 秒）后放弃；凭据被拒不重试并记 error；Redis 故障时推送任务无法入队，这段时间的推送丢失（v1.18） |
 
-降级开关全部放在 `app_config`，**不需要发版即可切换**，这是单人运维时最重要的应急能力。v1.9：B5 还没有 `app_config` 表，润色总开关先用环境变量 `AI_POLISH_ENABLED`（改后重启生效），需要热切换时再建表。
+原设计是降级开关全部放在 `app_config`、不需要发版即可切换。v1.25 按实际改写：`app_config` 表虽已建好但没有启用（见 6.1），现有开关都是环境变量，改后**重启进程**生效（不需要发版）：润色总开关 `AI_POLISH_ENABLED`、每日预算 `AI_DAILY_BUDGET_USD`、主备供应商 `AI_PRIMARY`。Redis、数据库、供应商故障的降级是自动的，不需要开关。需要不重启就切换时再启用 `app_config`。
 
 ---
 
@@ -1335,7 +1386,7 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 
 ### 15.2 交付流水线
 
-- GitHub Actions：`golangci-lint` → 单元测试 → 集成测试（testcontainers 起 PostgreSQL 和 Redis）→ 构建镜像 → 推送镜像仓库 → SSH 触发 `compose pull && compose up -d`。
+- 目标流水线（B8b 补齐）：GitHub Actions `golangci-lint` → 测试 → 构建镜像 → 推送镜像仓库 → SSH 触发 `compose pull && compose up -d`。测试用 CI 的服务容器起 PostgreSQL 和 Redis（v1.25：原写的 testcontainers 没有用）。
 - 迁移：发布时先跑 `goose up`，迁移遵循“先加后删、向前兼容”，保证新旧版本短暂共存不报错。
 - 发布时服务端先下发 `server.restart`，客户端自动重连，用户基本无感。
 - v1.21：现有 CI（`.github/workflows/ci.yml`）是 gofmt 检查 → `go vet` → 测试（PostgreSQL 与 Redis 用服务容器）→ `govulncheck`；上面的 lint、镜像与部署步骤在 B8b 补。竞态检测 `go test -race` 需要 C 编译器，本机装 llvm-mingw（winget `MartinStorsjo.LLVM-MinGW.UCRT`）后用 `CGO_ENABLED=1 go test -race -p 1 ./...` 跑；v1.21 时全量通过、没有数据竞争，暂不放进 CI。
@@ -1348,9 +1399,11 @@ v1.9：删除原 `room:{rid}:events`（断线重放用的 Stream）。消息断�
 
 ### 15.4 配置管理（.env）
 
-配置只通过环境变量注入。**本地**用 `.env` 文件（不进仓库，仓库里只放 `.env.example`）；**预发和线上**用平台的环境变量或密钥服务，线上不使用 `.env` 文件。服务启动时用 koanf 读取并校验，缺少必填项直接退出并列出缺哪些，不带着错误配置启动。
+配置只通过环境变量注入。**本地**用 `.env` 文件（不进仓库，仓库里只放 `.env.example`）；**预发和线上**用平台的环境变量或密钥服务，线上不使用 `.env` 文件。服务启动时读取并校验（`internal/config`，v1.25：用标准库读环境变量，没有用 koanf），缺少必填项直接退出并列出缺哪些，不带着错误配置启动。
 
 ```env
+# v1.25：与 .env.example 一致；原有的 S3_* 四项删去（没有对象存储，见第 3 章）。
+# .env.example 另有 TEST_DATABASE_URL（集成测试用的库，见 15.5）。
 # ===== 运行环境 =====
 APP_ENV=local                  # 必填：local | staging | production
 APP_HOST=127.0.0.1             # local 默认仅本机；其余环境默认 0.0.0.0
@@ -1370,7 +1423,7 @@ WORKER_METRICS_ADDR=127.0.0.1:9092
 JWT_SIGNING_KEY=local-dev-only-change-me   # 必填；线上必须是随机长密钥
 ACCESS_TOKEN_TTL=15m
 REFRESH_TOKEN_TTL=720h
-APPLE_CLIENT_ID=                           # 本地可留空（Apple 登录延后）
+APPLE_CLIENT_ID=                           # 预留：Apple 登录延后，代码还不读这个变量
 GOOGLE_CLIENT_ID=                          # Google Cloud「Web 应用」类型 OAuth 客户端 ID；留空则 Google 登录返回 501
 DEV_LOGIN_ENABLED=true                     # 仅 local 允许为 true；APP_ENV 不是 local 时若为 true，启动直接失败
 NATIVE_LANG_CHANGE_DAYS=30                 # 修改母语的冷却天数（v1.24）；0–3650，只有 APP_ENV=local 可以设 0
@@ -1390,23 +1443,19 @@ CLAUDE_MODEL_TRANSLATE=claude-haiku-5-5
 CLAUDE_MODEL_POLISH=claude-haiku-5-5
 GEMINI_PRICE_IN_USD_PER_M=                 # 付费 Gemini 每百万输入 token 的美元价格；production 且 Gemini 付费时必填（v1.11）
 GEMINI_PRICE_OUT_USD_PER_M=                # 同上，输出 token
-AI_POLISH_ENABLED=true                     # 润色总开关（B5 没有 app_config 表，改后重启生效）
+AI_POLISH_ENABLED=true                     # 润色总开关（改后重启生效，见 12.2）
 AI_POLISH_DAILY_QUOTA=30
 AI_DAILY_BUDGET_USD=5                      # 超过关闭润色；超过 2 倍连翻译也停止
 WORKER_CONCURRENCY=10                      # asynq 并发数
 
-# ===== 推送 / 存储 / 监控 =====
+# ===== 推送 / 监控 =====
 FCM_CREDENTIALS_FILE=                      # 服务账号 JSON 路径（仓库外）；留空则推送只打日志
 FCM_ENDPOINT=                              # 留空即 https://fcm.googleapis.com；只在测试时指向假服务器（v1.18）
-S3_ENDPOINT=http://localhost:9000          # 本地用 MinIO
-S3_BUCKET=petbridge-dev
-S3_ACCESS_KEY=minioadmin
-S3_SECRET_KEY=minioadmin
 SENTRY_DSN=                                # 空 = 不上报（v1.20）
 SENTRY_ENVIRONMENT=                        # 空 = 取 APP_ENV（v1.20）
 SUPPORT_EMAIL=                             # 网页删除入口显示的运营邮箱，空 = 提示尚未设置（v1.20）
 
-# ===== 业务默认值（运行后以 app_config 表为准，可热改）=====
+# ===== 业务默认值（改后重启生效；app_config 没有启用，见 6.1）=====
 ROOM_CAPACITY=5                 # 每间小屋座位数（含房主），2-5；只影响之后新建的小屋（v1.8 起真正生效）
 CODE_TTL_DAYS=7
 REWARD_CODE_COUNT=3
@@ -1416,11 +1465,10 @@ OWNER_REGEN_DAILY_LIMIT=3       # 房主每日自助补码上限
 
 | 项 | 本地 | 预发 / 线上 |
 | :-- | :-- | :-- |
-| 必填（缺则启动失败） | `DATABASE_URL`、`REDIS_URL`、`JWT_SIGNING_KEY` | 同左；`AI_PROVIDER=live` 时还需主供应商的 key 与模型名（v1.9）、`S3_*`；FCM 凭据可空（v1.18：空则推送只打日志，production 启动时告警；文件存在但无法读取或格式不对则拒绝启动） |
-| 登录 | `DEV_LOGIN_ENABLED=true`，用开发登录 | 必须为 false，配置 `APPLE_CLIENT_ID`、`GOOGLE_CLIENT_ID` |
+| 必填（缺则启动失败） | `DATABASE_URL`、`REDIS_URL`、`JWT_SIGNING_KEY` | 同左；`AI_PROVIDER=live` 时还需主供应商的 key 与模型名（v1.9）；FCM 凭据可空（v1.18：空则推送只打日志，production 启动时告警；文件存在但无法读取或格式不对则拒绝启动） |
+| 登录 | `DEV_LOGIN_ENABLED=true`，用开发登录 | 必须为 false，配置 `GOOGLE_CLIENT_ID`（Apple 登录接入后再加 `APPLE_CLIENT_ID`） |
 | AI | `AI_PROVIDER=fake`；要看真实效果时改 `live`，Gemini 用免费层（只发测试消息），Claude 用小额充值的 key（v1.9） | `live`，使用真实供应商密钥；预发用测试额度；线上 Gemini 必须是付费层，或改由 Claude 当主力 |
 | 推送 | 留空，只打日志；要在真机看通知时填服务账号 JSON 路径 | FCM 凭据（可空，见上） |
-| 存储 | MinIO | 云对象存储 |
 | 密钥来源 | `.env` 文件 | 平台环境变量 / 密钥服务 |
 
 **安全规则**
@@ -1441,66 +1489,37 @@ OWNER_REGEN_DAILY_LIMIT=3       # 房主每日自助补码上限
 
 ### 15.5 本地开发环境
 
-所有功能都在本地跑通。本地只需要 Go 和 PostgreSQL / Redis / MinIO 三个依赖服务，不需要云账号、不需要真实 LLM，也不需要 Apple / Google 登录。
+所有功能都在本地跑通。本地只需要 Go、PostgreSQL 16 和 Redis（Windows 上用 Memurai），不需要云账号、不需要真实 LLM，也不需要 Apple / Google 登录。
 
-**依赖服务的两种运行方式**【假设，v1.2 新增】：
+**依赖服务（v1.25 按实际改写）**：原生安装，不用 Docker。PostgreSQL 16 装成 Windows 服务，库 `petbridge`（开发）与 `petbridge_test`（集成测试，`TEST_DATABASE_URL`，库名必须以 `_test` 结尾，测试会清空它）；Redis 用 Memurai，由 `task up` 手动起在 6379。原写的 `compose.dev.yml`、MinIO、air 热重载都没有用；没有对象存储（第 3 章）。故障演练、恢复演练、压测各用专门的库（`petbridge_drill`、`petbridge_restore`、名字以 `_load` 结尾的库），演练用的 Redis 在 6380（16 章）。
 
-| 方式 | 说明 |
-| :-- | :-- |
-| A（推荐）Docker Desktop | 个人学习/开发使用免费；用下方 `compose.dev.yml` 一条命令起三个依赖，环境干净、可一键重置。Windows 需开启虚拟化（WSL2） |
-| B 原生安装 | 不装 Docker 时，直接装 PostgreSQL 16；Redis 可用 WSL 里的 Redis 或 Windows 版 Memurai；MinIO 本阶段可跳过（`S3_*` 留空，海报由客户端渲染，后端不依赖存储即可跑通核心流程）。集成测试里的 testcontainers 依赖 Docker，选 B 时需改为连接本机数据库的专用测试库 |
+**Windows 下没有 `make`**：用 [go-task](https://taskfile.dev)（`go install github.com/go-task/task/v3/cmd/task@latest`），任务写在 `Taskfile.yml`。
 
-**Windows 下没有 `make`**：下文命令以 Makefile 形式书写，Windows 上用 [go-task](https://taskfile.dev)（`go install github.com/go-task/task/v3/cmd/task@latest`）提供同名任务，写在 `Taskfile.yml` 里，即 `make up` 对应 `task up`。
-
-**依赖服务（`deploy/compose.dev.yml`）**：只启动依赖，api 与 worker 在本机直接运行，便于断点调试。
-
-```yaml
-services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: petbridge
-      POSTGRES_PASSWORD: petbridge
-      POSTGRES_DB: petbridge
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-  redis:
-    image: redis:7
-    ports:
-      - "6379:6379"
-  minio:
-    image: minio/minio
-    command: server /data --console-address :9001
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-volumes:
-  pgdata:
-```
-
-**常用命令（Makefile）**
+**常用命令（`Taskfile.yml`）**
 
 | 命令 | 作用 |
 | :-- | :-- |
-| `make up` | 启动 PostgreSQL、Redis、MinIO |
-| `make migrate` | 执行 goose 迁移 |
-| `make seed` | 写入测试数据（见下） |
-| `make dev` | 用 air 热重载启动 api；另开终端 `make worker` 启动 worker |
-| `make test` | 单元测试 |
-| `make test-int` | 集成测试（testcontainers，需要 Docker），含验证码并发测试；连本机测试库时各包共用一个库，须 `go test -p 1 ./...` 串行运行（v1.6） |
-| `make smoke` | 冒烟脚本：登录 → onboarding → 入房 → 发消息 |
-| `make load` | k6 本地小规模压测 |
-| `make down` / `make reset` | 停止依赖 / 停止并清空数据卷 |
+| `task up` / `task down` | 起 / 停 Redis（Memurai），并检查 PostgreSQL 服务在运行 |
+| `task migrate` | 执行 goose 迁移（`go run ./cmd/tools/migrate up`） |
+| `task seed` | 写入测试数据（见下，只能 `APP_ENV=local`） |
+| `task dev` / `task worker` | 分别启动 api / worker |
+| `task run` | 同一个窗口里同时启动 api 与 worker，日志带 `[api]` / `[worker]` 前缀（v1.18） |
+| `task test` | 单元测试（`go test -short ./...`，不需要数据库与 Redis） |
+| `task test-int` | 全部测试，含数据库与 Redis 的集成测试与验证码并发测试；各包共用一个测试库，须串行（`go test -p 1 ./...`，v1.6） |
+| `task lint` | `go vet` |
+| `task smoke` | 冒烟脚本（`scripts/smoke.ps1`）：探活，开发登录可用时再走登录 → onboarding → 入房 → 发消息 → 润色 → 退出与解散 |
+| `task polisheval` | 润色评测（v1.12） |
+| `task modctl` | 运营 CLI（v1.14、v1.20） |
+| `task loadgen` | 压测（v1.20，见 16 章） |
+| `task backup` / `task restore-drill` | 备份与恢复演练（v1.20，见 15.3） |
+| `task drill-redis` / `drill-db` / `drill-kill` / `drill-budget` | 故障演练（v1.20，见 16 章） |
+
+竞态检测不在 Taskfile 里，见 15.2。
 
 **首次启动步骤**
 
 1. `cp .env.example .env`（本地默认值可直接使用）。
-2. `task up`，再 `task migrate`，再 `task seed`（Windows 用 go-task；对应 `make` 写法见上表）。
+2. `task up`，再 `task migrate`，再 `task seed`。
 3. 运行 `task run`，在一个终端里同时启动 api 与 worker，日志带 `[api]` / `[worker]` 前缀，Ctrl+C 一起停止（v1.18）；也可以分开运行，`task dev` 加另一个终端的 `task worker`（v1.9：B5 起消息翻译在 worker 里执行；不开 worker 时消息照常送达，但一直停在“翻译中”；v1.12：润色同样在 worker 里执行）。
    想看润色在真实模型上的效果，可以不启动服务，直接运行 `task polisheval -- -provider claude -lang zh-Hans -n 10 -types ISTJ,ENFP`（只读 `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` 等几个环境变量，开始前打印调用次数，v1.12）。
 4. `curl localhost:8090/healthz` 与 `/readyz` 返回正常。
@@ -1512,11 +1531,10 @@ volumes:
 | Apple / Google 登录 | `POST /auth/login/dev`（body 只含邮箱，直接签发 token）；只在 `APP_ENV=local` 且 `DEV_LOGIN_ENABLED=true` 时注册该路由【假设，本地与自动化测试专用】 |
 | LLM | `AI_PROVIDER=fake`：主、备两个假供应商；翻译返回“\[目标语言\] 原文”，润色返回“基础译文 ~”（v1.12：原来的“\[MBTI\] 基础译文”必然触发 10.3.7 第 5 项校验，假 AI 下会永远回退）；可用 `FAKE_AI_LATENCY_MS`、`FAKE_AI_FAIL_RATE`、`FAKE_AI_SECONDARY_FAIL_RATE` 模拟慢与失败（v1.9）。要看真实效果时改 `live` 并填 Gemini / Claude 的 key |
 | FCM 推送 | 不配置凭据，推送只打印日志 |
-| 对象存储 | MinIO（控制台 `localhost:9001`） |
 | 内容审核 API | 只启用本地词库 |
 | HTTPS / Caddy | 本地不需要，直接用 `http://` 与 `ws://` |
 
-**测试数据（`make seed`）**
+**测试数据（`task seed`）**
 
 - 6 个测试用户：A 日语 ENFP、B 韩语 INFP、C 繁中 INTJ、D 简中 ESTJ、E 英语 ISFP、F 未成年人（用于验证年龄规则）。邮箱形如 `dev-a@local`。
 - 零号种子验证码 `DEVA2345`，绑定 A 的小屋，用于测试入房。
@@ -1540,9 +1558,9 @@ volumes:
 
 | 阶段 | 环境 | 必做 |
 | :-- | :-- | :-- |
-| 本地 | `compose.dev.yml` + fake AI | `make test`、`make test-int`、`make smoke` 全部通过；停 Redis、`FAKE_AI_FAIL_RATE=1`、重启 api 三项故障演练通过 |
-| 预发 | 与线上同配置（托管 PostgreSQL / Redis），`APP_ENV=staging` | `DEV_LOGIN_ENABLED=false`；用真实供应商测试额度跑通翻译与润色；k6 压测（用假供应商）；TestFlight / Play 内测真机联调；备份恢复演练 |
-| 线上 | `APP_ENV=production` | 迁移先行；所有配置来自平台变量；启动自检通过；探活与告警开启；用 `cmd/tools/seedcodes` 生成零号种子码；先灰度台湾 |
+| 本地 | 原生 PostgreSQL + Memurai + fake AI | `task test-int`、`task smoke` 全部通过；四个 `task drill-*` 故障演练通过（v1.20 已做，见 16 章） |
+| 预发 | 与线上同配置（托管 PostgreSQL / Redis），`APP_ENV=staging` | `DEV_LOGIN_ENABLED=false`；用真实供应商测试额度跑通翻译与润色；`loadgen` 压测（用假供应商）；TestFlight / Play 内测真机联调；备份恢复演练 |
+| 线上 | `APP_ENV=production` | 迁移先行；所有配置来自平台变量；启动自检通过；探活与告警开启；生成零号种子码（v1.25：线上用的工具还没有，`cmd/tools/seed` 只能在本地用，B8b 补）；先灰度台湾 |
 
 ---
 
@@ -1559,7 +1577,7 @@ volumes:
 | 会话筛选与通知上限测试（v1.16） | `scope=room` / `peer_id` 只收窄、可与游标组合，屏蔽、审核隐藏与离席规则在筛选下不变，非法参数列出字段；第 11 条小屋通知被拒且不入库、不审核、不扣配额，文本与短语都算，私聊与另一间小屋不受影响，过发送者零点恢复，重放不受限，被拦的不计 |
 | 审核与屏蔽测试（v1.14） | 词库归一化与变体写法（全角、大小写、片假名、插空格或分隔符、零宽字符）、英文整词不误伤；发送前拦截不入库不扣配额；词库判高危只隐藏一组、模型判 block 整条撤回且之后的重试与扫描跳过；被隐藏或有屏蔽关系的 delivery 点润色返回 404 且不扣配额；屏蔽双向不投递、私聊静默、历史隐藏与恢复；举报校验、去重与每日限额；`modctl` 的 ban / unban 与处理举报；被封账号的 WS 在下一次 ping 时以 4403 关闭 |
 | 打卡测试（v1.15） | 同一天只算一次、跨当地零点与夏令时（含没有零点的日期）；全员奖励的 24 小时边界、“早、晚、早、晚”只发两次、被封或已删账号不算；5 人同时打卡恰好一次奖励，与移除、入房并发不死锁；解散后能量与装扮还在；事件不带 seq |
-| 契约测试 | 以 `openapi.yaml` 为准校验响应结构，前端同步使用生成的客户端 |
+| 契约测试 | 以 `openapi.yaml` 为准：契约合法、真实路由与契约一一对应、每个接口声明错误外壳（`internal/server/contract_test.go`）；响应字段由各 handler 测试保证（v1.25 按实际改写）；前端用契约生成客户端 |
 | 压测（v1.20 改用 `cmd/tools/loadgen`，不用 k6） | ① 5 万 WS 长连接 + 心跳（`loadgen ws`）；② 房间内消息广播（`loadgen room`，满员小屋轮流发私信，量从发出到对方收到 `message.new` 的延迟）；③ 验证码 500 QPS 峰值（`loadgen join`）；④ AI 调用打到限流边界（`loadgen ai`）；用假供应商，避免真实花费。用户直接经服务层建在名字以 `_load` 结尾的库里、令牌用本机密钥签发（不走登录限流）；api 设 `TRUSTED_PROXIES=127.0.0.1,::1`，每个虚拟用户带自己的 `X-Forwarded-For`；同样用独立的 Redis。B8a 在本机跑小规模（1000 WS、20 间小屋、入房 50 QPS），结果见 `docs/ops/drills/`；真实规模在 B8b 的服务器上做 |
 | 故障演练 | 手动停 Redis、停主 LLM、杀 api 进程，验证第 12 章降级行为。v1.20（B8a）：本机六项已演练（停 Redis、主 / 备 LLM 失败、杀 api、杀 worker、停数据库、AI 预算耗尽），脚本 `task drill-redis` / `drill-kill` / `drill-db` / `drill-budget`，演练用 `petbridge_drill` 库与 6380 端口的独立 Redis（脚本拒绝 6379，日常开发的 worker 会抢任务），记录在 `docs/ops/drills/`，处置写进 `docs/ops/runbook.md` |
 
@@ -1604,6 +1622,7 @@ volumes:
 15. 本机上线门槛（v1.20，B8a）：B8 拆成本机能做完的 B8a 与有服务器后的 B8b（用户的决定）；数据导出当场生成 JSON、不排队（用户选定）；网页删除入口用静态页 + 邮件 + `modctl`，不做网页登录（用户让我按推荐做）；导出里别人发来的信只给本人在 App 里看得到的那一版（用户未反对）。以下是我的决定：反悔期内可导出、被封禁不可；导出不套 `data` 外壳；每人每小时 3 次；路由时限 60 秒；中途失败断开连接；收到的信只含当前在席小屋，发出的信含已离开的小屋与被撤回的（标 `removed`）；离开过的小屋不列成员；不给码的使用者、举报处理备注、推送 token；登录邮箱存哈希（密钥由 `JWT_SIGNING_KEY` 派生），dev 登录也存；未验证邮箱不覆盖已有哈希；`modctl delete` 只接 user id、经 Redis 频道发事件、Redis 不通照删；删除申请只认发件地址、回信确认、7 天内处理（待法务确认）；压测改用仓库里的 Go 工具 `loadgen`，本机目标 1000 WS / 20 间小屋 / 入房 50 QPS，不据此改 B6c 常量；演练、恢复、压测各用专门的库；Sentry 只送白名单字段、release 取 git 提交号；Redis 不备份。
 16. B8a 后的加固（v1.21）：用户同意按审查结果修 5 条；以下数值是我的决定：删除与撤销合计每小时 5 次、不带 `reason`；导出同时最多 3 个、满了立即 503 而不排队，被拒的不占每小时额度；每账号保留最近 10 台设备，按 `updated_at` 淘汰；竞态检测只在本机跑、暂不进 CI。
 17. 抢输了不算输错（v1.22，用户的决定）：多人同时输入同一个码时，没抢到的人不该被冷却；我把范围定为“他人已用”和“已作废”两种状态，过期的码、自己已退出的码仍算输错。
+18. 文档与代码对齐（v1.25）：核对中发现三处当时没有记录的偏离：配置没用 `koanf`、没有 REST 版本检查中间件（426）、没有统一的 onboarding 中间件；另有 `app_config` 建了未启用。用户判断影响都不大，决定**暂时放着、正文照实写**，公开上线前（B8b）再定是否补代码；其中 426 版本检查我建议上线前补上。线上生成零号种子码的工具也还没有，B8b 补。
 
 ### 18.2 主要风险
 
@@ -1638,5 +1657,5 @@ volumes:
 | F3 小屋 5 人实时、房主管理、举报与屏蔽 | 7.3、7.8、7.9、第 9 章 |
 | F4 AI 信使与性能保障、内容安全 | 7.4、7.9、第 10 章、12.2 |
 | F5 养成、Widget、推送 | 7.5、7.6、7.7 |
-| F6 运营与风控后台 | `app_config`、14 章看板；管理后台 MVP 用 SQL + Grafana + CLI 工具代替（v1.14：审核复核、举报处理与封禁用 `modctl`，见 7.9），不单独开发（PRD 将 F6 列为 P0，评审时需确认该替代方案视为达标） |
+| F6 运营与风控后台 | 环境变量开关（12.2；`app_config` 未启用）、14 章看板；管理后台 MVP 用 SQL + Grafana + CLI 工具代替（v1.14：审核复核、举报处理与封禁用 `modctl`，见 7.9），不单独开发（PRD 将 F6 列为 P0，评审时需确认该替代方案视为达标） |
 | 非功能指标 | 第 2 章、第 16 章 |
