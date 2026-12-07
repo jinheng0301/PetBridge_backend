@@ -4,6 +4,16 @@
 
 ---
 
+## V1.26 变更说明
+
+前端 F5b（Android 桌面 Widget，设计见前端仓库 `docs/superpowers/specs/2026-12-07-f5b-widget-design.md`）接上了 `GET /widget/snapshot`、`widget.refresh` 与 `widget_installed`。只改文档：无迁移、无接口改动、无新错误码。对齐 PRD v1.21 与前端 TRD v1.26。
+
+**用户的决定**：关掉推送（或没给通知权限）的设备登记的是 `push_token: ""`，所以也收不到 `widget.refresh`；接受这一点，不为 Widget 单独加开关。
+
+**本文的改动**：版本行；7.7“Widget 刷新推送”补一句上面的行为。
+
+---
+
 ## V1.25 变更说明
 
 后端计划（B1–B8a 与其后的加固、语言识别）全部完成后，按代码重新核对全文，把一直停在 B1 时期的“骨架”章节改成现状。只改文档：无迁移、无接口改动、无新错误码，前端不用改。对齐 PRD v1.20 与前端 TRD v1.25。
