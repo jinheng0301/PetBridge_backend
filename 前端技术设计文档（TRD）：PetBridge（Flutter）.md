@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.26（草案，待自评审）<br>• v1.26 较 v1.25：F5b Android 桌面 Widget 定稿并实现：Jetpack Glance 原生排版 + 由 `PetPainter` 导出的宠物图（17 套睁眼 / 闭眼与地毯，进仓库）；Dart 端把快照算成排好字的 `WidgetView` 交给 `home_widget`；前台 `WidgetSync`（2 秒防抖、两次请求至少隔 10 秒、ETag）与后台 `widget.refresh`（只用现有 access token，不续期）；`widget_installed` 回到前台时上报；设置页加 Widget 隐私模式；点 Widget 进对应小屋；第 14 章重写，10.3、11.0、11.9、12、15.1 相应修改；对齐 PRD v1.21，后端接口不变。<br>• v1.25 较 v1.24：F5a 推送与「我的」改版定稿并实现：接入 FCM（安装 ID、登录带 `X-Device-ID`、`PUT /devices/current` 的上报时机与去重、`push_token` 用空字符串表示不收推送）、推送权限的应用内说明（居中弹窗，第一次加入小屋、第一次分享验证码、已在别人小屋的老用户进小屋页时各问一次，只问一次）、点通知跳转（冷启动等会话就绪）、前台 App 内横幅（白色浮卡，3 秒收起，正在看的页面不弹）；「我的」改为个人资料页（宠物名片 + 资料），设置移到 `/home/me/settings`（新增推送开关、导出我的数据）；挽留页可导出；接口不变，对齐 PRD v1.20，后端 TRD 不受影响。F5b（Widget、Widget 隐私模式、`widget.refresh`）与深链待做。<br>• v1.24 较 v1.23：设置里可以改母语（`/home/me/native-language`，30 天一次，冷却期只读）；接收方卡片的“原文”一栏在原文语言不是自己母语时写成“原文 · 英语”；新错误码文案 `NATIVE_LANG_COOLDOWN`；对齐 PRD v1.19 与后端 TRD v1.24。<br>• v1.23 较 v1.22：润色译文与基础译文（或原文）相同时不显示“润色”一栏；基础译文是极短文本时不显示“让 AI 润色”按钮（规则同后端 TRD 10.3.1）；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.22 较 v1.21：未读改为“他人在我最后一次发言之后发来、最近 7 天内、且晚于已读位置的消息”，不再用首次同步的基线，登出期间或重装前收到的未回复消息也会亮红点；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.21 较 v1.20：F4b 定稿并实现：举报与屏蔽的入口（长按别人的宠物或消息、私聊右上角菜单）、举报页、屏蔽后私聊保留会话并把输入框换成提示条；「我的」改为设置页（界面语言、母语只显示、屏蔽列表、隐私政策与用户协议、退出登录、删除账号）；删除账号与挽留页（只有重新登录才进挽留页，已登录的其他设备回登录页）；名牌“即将离开”与“已注销用户”；分享海报改用 share-card 并加一排成员宠物；隐私政策与用户协议用 `PRIVACY_URL` / `TERMS_URL` 配置、登录页加同意说明；对齐 PRD v1.18 与后端 TRD v1.23。<br>• v1.20 较 v1.19：对齐后端 TRD v1.21 的加固：删除账号与“回心转意”每小时合计 5 次，429 时提示稍后再试（11.7）；数据导出全站同时最多 3 个，503 `NOT_READY` 时提示稍后再试、不自动重试（11.8）；PRD 不变（仍对齐 v1.16）。实现在 F5。<br>• v1.19 较 v1.18：对齐后端 TRD v1.20 的 B8a：设置页新增“导出我的数据”（`GET /me/export` 下载 JSON 文件后交给系统分享 / 保存，挽留页也可导出，下载不完整判失败、提示重试，429 `export_hourly` 文案），App 外的网页删除入口地址写进设置与隐私政策说明（11.8）；对齐 PRD v1.16。实现在 F5。<br>• v1.18 较 v1.17：F4a 打卡与装扮定稿：能量行放在小屋顶栏正下方（能量条 + 打卡按钮），成员头上的已打卡勾，串灯与相框换位置、藤编篮与毛线球画在宠物前面，自己打卡撒彩纸、解锁新装扮弹卡片再归位（最多连弹 3 张，只在看着这间小屋时弹），装扮页的顶部一行与剪影，新增 `celebrations` 流与 `hello.server_time` 时钟偏移；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.17 较 v1.16：对齐后端 TRD v1.19 的 B7b 合规：删除账号进入 3 天反悔期，新增挽留页（“是否回心转意啦？”）与 `ACCOUNT_PENDING_DELETION` 处理，名牌“即将离开”标记（`leaving_at` 与 WS `member.leaving`），发信人昵称为空时显示“已注销用户”，两种新推送 `member_leaving` / `member_returned`；对齐 PRD v1.15。实现在 F4 / F5。<br>• v1.16 较 v1.15：对齐后端 TRD v1.18 的 B7a 触达：第 15 章推送按后端已落地的规则重写（单一开震动渠道 `messages`、token 上报与 `install_id`、前台不震动的 App 内横幅、点击跳转、`widget.refresh`）；第 14 章写明 Widget 数据来自 `GET /widget/snapshot`、显示发信人昵称不显示内容；分享海报可用 `GET /codes/{code}/share-card`；对齐 PRD v1.14。实现在 F5。<br>• v1.15 较 v1.14：对齐后端 TRD v1.17 的 B6c 加固：过载与超时返回 503 `NOT_READY`，按现有规则处理，不改代码；对齐 PRD v1.13。<br>• v1.14 较 v1.13：F3 聊天设计定稿：聊天 Tab 改为会话列表，私聊（每个成员一个会话）与小屋通知（公告板）分开，真正的群聊放第二版；补消息改用 `sync_cursor` 并对账，本地库每用户一个文件，重试统一由 outbox 负责（不加 `IdempotencyInterceptor` / `RetryInterceptor`，不引入 `connectivity_plus`），F3 拆为 F3a / F3b；对齐后端 TRD v1.16 与 PRD v1.12。<br>• v1.13 较 v1.12：对齐后端 TRD v1.15 的 B6b 打卡与装扮：快照带能量、装扮与打卡状态，`checkin.updated` / `decor.unlocked` 不带 seq、按只增不减合并，装扮改为代码绘制，11.5 重写并定下五语种文案；对齐 PRD v1.11。<br>• v1.12 较 v1.11：对齐后端 TRD v1.14 的 B6a 内容审核、举报与屏蔽：`CONTENT_BLOCKED` 分发消息与昵称两种文案，新增 `BLOCK_LIMIT` 文案，处理新事件 `message.removed`（删掉卡片），关闭码 4403 不重连、回到登录页，写明屏蔽与举报的接口约定和举报原因枚举；对齐 PRD v1.10。<br>• v1.11 较 v1.10：F2 设计定稿：宠物由 Rive 改为代码绘制（`PetPainter` + `PetSpec`，MVP 姿态 `idle` / `sleep` / `cute`）；场景放在小屋 Tab、不做 `/room/:id`；删除规则 7（`last_seq` 不写 prefs），`roomControllerProvider` 改为 `roomLiveProvider`；前后台改为 `paused` 立即断开；新增 `WS_URL` 与真机环境文件；名牌国旗标识延后；对齐 PRD v1.9 与后端 TRD v1.13。<br>• v1.10 较 v1.9：F1 设计定稿：验证码输入页、背包、分享海报（保存与系统分享）、小屋 Tab 先用成员列表占位；`solo` / `inRoom` 由房间数据派生、不并进会话；背包显示今日剩余补码次数；房主管理与退出小屋移到 F2。<br>• v1.9 较 v1.8：对齐后端 TRD v1.9 的 B5 消息协议：原文卡片先到、译文与润色另发事件，消息事件按 id 插入或更新、状态只前进，重连后用 `after` 补消息，翻译失败不提供手动重试，润色改为异步、新增错误码文案。<br>• v1.8 较 v1.7：刷新 token 失败只在服务端拒绝时登出，两个 token 存在同一个键里一次写入，新增 `NOT_READY` 文案。<br>• v1.7 较 v1.6：对齐后端 TRD v1.7 的 MBTI 语气重构规则，信使卡片处理润色回退（“未润色”）。<br>• v1.6 较 v1.5：F0 联调后补齐实现细节：界面语言的取值顺序、启动时网络失败可重试、Google 取消与无账号不报错、设备时区回落、可空枚举的契约写法。<br>• v1.5 较 v1.4：对齐后端 TRD v1.5 的 WebSocket 加固：处理关闭码 4401、升级 429 / 503 与 `room.sub` 限流。<br>• v1.4 较 v1.3：对齐后端 B4 的 WebSocket 协议，reducer 改为以订阅快照为准，presence 只有在线 / 离线、离线显示为睡觉。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与后端 TRD v1.3，F0 登录与 onboarding 设计定稿，首页改为四个 Tab，契约生成改用 swagger_parser。 |
-| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.20》 |
-| 配套文档 | 《后端 TRD（Go）v1.25》：REST 接口见其第 8 章，WebSocket 协议见其第 9 章，本文以其为准 |
+| 版本 | v1.27（草案，待自评审）<br>• v1.27 较 v1.26：F6 上线准备定稿并实现：强制更新页（WS `hello` 版本不兼容或 REST 426 时盖住整个 App，跳 Play 商店）、所有 REST 请求带 `X-App-Version`（版本取自安装包，删掉编译期 `APP_VERSION`）；崩溃上报改用 Firebase Crashlytics（不用 Sentry），release 版的组件构建失败时显示兜底界面；埋点用 Firebase Analytics，`core/analytics` 封装 16 个事件，设置页加“分享使用数据”开关（默认开）；性能检查无需改代码；对齐 PRD v1.22 与后端 TRD v1.27。<br>• v1.26 较 v1.25：F5b Android 桌面 Widget 定稿并实现：Jetpack Glance 原生排版 + 由 `PetPainter` 导出的宠物图（17 套睁眼 / 闭眼与地毯，进仓库）；Dart 端把快照算成排好字的 `WidgetView` 交给 `home_widget`；前台 `WidgetSync`（2 秒防抖、两次请求至少隔 10 秒、ETag）与后台 `widget.refresh`（只用现有 access token，不续期）；`widget_installed` 回到前台时上报；设置页加 Widget 隐私模式；点 Widget 进对应小屋；第 14 章重写，10.3、11.0、11.9、12、15.1 相应修改；对齐 PRD v1.21，后端接口不变。<br>• v1.25 较 v1.24：F5a 推送与「我的」改版定稿并实现：接入 FCM（安装 ID、登录带 `X-Device-ID`、`PUT /devices/current` 的上报时机与去重、`push_token` 用空字符串表示不收推送）、推送权限的应用内说明（居中弹窗，第一次加入小屋、第一次分享验证码、已在别人小屋的老用户进小屋页时各问一次，只问一次）、点通知跳转（冷启动等会话就绪）、前台 App 内横幅（白色浮卡，3 秒收起，正在看的页面不弹）；「我的」改为个人资料页（宠物名片 + 资料），设置移到 `/home/me/settings`（新增推送开关、导出我的数据）；挽留页可导出；接口不变，对齐 PRD v1.20，后端 TRD 不受影响。F5b（Widget、Widget 隐私模式、`widget.refresh`）与深链待做。<br>• v1.24 较 v1.23：设置里可以改母语（`/home/me/native-language`，30 天一次，冷却期只读）；接收方卡片的“原文”一栏在原文语言不是自己母语时写成“原文 · 英语”；新错误码文案 `NATIVE_LANG_COOLDOWN`；对齐 PRD v1.19 与后端 TRD v1.24。<br>• v1.23 较 v1.22：润色译文与基础译文（或原文）相同时不显示“润色”一栏；基础译文是极短文本时不显示“让 AI 润色”按钮（规则同后端 TRD 10.3.1）；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.22 较 v1.21：未读改为“他人在我最后一次发言之后发来、最近 7 天内、且晚于已读位置的消息”，不再用首次同步的基线，登出期间或重装前收到的未回复消息也会亮红点；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.21 较 v1.20：F4b 定稿并实现：举报与屏蔽的入口（长按别人的宠物或消息、私聊右上角菜单）、举报页、屏蔽后私聊保留会话并把输入框换成提示条；「我的」改为设置页（界面语言、母语只显示、屏蔽列表、隐私政策与用户协议、退出登录、删除账号）；删除账号与挽留页（只有重新登录才进挽留页，已登录的其他设备回登录页）；名牌“即将离开”与“已注销用户”；分享海报改用 share-card 并加一排成员宠物；隐私政策与用户协议用 `PRIVACY_URL` / `TERMS_URL` 配置、登录页加同意说明；对齐 PRD v1.18 与后端 TRD v1.23。<br>• v1.20 较 v1.19：对齐后端 TRD v1.21 的加固：删除账号与“回心转意”每小时合计 5 次，429 时提示稍后再试（11.7）；数据导出全站同时最多 3 个，503 `NOT_READY` 时提示稍后再试、不自动重试（11.8）；PRD 不变（仍对齐 v1.16）。实现在 F5。<br>• v1.19 较 v1.18：对齐后端 TRD v1.20 的 B8a：设置页新增“导出我的数据”（`GET /me/export` 下载 JSON 文件后交给系统分享 / 保存，挽留页也可导出，下载不完整判失败、提示重试，429 `export_hourly` 文案），App 外的网页删除入口地址写进设置与隐私政策说明（11.8）；对齐 PRD v1.16。实现在 F5。<br>• v1.18 较 v1.17：F4a 打卡与装扮定稿：能量行放在小屋顶栏正下方（能量条 + 打卡按钮），成员头上的已打卡勾，串灯与相框换位置、藤编篮与毛线球画在宠物前面，自己打卡撒彩纸、解锁新装扮弹卡片再归位（最多连弹 3 张，只在看着这间小屋时弹），装扮页的顶部一行与剪影，新增 `celebrations` 流与 `hello.server_time` 时钟偏移；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.17 较 v1.16：对齐后端 TRD v1.19 的 B7b 合规：删除账号进入 3 天反悔期，新增挽留页（“是否回心转意啦？”）与 `ACCOUNT_PENDING_DELETION` 处理，名牌“即将离开”标记（`leaving_at` 与 WS `member.leaving`），发信人昵称为空时显示“已注销用户”，两种新推送 `member_leaving` / `member_returned`；对齐 PRD v1.15。实现在 F4 / F5。<br>• v1.16 较 v1.15：对齐后端 TRD v1.18 的 B7a 触达：第 15 章推送按后端已落地的规则重写（单一开震动渠道 `messages`、token 上报与 `install_id`、前台不震动的 App 内横幅、点击跳转、`widget.refresh`）；第 14 章写明 Widget 数据来自 `GET /widget/snapshot`、显示发信人昵称不显示内容；分享海报可用 `GET /codes/{code}/share-card`；对齐 PRD v1.14。实现在 F5。<br>• v1.15 较 v1.14：对齐后端 TRD v1.17 的 B6c 加固：过载与超时返回 503 `NOT_READY`，按现有规则处理，不改代码；对齐 PRD v1.13。<br>• v1.14 较 v1.13：F3 聊天设计定稿：聊天 Tab 改为会话列表，私聊（每个成员一个会话）与小屋通知（公告板）分开，真正的群聊放第二版；补消息改用 `sync_cursor` 并对账，本地库每用户一个文件，重试统一由 outbox 负责（不加 `IdempotencyInterceptor` / `RetryInterceptor`，不引入 `connectivity_plus`），F3 拆为 F3a / F3b；对齐后端 TRD v1.16 与 PRD v1.12。<br>• v1.13 较 v1.12：对齐后端 TRD v1.15 的 B6b 打卡与装扮：快照带能量、装扮与打卡状态，`checkin.updated` / `decor.unlocked` 不带 seq、按只增不减合并，装扮改为代码绘制，11.5 重写并定下五语种文案；对齐 PRD v1.11。<br>• v1.12 较 v1.11：对齐后端 TRD v1.14 的 B6a 内容审核、举报与屏蔽：`CONTENT_BLOCKED` 分发消息与昵称两种文案，新增 `BLOCK_LIMIT` 文案，处理新事件 `message.removed`（删掉卡片），关闭码 4403 不重连、回到登录页，写明屏蔽与举报的接口约定和举报原因枚举；对齐 PRD v1.10。<br>• v1.11 较 v1.10：F2 设计定稿：宠物由 Rive 改为代码绘制（`PetPainter` + `PetSpec`，MVP 姿态 `idle` / `sleep` / `cute`）；场景放在小屋 Tab、不做 `/room/:id`；删除规则 7（`last_seq` 不写 prefs），`roomControllerProvider` 改为 `roomLiveProvider`；前后台改为 `paused` 立即断开；新增 `WS_URL` 与真机环境文件；名牌国旗标识延后；对齐 PRD v1.9 与后端 TRD v1.13。<br>• v1.10 较 v1.9：F1 设计定稿：验证码输入页、背包、分享海报（保存与系统分享）、小屋 Tab 先用成员列表占位；`solo` / `inRoom` 由房间数据派生、不并进会话；背包显示今日剩余补码次数；房主管理与退出小屋移到 F2。<br>• v1.9 较 v1.8：对齐后端 TRD v1.9 的 B5 消息协议：原文卡片先到、译文与润色另发事件，消息事件按 id 插入或更新、状态只前进，重连后用 `after` 补消息，翻译失败不提供手动重试，润色改为异步、新增错误码文案。<br>• v1.8 较 v1.7：刷新 token 失败只在服务端拒绝时登出，两个 token 存在同一个键里一次写入，新增 `NOT_READY` 文案。<br>• v1.7 较 v1.6：对齐后端 TRD v1.7 的 MBTI 语气重构规则，信使卡片处理润色回退（“未润色”）。<br>• v1.6 较 v1.5：F0 联调后补齐实现细节：界面语言的取值顺序、启动时网络失败可重试、Google 取消与无账号不报错、设备时区回落、可空枚举的契约写法。<br>• v1.5 较 v1.4：对齐后端 TRD v1.5 的 WebSocket 加固：处理关闭码 4401、升级 429 / 503 与 `room.sub` 限流。<br>• v1.4 较 v1.3：对齐后端 B4 的 WebSocket 协议，reducer 改为以订阅快照为准，presence 只有在线 / 离线、离线显示为睡觉。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与后端 TRD v1.3，F0 登录与 onboarding 设计定稿，首页改为四个 Tab，契约生成改用 swagger_parser。 |
+| 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.22》 |
+| 配套文档 | 《后端 TRD（Go）v1.27》：REST 接口见其第 8 章，WebSocket 协议见其第 9 章，本文以其为准 |
 | 技术栈 | Flutter 3.x 稳定版 / Dart 3 |
 | 平台 | iOS 15+、Android 8+（竖屏，手机优先，不适配平板） |
 | 开发模式 | **单人全栈开发**，选型以“一个人能长期维护”为第一约束 |
@@ -61,7 +61,7 @@
 | 分享 | `share_plus` + `RepaintBoundary` 截图 | 海报图生成，调用系统分享面板 |
 | 二维码 | `qr_flutter` | 海报上的邀请二维码 |
 | Widget 桥接 | `home_widget`（v1.26：0.10）+ Android Jetpack Glance（1.2）；iOS WidgetKit 以后做 | 见第 14 章 |
-| 监控 | `sentry_flutter`；`firebase_analytics`（或 PostHog） | 崩溃与埋点 |
+| 监控 | `firebase_crashlytics`；`firebase_analytics`（v1.27：不用 Sentry / PostHog，与推送共用 Firebase 项目） | 崩溃与埋点 |
 | 测试 | `flutter_test`、`mocktail`、`alchemist`（golden）、`integration_test` | 见第 19 章 |
 | 静态检查 | `very_good_analysis` | 严一点的 lint，单人开发更需要 |
 | CI / 分发 | GitHub Actions 跑测试；Codemagic 或 Fastlane 负责签名与分发到 TestFlight / Play 内测 | iOS 签名自动化能省大量时间 |
@@ -158,7 +158,7 @@ flowchart TB
 
 | 层 | 目录 | 职责 | 不允许做的事 |
 | :-- | :-- | :-- | :-- |
-| 入口与装配 | `lib/main_*.dart`、`lib/app/` | 读环境配置、初始化 Sentry / Firebase、挂载 `ProviderScope` 与 `MaterialApp.router`、主题、路由 | 不含业务逻辑 |
+| 入口与装配 | `lib/main_*.dart`、`lib/app/` | 读环境配置、初始化 Firebase 与 Crashlytics、读安装包版本与分析开关、挂载 `ProviderScope` 与 `MaterialApp.router`、主题、路由 | 不含业务逻辑 |
 | presentation | `features/*/presentation/` | 页面与 Widget；只 `watch` provider、转发用户操作；表单本地校验（格式预校验） | 不直接调用网络、数据库、WS；不做业务判断 |
 | application | `features/*/application/` | Riverpod Notifier / Controller（ViewModel）：持有界面状态、处理用户操作、编排 Repository；生成幂等键（`client_msg_id`） | 不 import Flutter UI 包；不直接使用 dio |
 | data | `features/*/data/` | Repository：调用生成的 API 客户端与 drift，DTO ↔ 本地模型转换 | 不含界面状态；不依赖 presentation |
@@ -215,7 +215,7 @@ sequenceDiagram
     participant Sess as sessionProvider
     participant R as go_router
 
-    M->>Sp: 启动（初始化 Sentry / Firebase / ProviderScope）
+    M->>Sp: 启动（初始化 Firebase / Crashlytics / ProviderScope）
     Sp->>Auth: 从 secure storage 读 token
     alt 无 token
         Auth-->>Sess: unauthenticated
@@ -339,7 +339,7 @@ petbridge_app/
 │   ├── main.dart                         # 入口：调用 bootstrap（F0 只有 dev 环境；出现 staging / prod 时再拆 main_*.dart 与 flavor）
 │   ├── app/                              # 应用装配（不含业务）
 │   │   ├── app.dart                      # MaterialApp.router、主题、locale
-│   │   ├── bootstrap.dart                # 初始化 Sentry / Firebase / 依赖覆盖，挂载 ProviderScope
+│   │   ├── bootstrap.dart                # 初始化 Firebase / Crashlytics / 依赖覆盖，挂载 ProviderScope
 │   │   ├── router/
 │   │   │   ├── app_router.dart           # GoRouter 实例与 redirect（只读 sessionProvider）
 │   │   │   ├── routes.dart               # 路由路径常量（对应 6.2 路由表）
@@ -543,7 +543,8 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 
 - 超时：连接 5 秒、接收 10 秒。v1.9：润色改为异步（`POST /deliveries/{id}/polish` 立即返回 202，结果走 `message.polished`），不再需要单独放宽超时。
 - 错误码映射到本地化文案：`err.CODE_INVALID`、`err.ROOM_FULL` 等，文案放 ARB，**不显示服务端 `message`**。503 `NOT_READY`（服务重启、登录提供方暂时不可达；v1.15：服务过载或处理超过 8 秒）显示 `err_NOT_READY`“服务暂时不可用，请稍后重试”（v1.8）。v1.9 新增：`QUOTA_EXCEEDED` 按 `details.reason` 分四条文案（`daily_quota` 今天的润色次数用完了，明天再来；`minute_limit` 太频繁，稍后再试；`global_budget` / `disabled` 润色暂时不可用）；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 一般不会出现，落到通用文案并刷新消息；`CONTENT_BLOCKED` 显示“消息未能送达”。v1.12（对齐后端 TRD v1.14）：`CONTENT_BLOCKED` 分两种，不说明原因：发消息时（不带 `details`）气泡标“消息未能送达”，**不提供重试**（同一条重发仍会被拦），也不自动重试；onboarding 时（`details.fields = ["nickname"]`）在昵称框下显示“这个昵称不能使用，请换一个”，停在昵称页。`BLOCK_LIMIT`（409，已屏蔽 500 人）显示“屏蔽人数已达上限，请先解除一些屏蔽”。举报超过每日次数返回 `RATE_LIMITED`，提示“今天的举报次数已用完，明天再试”。v1.14 新增（F3 聊天，对齐后端 TRD v1.16）：发消息的 `RATE_LIMITED` 分两种，`details.reason = notice_daily` 提示“今天在这间小屋的通知已经发满了，明天再来”，没有 `reason` 提示“发得太快了，稍后再试”；私聊的 `AGE_RESTRICTED` 用独立文案 `chat_dm_restricted`“未成年人与成年人之间不能私聊”，不沿用入房那条；`QUOTA_EXCEEDED` 的 `global_budget` 与 `disabled` 共用一条，`minute_limit` 提示“太频繁了，稍后再试”；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 用通用文案并重新拉该会话最新一页。实现上（`lib/config/error_codes.dart`）：`CONTENT_BLOCKED` 的 `details` 带 `fields` 且含 `nickname` → `onb_nickname_err_server`，不带 `fields`（发消息被拦）→ `chat_undelivered`，带 `fields` 但不含 `nickname` → 通用文案；`QUOTA_EXCEEDED` 按 `details.reason`：`daily_quota` → 明天再来，`minute_limit` → 稍后再试，`global_budget`、`disabled`、其他或缺失 → 润色暂时不可用。
-- `request_id` 随错误上报到 Sentry，便于和后端日志对上。
+- `request_id` 随错误上报到 Crashlytics（自定义键 `request_id`、`code`、`status`），便于和后端日志对上。只报 5xx 与读不懂的错误；断网（`NETWORK`）与 4xx 业务错误不报（v1.27，`CrashReportInterceptor`）。
+- 每个 REST 请求带 `X-App-Version`（`AppVersionInterceptor`，放在拦截器最前面）；任何响应是 HTTP 426 时打开强制更新页（v1.27）。
 - 契约生成：用 `swagger_parser` 从后端仓库的 `api/openapi.yaml` 生成 `lib/gen/`（`dart run swagger_parser` + `build_runner`），CI 中校验生成结果无差异。
 - 可空枚举（v1.6）：openapi 3.0.3 里 `nullable: true` 的枚举字段必须把 `null` 写进 `enum` 列表（如 Profile 的 `native_lang`、`age_band`），否则生成的模型遇到 `null` 解析失败，未 onboarding 用户的 `/me` 会报错；`contract_decode_test` 覆盖这种情况。
 - 可空对象（v1.14）：`MessageView.delivery` 在发送者视角是 `null`，仍留在 `required` 里（服务端始终输出该键，值可为 null）。写法是 `oneOf: [{$ref: DeliveryView}, {enum: [null]}]`（与可空枚举同理，把 `null` 写进 `enum`），不用 `allOf` + `nullable: true`：swagger_parser 2.2.0 对后者生成不可空字段，对前者生成 `@JsonKey(required: true) DeliveryView? delivery`。原计划的“把 `delivery` 移出 `required`、仍不行再升级 swagger_parser”试过，都没有用，swagger_parser 保持 2.2.0；`openapi.yaml` 的 `info.version` 为 0.7.0（写法见后端 TRD 第 8 章）；`contract_decode_test` 覆盖 null 与有值两种情况。
@@ -572,7 +573,7 @@ disconnected ─► connecting ─► connected ─(收到 hello)─► ready �
 | `resync` | 对相应房间重新发 `room.sub`，用新快照覆盖本地状态（v1.4：不再拉 `GET /rooms/{id}`）；收到快照后补消息（v1.9；起点与对账见第 7 章规则 11，v1.14） |
 | `server.restart` | 随机等待 1–10 秒再重连，避免服务重启时所有客户端同时涌入；升级返回 503 `NOT_READY` 时同样处理（v1.5） |
 | 限流（v1.5） | 升级返回 429 `RATE_LIMITED` 时按 `Retry-After` 等待；`room.sub` 收到 `error{RATE_LIMITED}` 时 1 秒后再订阅；收到 `error{INTERNAL}`（服务端已取消该订阅）时同样 1 秒后重订，并先向聊天发 `RoomsStale`（v1.14）；缺口或 `resync` 引起的重新订阅要合并，同一房间 1 秒内不重复发 |
-| 协议版本 | `hello.proto` 高于客户端支持的主版本，或 `hello.min_app_version` 高于当前 App 版本，或 REST 返回 HTTP 426 `UPGRADE_REQUIRED` → 停止重连并弹出强制更新页（接口约定见后端 TRD 第 8、9 章）。F2 只解析这两个值、不兼容时停止重连并记日志；强制更新页放到 F6（v1.11） |
+| 协议版本 | `hello.proto` 高于客户端支持的主版本，或 `hello.min_app_version` 高于当前 App 版本，或 REST 返回 HTTP 426 `UPGRADE_REQUIRED` → 停止重连并弹出强制更新页（接口约定见后端 TRD 第 8、9 章）。F2 只解析这两个值、不兼容时停止重连并记日志；强制更新页放到 F6（v1.11）。v1.27：只有这两种 WS 情况与 REST 426 打开强制更新页（`upgradeRequiredProvider`，打开后到进程结束都不撤销）；升级 403、关闭码 4001 / 4403 不打开。版本取自安装包（`package_info_plus`），不再用编译期 `APP_VERSION` |
 | 不重连的情形（v1.11） | 关闭码 **4001**（被同账号更新的连接替换）不重连；升级返回 **403 `ONBOARDING_REQUIRED`** 不重连。v1.12：关闭码 **4403**（账号已被封禁或删除，服务端在 ping 时检查）不重连，清空 token、回到登录页并提示“账号已停用”，与 REST 返回 403 `ACCOUNT_DISABLED` 的处理相同。其余关闭码按上表退避重连 |
 | 发送 | 仅 `pet.tap` 等轻量事件走 WS；消息发送与润色走 REST，保证幂等与可重试 |
 | 状态指示 | 断线超过 3 秒才显示“正在重连”提示，避免闪烁 |
@@ -1156,7 +1157,8 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5a 实现（v1.25 补充了实现约�
 - 宠物（v1.11）与装扮（v1.13）由代码绘制，不占资源体积；不打包 CJK 字体；`--tree-shake-icons`。
 - `const` 构造、`ref.watch(provider.select(...))` 精确订阅，避免大范围重建。
 - 聊天列表使用 `ListView.builder`；动画层包 `RepaintBoundary`；图片使用 `cacheWidth/cacheHeight` 解码缩小。
-- 启动路径只做必要初始化（读令牌、读 prefs），其余（Sentry、分析、推送）在首帧后延迟初始化。
+- 启动路径只做必要初始化。v1.27：`runApp` 之前做 Firebase 初始化与 Crashlytics 挂钩（启动阶段的崩溃也要抓到）、读安装包版本、读“分享使用数据”开关（保证关掉后第一条事件都不发）；推送渠道、设备登记、Widget 同步在 `runApp` 之后。
+- F6 代码检查（v1.27，未做真机测量）：每只宠物、装扮层与背景都有 `RepaintBoundary`；小屋动画在 App 进后台或小屋 Tab 不可见时停（`_OnScreen`：生命周期 + `TickerMode`）；消息列表用 `SliverChildBuilderDelegate` 懒构建；聊天 Tab 的会话列表行数很少（每间小屋不超过约 6 行），保留普通 `ListView`。没有发现需要改的地方。
 - 使用 `flutter run --profile` + DevTools 在 **真机** 上测，不以模拟器为准；至少覆盖一台低端 Android。
 
 ---
@@ -1168,10 +1170,10 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5a 实现（v1.25 补充了实现约�
 | 令牌 | 仅存 secure storage；不写日志；登出清除 |
 | 密钥 | 客户端不放任何 LLM 或第三方私钥，所有 AI 调用只走后端 |
 | 传输 | 全程 HTTPS / WSS；证书固定（pinning）作为 P2，证书轮换成本高，先不做 |
-| 混淆 | 发布构建使用 `--obfuscate --split-debug-info`，符号文件上传 Sentry |
+| 混淆 | 发布构建使用 `--obfuscate --split-debug-info`，符号文件用 `firebase crashlytics:symbols:upload` 上传 Crashlytics（v1.27，见 19.3） |
 | 深链/剪贴板 | 参数严格校验；不自动读剪贴板 |
 | 日志 | release 不记录请求体、消息正文、验证码 |
-| 分析 | 事件中不带消息内容与昵称；用户可在设置中关闭分析；若接入归因 SDK，评估 iOS ATT 与隐私清单影响 |
+| 分析 | 事件中不带消息内容、昵称、验证码、邮箱；不设分析用户 ID；用户可在设置中关闭分析（v1.27：“分享使用数据”，默认开，存本机 prefs，登出不清；关掉后封装层直接丢弃事件并关闭 SDK 收集）；崩溃报告不受这个开关控制，只记后端用户 ID；调试版不上报崩溃；若接入归因 SDK，评估 iOS ATT 与隐私清单影响 |
 | 商店合规 | 填写 App Store 隐私营养标签与 Google Data Safety；**UGC 应用必须有举报、屏蔽、用户协议确认与联系方式**（Apple 审核指南对用户生成内容的要求），年龄分级按聊天功能如实选择 |
 | 本地聊天数据（v1.14） | 每个用户一个 SQLite 文件（`<应用支持目录>/chat/<用户 id>.sqlite`），排除 Android 云备份与设备迁移；登出时删除。会话过期不删，之后换另一个用户登录时，上一个用户的文件仍留在设备上，直到该用户登出：隐私说明要如实写明 |
 | 账号删除 | 设置内提供“删除账号”，二次确认后调用 `DELETE /me`，并清空本地全部数据（商店硬性要求）；v1.17：3 天反悔期与挽留页见 11.7；v1.19：App 外的网页删除入口见 11.8 |
@@ -1207,8 +1209,8 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5a 实现（v1.25 补充了实现约�
 | 房间不存在或已无关（`ROOM_NOT_FOUND`） | 刷新房间列表，退回首页 |
 | 未完成 onboarding（`ONBOARDING_REQUIRED`） | 刷新 `/me`，会话回到 `needsOnboarding`，跳转 onboarding |
 | 已在该房间（`ALREADY_MEMBER`） | 用 `details.room_id` 直接进入该房间 |
-| 版本过旧 | 全屏强制更新页，跳转商店 |
-| 未捕获异常 | 全局 `FlutterError.onError` / `PlatformDispatcher.onError` 上报 Sentry，显示通用错误页而不是白屏 |
+| 版本过旧 | 全屏强制更新页（v1.27：盖在路由外层，对话框也挡住；宠物闭眼打瞌睡 + “有新版本啦”），按钮先开 `market://`，打不开再开 Play 网页 |
+| 未捕获异常 | 全局 `FlutterError.onError` / `PlatformDispatcher.onError` 上报 Crashlytics（v1.27）；release 版 `ErrorWidget.builder` 换成兜底组件“这里出了点问题 / 回到首页”，不出现灰块；调试版保留红屏 |
 
 ---
 
@@ -1217,6 +1219,28 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5a 实现（v1.25 补充了实现约�
 ### 19.1 埋点（与 PRD 12.3 对应）
 
 `signup_complete`、`mbti_selected`、`quiz_started`、`code_issued`、`code_shared`（带渠道）、`code_entered_success/fail`（带失败原因）、`room_joined`、`message_sent`（带是否润色、是否短语）、`polish_toggled`、`original_viewed`、`pet_tapped`、`checkin_done`、`widget_added`、`push_permission_result`、`report_submitted`。统一在 `core/analytics` 封装，业务代码不直接依赖具体 SDK。
+
+v1.27 参数与触发点（只在成功之后记，失败只记 `code_entered_fail`）：
+
+| 事件 | 参数 | 何时 |
+| :-- | :-- | :-- |
+| `signup_complete` | `method`：google / dev / unknown（重启过） | onboarding 提交成功 |
+| `mbti_selected` | `via`：picked / quiz | 同上，与 `signup_complete` 一起记 |
+| `quiz_started` | — | MBTI 页点“不确定” |
+| `code_issued` | `source`：auto（入房奖励码，每个一条）/ self（自助补码） | 拿到新码 |
+| `code_shared` | `channel`：save / system_share | 保存成功；系统分享没被取消 |
+| `code_entered_success` / `code_entered_fail` | 失败带 `reason`（错误码） | 输入验证码入房 |
+| `room_joined` | `via`：code / own（自己的小屋从只有自己变成有人，两次刷新之间看到） | 入房成功 |
+| `message_sent` | `kind`：dm / notice，`polished`，`phrase`（布尔，发给 Firebase 时转 1 / 0） | 服务端收下，离线补发也只记一次 |
+| `polish_toggled` | `on` | 切换润色开关 |
+| `original_viewed` | — | 卡片切到“原文” |
+| `pet_tapped` | `own` | 点宠物（含被限流没发出去的） |
+| `checkin_done` | — | 打卡成功 |
+| `widget_added` | — | 桌面 Widget 由无到有（上次检查的结果存 prefs，App 关着时加的也算） |
+| `push_permission_result` | `granted` | 系统权限框的结果 |
+| `report_submitted` | `target`：message / user，`reason` | 举报提交成功 |
+
+用户属性：`env`、`ui_lang`、`native_lang`。不设用户 ID，不记 MBTI。
 
 ### 19.2 测试策略
 
@@ -1234,7 +1258,8 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5a 实现（v1.25 补充了实现约�
 - 版本号：语义化版本 + CI 自增 build number。
 - CI：GitHub Actions 跑 `analyze` + 测试 + 契约生成无差异检查；打包签名交给 Codemagic / Fastlane，产出分发到 TestFlight 与 Play 内测轨道。
 - 灰度：按地区逐步放量（先台湾，再日韩）；预留 1–7 天商店审核时间，**首次提审预计会被问及 UGC 与 AI 内容，提前准备好说明**。
-- 强制更新：见 9.2 节与第 18 章，接口见后端 TRD 第 8、9 章。
+- 强制更新：见 9.2 节与第 18 章，接口见后端 TRD 第 8、9 章。发版时 `pubspec.yaml` 的 `version` 就是比较用的版本号；后端 `MIN_APP_VERSION` 调高后，低于它的版本会被挡在强制更新页（v1.27）。
+- 崩溃符号（v1.27，手动）：`flutter build appbundle --release --obfuscate --split-debug-info=build/symbols`，然后 `firebase crashlytics:symbols:upload --app=<Firebase Android App ID> build/symbols`。还没有自动化。
 
 ---
 
@@ -1340,7 +1365,7 @@ flutter run -d <真机ID> --dart-define-from-file=env/local.json
 | W7–8 | B5 消息与 AI 网关（v1.16 为 F3 补会话筛选、小屋通知上限与 `delivery` 可空契约） | F3 分两段（v1.14）：**F3a 会话与收发**——本地库与合并、补消息、会话列表、私聊页、小屋通知页、信使卡片、发送与手动重试；**F3b 增强**——离线自动补发、未读、常用短语、AI 润色（发送方开关与接收方按钮） | **跨语言消息可用（M3）** |
 | W9–10 | B6 审核、举报、打卡装扮（后端 v1.14 拆为 B6a 合规、B6b 养成，v1.15 均已完成） | F4 打卡、装扮、举报屏蔽、设置、账号删除、分享海报 | 功能完整的内测版（M4） |
 | W11–12 | B7 推送、Widget 快照（v1.16：B7a 触达已完成；v1.17：B7b 合规已完成） | F5 推送、深链、**Widget（iOS + Android）**；v1.25：F5a 推送已完成；v1.26：F5b Android Widget 已完成，iOS Widget 与深链待做 | 外部依赖对接完成 |
-| W13–14 | B8 压测与演练 | F6 性能优化、真机兼容、埋点、替换正式美术资源 | 压测与性能达标 |
+| W13–14 | B8 压测与演练 | F6 性能优化、真机兼容、埋点、替换正式美术资源；v1.27：强制更新、Crashlytics、Analytics 与开关已完成，性能代码检查无需改动，真机测量与正式美术待做 | 压测与性能达标 |
 | W15 | 联调修复 | 内测（TestFlight / Play 内测），修 bug | 内测反馈清零 |
 | W16 | 灰度准备 | 提审、灰度上线 | **灰度发布（M5）** |
 

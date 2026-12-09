@@ -4,6 +4,18 @@
 
 ---
 
+## V1.27 变更说明
+
+F6：上线准备，设计见 `docs/superpowers/specs/2026-12-08-f6-launch-readiness-design.md`，计划见 `docs/superpowers/plans/2026-12-08-f6-launch-readiness.md`。对齐 PRD v1.22 与后端 TRD v1.27（后端新增 REST 426）。
+
+**用户的决定**：① 范围：强制更新、崩溃上报与兜底、埋点、性能（只改代码）。② 崩溃与埋点都用 Firebase（Crashlytics + Analytics），现在就接真实服务。③ 强制更新 WS 与 REST 426 两条路都做。④ “分享使用数据”默认开，不在首次打开时询问。
+
+**本文的改动**：版本格与对应文档；技术栈“监控”行；入口与装配、启动时序与目录里的 Sentry 改为 Firebase / Crashlytics；9.x 网络层写明 `X-App-Version` 与崩溃上报规则；9.2“协议版本”一行；第 16 章启动路径与 F6 代码检查结论；第 17 章“混淆”“分析”两行；第 18 章“版本过旧”“未捕获异常”；19.1 事件参数表；19.3 版本号与崩溃符号上传；第 20 章 F6 状态。
+
+**我替用户定的（可推翻）**：崩溃报告不受开关控制、记后端用户 ID；分析不设用户 ID；调试版不上报崩溃但发埋点（带 `env`）；强制更新页打开后不撤销，返回键只能关掉 App（盖在导航之上，`PopScope` 管不到，不需要）；没带版本号的请求后端放行；`mbti_selected` 在提交成功时记一次，不是每次点选；入房奖励码算 `code_issued` auto，首个码客户端看不到、不记；`report_submitted` 只分 message / user；`widget_added` 的上次状态存 prefs；Firebase 初始化失败时 App 照常启动，只是没有崩溃上报与埋点。
+
+---
+
 ## V1.26 变更说明
 
 F5b：Android 桌面 Widget，设计见 `docs/superpowers/specs/2026-12-07-f5b-widget-design.md`，计划见 `docs/superpowers/plans/2026-12-07-f5b-widget.md`。对齐 PRD v1.21，后端接口不变。

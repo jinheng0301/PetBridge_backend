@@ -4,6 +4,18 @@
 
 ---
 
+## v1.22 变更说明
+
+前端 F6：上线准备。设计见 `docs/superpowers/specs/2026-12-08-f6-launch-readiness-design.md`，计划见 `docs/superpowers/plans/2026-12-08-f6-launch-readiness.md`。
+
+**用户的决定**：① F6 做强制更新、崩溃上报与错误兜底、使用数据分析、性能检查（只改代码），正式美术、iOS、深链不在本期。② 崩溃上报与分析都用 Firebase（Crashlytics + Analytics），不用 Sentry 或 PostHog，现在就接真实服务。③ 强制更新同时看 WebSocket 的 `min_app_version` 与 REST 的 HTTP 426。④ “分享使用数据”默认开，设置里可关，不在首次打开时询问。
+
+**本文的改动**：版本号与版本记录；12.3 事件清单补 `quiz_started`、`push_permission_result`，写明收集方式与开关；第 13 章新增“崩溃与使用数据”一行。
+
+**我替用户定的（可推翻）**：崩溃报告不受“分享使用数据”开关控制；崩溃报告记后端用户 ID（不透明 UUID），分析不记用户身份、不记 MBTI。
+
+---
+
 ## v1.21 变更说明
 
 F5b：Android 桌面 Widget。设计见 `docs/superpowers/specs/2026-12-07-f5b-widget-design.md`，计划见 `docs/superpowers/plans/2026-12-07-f5b-widget.md`。

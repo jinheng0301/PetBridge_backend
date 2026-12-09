@@ -4,6 +4,20 @@
 
 ---
 
+## V1.27 变更说明
+
+前端 F6（上线准备，设计见前端仓库 `docs/superpowers/specs/2026-12-08-f6-launch-readiness-design.md`）需要 REST 也能挡住旧版本，于是补上 v1.25 记下的缺口：REST 版本检查中间件。无迁移；新增错误码常量 `UPGRADE_REQUIRED`（第 8 章早已列出）。
+
+**用户的决定**：强制更新同时看 WebSocket `hello.min_app_version` 与 REST 426。
+
+**本文的改动**：版本格（对应 PRD v1.22、前端 TRD v1.27）；“版本检查”一条从“还没有做”改为实际做法；环境变量 `MIN_APP_VERSION` 的注释。
+
+**代码**：`internal/middleware/app_version_middleware.go`（`ParseAppVersion`、`CompareAppVersions`、`MinAppVersion`）与测试；`server.Options.MinAppVersion`，`cmd/api` 传入 `cfg.MinAppVersion`；`api/openapi.yaml` 新增 `components.parameters.AppVersion` 与 `components.responses.UpgradeRequired`，并在说明里写明 426。
+
+**我替用户定的（可推翻）**：没带或读不懂 `X-App-Version` 的请求放行；中间件放在限流之前；WS 路由不经过它。
+
+---
+
 ## V1.26 变更说明
 
 前端 F5b（Android 桌面 Widget，设计见前端仓库 `docs/superpowers/specs/2026-12-07-f5b-widget-design.md`）接上了 `GET /widget/snapshot`、`widget.refresh` 与 `widget_installed`。只改文档：无迁移、无接口改动、无新错误码。对齐 PRD v1.21 与前端 TRD v1.26。
