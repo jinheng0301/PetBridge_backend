@@ -9,6 +9,9 @@ const (
 	CodeInternal = "INTERNAL"
 	CodeNotReady = "NOT_READY"
 
+	// CodeUpgradeRequired: the app is older than MIN_APP_VERSION (HTTP 426).
+	CodeUpgradeRequired = "UPGRADE_REQUIRED"
+
 	CodeUnauthorized           = "UNAUTHORIZED"
 	CodeValidationFailed       = "VALIDATION_FAILED"
 	CodeAccountDisabled        = "ACCOUNT_DISABLED"

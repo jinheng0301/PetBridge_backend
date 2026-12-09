@@ -9,6 +9,9 @@ info:
     Every business path lives under /api/v1; probes do not.
     Success bodies are {"data": ...}; failures are {"error": {code, message, request_id, details?}}.
     Login routes are limited to 10 requests per minute per client IP (429 RATE_LIMITED with Retry-After).
+    The app sends its version in X-App-Version on every /api/v1 REST request; any of them answers
+    426 UPGRADE_REQUIRED when that version is below MIN_APP_VERSION (F6). Requests without a readable
+    header are let through; the WebSocket checks the same floor through hello.min_app_version.
 paths:
   /healthz:
     get:
@@ -1002,7 +1005,19 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    AppVersion:
+      name: X-App-Version
+      in: header
+      required: false
+      description: The app's version (MAJOR.MINOR.PATCH; a +build or -pre suffix is ignored). Sent on every REST request.
+      schema: { type: string, example: 1.2.0 }
   responses:
+    UpgradeRequired:
+      description: UPGRADE_REQUIRED (HTTP 426). The app's X-App-Version is below MIN_APP_VERSION; show the force update screen.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     LoginOK:
       description: Tokens and the signed-in user
       content:

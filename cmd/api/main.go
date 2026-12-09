@@ -249,6 +249,7 @@ func main() {
 
 	router := server.NewRouterWith(log, server.Options{
 		TrustedProxies: cfg.TrustedProxies,
+		MinAppVersion:  cfg.MinAppVersion,
 		OnReject:       func(reason string) { metrics.Rejected.WithLabelValues(reason).Inc() },
 	}, health, authHandler, userHandler, roomHandler, codeHandler,
 		handler.NewConfigHandler(authn), chatHandler, wsHandler,

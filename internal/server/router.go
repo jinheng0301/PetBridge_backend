@@ -30,6 +30,10 @@ type Options struct {
 	// LongTimeout replaces RequestTimeout on ExportRoute, which streams a
 	// large file (B8a spec 5.1); the handler extends its write deadline to match. 60s.
 	LongTimeout time.Duration
+	// MinAppVersion: REST requests from an older app get 426 UPGRADE_REQUIRED
+	// (F6); "" or "0.0.0" lets every version through. The socket checks the
+	// same value through its hello frame instead.
+	MinAppVersion string
 	// OnReject hears why a request was refused or cut: global, ip or timeout.
 	OnReject func(reason string)
 }
@@ -93,6 +97,8 @@ func NewRouterWith(l *slog.Logger, o Options, h *handler.HealthHandler, mods ...
 	r.GET("/readyz", h.Readyz)
 	v1 := r.Group("/api/v1")
 	for _, mw := range []gin.HandlerFunc{
+		// First, so an outdated app costs no slot, quota or token check.
+		middleware.MinAppVersion(o.MinAppVersion),
 		middleware.InFlightIP(o.MaxPendingIP, func() { o.OnReject("ip") }),
 		middleware.BufferBody(),
 		middleware.InFlightIP(o.MaxInFlightIP, func() { o.OnReject("ip") }),

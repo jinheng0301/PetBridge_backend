@@ -90,3 +90,38 @@ func TestRouter_ExportRouteGetsLongDeadline(t *testing.T) {
 		t.Fatalf("ordinary deadline in %v, want at most 8s", d)
 	}
 }
+
+type wsStubModule struct{}
+
+func (wsStubModule) Routes(v1 *gin.RouterGroup) {
+	v1.GET("/ws", func(c *gin.Context) { c.Status(http.StatusSwitchingProtocols) })
+}
+
+func TestRouter_AppVersionGate(t *testing.T) {
+	r := NewRouterWith(logger.New("error", quietLogger()), Options{MinAppVersion: "2.0.0"},
+		handler.NewHealthHandler(okProbe, okProbe), ipModule{}, wsStubModule{})
+	ask := func(path, version string) int {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if version != "" {
+			req.Header.Set("X-App-Version", version)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Code
+	}
+	if got := ask("/api/v1/ip", "1.0.0"); got != http.StatusUpgradeRequired {
+		t.Errorf("old app on REST: %d", got)
+	}
+	if got := ask("/api/v1/ip", "2.0.0"); got != http.StatusOK {
+		t.Errorf("current app on REST: %d", got)
+	}
+	if got := ask("/api/v1/ip", ""); got != http.StatusOK {
+		t.Errorf("no header: %d", got)
+	}
+	if got := ask("/healthz", "1.0.0"); got != http.StatusOK {
+		t.Errorf("healthz: %d", got)
+	}
+	if got := ask("/api/v1/ws", "1.0.0"); got == http.StatusUpgradeRequired {
+		t.Errorf("the socket is gated by hello, not here: %d", got)
+	}
+}
