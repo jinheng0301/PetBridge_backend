@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | :-- | :-- |
-| 版本 | v1.27（草案，待自评审）<br>• v1.27 较 v1.26：F6 上线准备定稿并实现：强制更新页（WS `hello` 版本不兼容或 REST 426 时盖住整个 App，跳 Play 商店）、所有 REST 请求带 `X-App-Version`（版本取自安装包，删掉编译期 `APP_VERSION`）；崩溃上报改用 Firebase Crashlytics（不用 Sentry），release 版的组件构建失败时显示兜底界面；埋点用 Firebase Analytics，`core/analytics` 封装 16 个事件，设置页加“分享使用数据”开关（默认开）；性能检查无需改代码；对齐 PRD v1.22 与后端 TRD v1.27。<br>• v1.26 较 v1.25：F5b Android 桌面 Widget 定稿并实现：Jetpack Glance 原生排版 + 由 `PetPainter` 导出的宠物图（17 套睁眼 / 闭眼与地毯，进仓库）；Dart 端把快照算成排好字的 `WidgetView` 交给 `home_widget`；前台 `WidgetSync`（2 秒防抖、两次请求至少隔 10 秒、ETag）与后台 `widget.refresh`（只用现有 access token，不续期）；`widget_installed` 回到前台时上报；设置页加 Widget 隐私模式；点 Widget 进对应小屋；第 14 章重写，10.3、11.0、11.9、12、15.1 相应修改；对齐 PRD v1.21，后端接口不变。<br>• v1.25 较 v1.24：F5a 推送与「我的」改版定稿并实现：接入 FCM（安装 ID、登录带 `X-Device-ID`、`PUT /devices/current` 的上报时机与去重、`push_token` 用空字符串表示不收推送）、推送权限的应用内说明（居中弹窗，第一次加入小屋、第一次分享验证码、已在别人小屋的老用户进小屋页时各问一次，只问一次）、点通知跳转（冷启动等会话就绪）、前台 App 内横幅（白色浮卡，3 秒收起，正在看的页面不弹）；「我的」改为个人资料页（宠物名片 + 资料），设置移到 `/home/me/settings`（新增推送开关、导出我的数据）；挽留页可导出；接口不变，对齐 PRD v1.20，后端 TRD 不受影响。F5b（Widget、Widget 隐私模式、`widget.refresh`）与深链待做。<br>• v1.24 较 v1.23：设置里可以改母语（`/home/me/native-language`，30 天一次，冷却期只读）；接收方卡片的“原文”一栏在原文语言不是自己母语时写成“原文 · 英语”；新错误码文案 `NATIVE_LANG_COOLDOWN`；对齐 PRD v1.19 与后端 TRD v1.24。<br>• v1.23 较 v1.22：润色译文与基础译文（或原文）相同时不显示“润色”一栏；基础译文是极短文本时不显示“让 AI 润色”按钮（规则同后端 TRD 10.3.1）；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.22 较 v1.21：未读改为“他人在我最后一次发言之后发来、最近 7 天内、且晚于已读位置的消息”，不再用首次同步的基线，登出期间或重装前收到的未回复消息也会亮红点；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.21 较 v1.20：F4b 定稿并实现：举报与屏蔽的入口（长按别人的宠物或消息、私聊右上角菜单）、举报页、屏蔽后私聊保留会话并把输入框换成提示条；「我的」改为设置页（界面语言、母语只显示、屏蔽列表、隐私政策与用户协议、退出登录、删除账号）；删除账号与挽留页（只有重新登录才进挽留页，已登录的其他设备回登录页）；名牌“即将离开”与“已注销用户”；分享海报改用 share-card 并加一排成员宠物；隐私政策与用户协议用 `PRIVACY_URL` / `TERMS_URL` 配置、登录页加同意说明；对齐 PRD v1.18 与后端 TRD v1.23。<br>• v1.20 较 v1.19：对齐后端 TRD v1.21 的加固：删除账号与“回心转意”每小时合计 5 次，429 时提示稍后再试（11.7）；数据导出全站同时最多 3 个，503 `NOT_READY` 时提示稍后再试、不自动重试（11.8）；PRD 不变（仍对齐 v1.16）。实现在 F5。<br>• v1.19 较 v1.18：对齐后端 TRD v1.20 的 B8a：设置页新增“导出我的数据”（`GET /me/export` 下载 JSON 文件后交给系统分享 / 保存，挽留页也可导出，下载不完整判失败、提示重试，429 `export_hourly` 文案），App 外的网页删除入口地址写进设置与隐私政策说明（11.8）；对齐 PRD v1.16。实现在 F5。<br>• v1.18 较 v1.17：F4a 打卡与装扮定稿：能量行放在小屋顶栏正下方（能量条 + 打卡按钮），成员头上的已打卡勾，串灯与相框换位置、藤编篮与毛线球画在宠物前面，自己打卡撒彩纸、解锁新装扮弹卡片再归位（最多连弹 3 张，只在看着这间小屋时弹），装扮页的顶部一行与剪影，新增 `celebrations` 流与 `hello.server_time` 时钟偏移；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.17 较 v1.16：对齐后端 TRD v1.19 的 B7b 合规：删除账号进入 3 天反悔期，新增挽留页（“是否回心转意啦？”）与 `ACCOUNT_PENDING_DELETION` 处理，名牌“即将离开”标记（`leaving_at` 与 WS `member.leaving`），发信人昵称为空时显示“已注销用户”，两种新推送 `member_leaving` / `member_returned`；对齐 PRD v1.15。实现在 F4 / F5。<br>• v1.16 较 v1.15：对齐后端 TRD v1.18 的 B7a 触达：第 15 章推送按后端已落地的规则重写（单一开震动渠道 `messages`、token 上报与 `install_id`、前台不震动的 App 内横幅、点击跳转、`widget.refresh`）；第 14 章写明 Widget 数据来自 `GET /widget/snapshot`、显示发信人昵称不显示内容；分享海报可用 `GET /codes/{code}/share-card`；对齐 PRD v1.14。实现在 F5。<br>• v1.15 较 v1.14：对齐后端 TRD v1.17 的 B6c 加固：过载与超时返回 503 `NOT_READY`，按现有规则处理，不改代码；对齐 PRD v1.13。<br>• v1.14 较 v1.13：F3 聊天设计定稿：聊天 Tab 改为会话列表，私聊（每个成员一个会话）与小屋通知（公告板）分开，真正的群聊放第二版；补消息改用 `sync_cursor` 并对账，本地库每用户一个文件，重试统一由 outbox 负责（不加 `IdempotencyInterceptor` / `RetryInterceptor`，不引入 `connectivity_plus`），F3 拆为 F3a / F3b；对齐后端 TRD v1.16 与 PRD v1.12。<br>• v1.13 较 v1.12：对齐后端 TRD v1.15 的 B6b 打卡与装扮：快照带能量、装扮与打卡状态，`checkin.updated` / `decor.unlocked` 不带 seq、按只增不减合并，装扮改为代码绘制，11.5 重写并定下五语种文案；对齐 PRD v1.11。<br>• v1.12 较 v1.11：对齐后端 TRD v1.14 的 B6a 内容审核、举报与屏蔽：`CONTENT_BLOCKED` 分发消息与昵称两种文案，新增 `BLOCK_LIMIT` 文案，处理新事件 `message.removed`（删掉卡片），关闭码 4403 不重连、回到登录页，写明屏蔽与举报的接口约定和举报原因枚举；对齐 PRD v1.10。<br>• v1.11 较 v1.10：F2 设计定稿：宠物由 Rive 改为代码绘制（`PetPainter` + `PetSpec`，MVP 姿态 `idle` / `sleep` / `cute`）；场景放在小屋 Tab、不做 `/room/:id`；删除规则 7（`last_seq` 不写 prefs），`roomControllerProvider` 改为 `roomLiveProvider`；前后台改为 `paused` 立即断开；新增 `WS_URL` 与真机环境文件；名牌国旗标识延后；对齐 PRD v1.9 与后端 TRD v1.13。<br>• v1.10 较 v1.9：F1 设计定稿：验证码输入页、背包、分享海报（保存与系统分享）、小屋 Tab 先用成员列表占位；`solo` / `inRoom` 由房间数据派生、不并进会话；背包显示今日剩余补码次数；房主管理与退出小屋移到 F2。<br>• v1.9 较 v1.8：对齐后端 TRD v1.9 的 B5 消息协议：原文卡片先到、译文与润色另发事件，消息事件按 id 插入或更新、状态只前进，重连后用 `after` 补消息，翻译失败不提供手动重试，润色改为异步、新增错误码文案。<br>• v1.8 较 v1.7：刷新 token 失败只在服务端拒绝时登出，两个 token 存在同一个键里一次写入，新增 `NOT_READY` 文案。<br>• v1.7 较 v1.6：对齐后端 TRD v1.7 的 MBTI 语气重构规则，信使卡片处理润色回退（“未润色”）。<br>• v1.6 较 v1.5：F0 联调后补齐实现细节：界面语言的取值顺序、启动时网络失败可重试、Google 取消与无账号不报错、设备时区回落、可空枚举的契约写法。<br>• v1.5 较 v1.4：对齐后端 TRD v1.5 的 WebSocket 加固：处理关闭码 4401、升级 429 / 503 与 `room.sub` 限流。<br>• v1.4 较 v1.3：对齐后端 B4 的 WebSocket 协议，reducer 改为以订阅快照为准，presence 只有在线 / 离线、离线显示为睡觉。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与后端 TRD v1.3，F0 登录与 onboarding 设计定稿，首页改为四个 Tab，契约生成改用 swagger_parser。 |
+| 版本 | v1.28（草案，待自评审）<br>• v1.28 较 v1.27：前端功能全部完成后，按代码重新核对全文并改写“骨架”章节：第 3 章技术选型（没有用 `freezed`、`riverpod_generator`、`lottie`、`alchemist`；补 `material_ui`、`gal` 等；深链、CI、集成测试标为未做）、4.1 架构图、4.2 分层（没有 `models/`）、4.3 跨 feature 引用规则按现状放宽（用户决定）、4.5 时序图、第 5 章目录结构整段重写、6.1 会话五态、6.2 补两条路由、第 7 章 provider 表、8.1 拦截器链按实际顺序重写、第 12 章 drift 表名、15.2 深链标为未做、19.2–19.5 测试 / 发布 / 环境配置按现状改写、新增 21.1 第 18 条；不改代码、不改接口；对齐 PRD v1.22 与后端 TRD v1.27。<br>• v1.27 较 v1.26：F6 上线准备定稿并实现：强制更新页（WS `hello` 版本不兼容或 REST 426 时盖住整个 App，跳 Play 商店）、所有 REST 请求带 `X-App-Version`（版本取自安装包，删掉编译期 `APP_VERSION`）；崩溃上报改用 Firebase Crashlytics（不用 Sentry），release 版的组件构建失败时显示兜底界面；埋点用 Firebase Analytics，`core/analytics` 封装 16 个事件，设置页加“分享使用数据”开关（默认开）；性能检查无需改代码；对齐 PRD v1.22 与后端 TRD v1.27。<br>• v1.26 较 v1.25：F5b Android 桌面 Widget 定稿并实现：Jetpack Glance 原生排版 + 由 `PetPainter` 导出的宠物图（17 套睁眼 / 闭眼与地毯，进仓库）；Dart 端把快照算成排好字的 `WidgetView` 交给 `home_widget`；前台 `WidgetSync`（2 秒防抖、两次请求至少隔 10 秒、ETag）与后台 `widget.refresh`（只用现有 access token，不续期）；`widget_installed` 回到前台时上报；设置页加 Widget 隐私模式；点 Widget 进对应小屋；第 14 章重写，10.3、11.0、11.9、12、15.1 相应修改；对齐 PRD v1.21，后端接口不变。<br>• v1.25 较 v1.24：F5a 推送与「我的」改版定稿并实现：接入 FCM（安装 ID、登录带 `X-Device-ID`、`PUT /devices/current` 的上报时机与去重、`push_token` 用空字符串表示不收推送）、推送权限的应用内说明（居中弹窗，第一次加入小屋、第一次分享验证码、已在别人小屋的老用户进小屋页时各问一次，只问一次）、点通知跳转（冷启动等会话就绪）、前台 App 内横幅（白色浮卡，3 秒收起，正在看的页面不弹）；「我的」改为个人资料页（宠物名片 + 资料），设置移到 `/home/me/settings`（新增推送开关、导出我的数据）；挽留页可导出；接口不变，对齐 PRD v1.20，后端 TRD 不受影响。F5b（Widget、Widget 隐私模式、`widget.refresh`）与深链待做。<br>• v1.24 较 v1.23：设置里可以改母语（`/home/me/native-language`，30 天一次，冷却期只读）；接收方卡片的“原文”一栏在原文语言不是自己母语时写成“原文 · 英语”；新错误码文案 `NATIVE_LANG_COOLDOWN`；对齐 PRD v1.19 与后端 TRD v1.24。<br>• v1.23 较 v1.22：润色译文与基础译文（或原文）相同时不显示“润色”一栏；基础译文是极短文本时不显示“让 AI 润色”按钮（规则同后端 TRD 10.3.1）；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.22 较 v1.21：未读改为“他人在我最后一次发言之后发来、最近 7 天内、且晚于已读位置的消息”，不再用首次同步的基线，登出期间或重装前收到的未回复消息也会亮红点；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.21 较 v1.20：F4b 定稿并实现：举报与屏蔽的入口（长按别人的宠物或消息、私聊右上角菜单）、举报页、屏蔽后私聊保留会话并把输入框换成提示条；「我的」改为设置页（界面语言、母语只显示、屏蔽列表、隐私政策与用户协议、退出登录、删除账号）；删除账号与挽留页（只有重新登录才进挽留页，已登录的其他设备回登录页）；名牌“即将离开”与“已注销用户”；分享海报改用 share-card 并加一排成员宠物；隐私政策与用户协议用 `PRIVACY_URL` / `TERMS_URL` 配置、登录页加同意说明；对齐 PRD v1.18 与后端 TRD v1.23。<br>• v1.20 较 v1.19：对齐后端 TRD v1.21 的加固：删除账号与“回心转意”每小时合计 5 次，429 时提示稍后再试（11.7）；数据导出全站同时最多 3 个，503 `NOT_READY` 时提示稍后再试、不自动重试（11.8）；PRD 不变（仍对齐 v1.16）。实现在 F5。<br>• v1.19 较 v1.18：对齐后端 TRD v1.20 的 B8a：设置页新增“导出我的数据”（`GET /me/export` 下载 JSON 文件后交给系统分享 / 保存，挽留页也可导出，下载不完整判失败、提示重试，429 `export_hourly` 文案），App 外的网页删除入口地址写进设置与隐私政策说明（11.8）；对齐 PRD v1.16。实现在 F5。<br>• v1.18 较 v1.17：F4a 打卡与装扮定稿：能量行放在小屋顶栏正下方（能量条 + 打卡按钮），成员头上的已打卡勾，串灯与相框换位置、藤编篮与毛线球画在宠物前面，自己打卡撒彩纸、解锁新装扮弹卡片再归位（最多连弹 3 张，只在看着这间小屋时弹），装扮页的顶部一行与剪影，新增 `celebrations` 流与 `hello.server_time` 时钟偏移；接口不变，PRD 与后端 TRD 不受影响。<br>• v1.17 较 v1.16：对齐后端 TRD v1.19 的 B7b 合规：删除账号进入 3 天反悔期，新增挽留页（“是否回心转意啦？”）与 `ACCOUNT_PENDING_DELETION` 处理，名牌“即将离开”标记（`leaving_at` 与 WS `member.leaving`），发信人昵称为空时显示“已注销用户”，两种新推送 `member_leaving` / `member_returned`；对齐 PRD v1.15。实现在 F4 / F5。<br>• v1.16 较 v1.15：对齐后端 TRD v1.18 的 B7a 触达：第 15 章推送按后端已落地的规则重写（单一开震动渠道 `messages`、token 上报与 `install_id`、前台不震动的 App 内横幅、点击跳转、`widget.refresh`）；第 14 章写明 Widget 数据来自 `GET /widget/snapshot`、显示发信人昵称不显示内容；分享海报可用 `GET /codes/{code}/share-card`；对齐 PRD v1.14。实现在 F5。<br>• v1.15 较 v1.14：对齐后端 TRD v1.17 的 B6c 加固：过载与超时返回 503 `NOT_READY`，按现有规则处理，不改代码；对齐 PRD v1.13。<br>• v1.14 较 v1.13：F3 聊天设计定稿：聊天 Tab 改为会话列表，私聊（每个成员一个会话）与小屋通知（公告板）分开，真正的群聊放第二版；补消息改用 `sync_cursor` 并对账，本地库每用户一个文件，重试统一由 outbox 负责（不加 `IdempotencyInterceptor` / `RetryInterceptor`，不引入 `connectivity_plus`），F3 拆为 F3a / F3b；对齐后端 TRD v1.16 与 PRD v1.12。<br>• v1.13 较 v1.12：对齐后端 TRD v1.15 的 B6b 打卡与装扮：快照带能量、装扮与打卡状态，`checkin.updated` / `decor.unlocked` 不带 seq、按只增不减合并，装扮改为代码绘制，11.5 重写并定下五语种文案；对齐 PRD v1.11。<br>• v1.12 较 v1.11：对齐后端 TRD v1.14 的 B6a 内容审核、举报与屏蔽：`CONTENT_BLOCKED` 分发消息与昵称两种文案，新增 `BLOCK_LIMIT` 文案，处理新事件 `message.removed`（删掉卡片），关闭码 4403 不重连、回到登录页，写明屏蔽与举报的接口约定和举报原因枚举；对齐 PRD v1.10。<br>• v1.11 较 v1.10：F2 设计定稿：宠物由 Rive 改为代码绘制（`PetPainter` + `PetSpec`，MVP 姿态 `idle` / `sleep` / `cute`）；场景放在小屋 Tab、不做 `/room/:id`；删除规则 7（`last_seq` 不写 prefs），`roomControllerProvider` 改为 `roomLiveProvider`；前后台改为 `paused` 立即断开；新增 `WS_URL` 与真机环境文件；名牌国旗标识延后；对齐 PRD v1.9 与后端 TRD v1.13。<br>• v1.10 较 v1.9：F1 设计定稿：验证码输入页、背包、分享海报（保存与系统分享）、小屋 Tab 先用成员列表占位；`solo` / `inRoom` 由房间数据派生、不并进会话；背包显示今日剩余补码次数；房主管理与退出小屋移到 F2。<br>• v1.9 较 v1.8：对齐后端 TRD v1.9 的 B5 消息协议：原文卡片先到、译文与润色另发事件，消息事件按 id 插入或更新、状态只前进，重连后用 `after` 补消息，翻译失败不提供手动重试，润色改为异步、新增错误码文案。<br>• v1.8 较 v1.7：刷新 token 失败只在服务端拒绝时登出，两个 token 存在同一个键里一次写入，新增 `NOT_READY` 文案。<br>• v1.7 较 v1.6：对齐后端 TRD v1.7 的 MBTI 语气重构规则，信使卡片处理润色回退（“未润色”）。<br>• v1.6 较 v1.5：F0 联调后补齐实现细节：界面语言的取值顺序、启动时网络失败可重试、Google 取消与无账号不报错、设备时区回落、可空枚举的契约写法。<br>• v1.5 较 v1.4：对齐后端 TRD v1.5 的 WebSocket 加固：处理关闭码 4401、升级 429 / 503 与 `room.sub` 限流。<br>• v1.4 较 v1.3：对齐后端 B4 的 WebSocket 协议，reducer 改为以订阅快照为准，presence 只有在线 / 离线、离线显示为睡觉。<br>• v1.3 较 v1.2：对齐 PRD v1.5 与后端 TRD v1.3，F0 登录与 onboarding 设计定稿，首页改为四个 Tab，契约生成改用 swagger_parser。 |
 | 对应 PRD | 《跨国 MBTI 情感 AI 电子宠物 PRD v1.22》 |
 | 配套文档 | 《后端 TRD（Go）v1.27》：REST 接口见其第 8 章，WebSocket 协议见其第 9 章，本文以其为准 |
 | 技术栈 | Flutter 3.x 稳定版 / Dart 3 |
@@ -43,28 +43,30 @@
 
 | 层 | 选型 | 理由 / 备注 |
 | :-- | :-- | :-- |
-| 状态管理 | `flutter_riverpod`（配合 `riverpod_generator`） | 依赖注入与状态一体，测试方便；生成器减少样板 |
+| 状态管理 | `flutter_riverpod`（3.x），provider 全部手写（`Provider`、`NotifierProvider` 等） | 依赖注入与状态一体，测试方便。v1.28：原写配合 `riverpod_generator`，实际没有用（代码里没有 `@riverpod`），`riverpod_annotation` / `riverpod_generator` 两个依赖还留在 `pubspec.yaml` 里，可以删 |
 | 路由 | `go_router` | 声明式路由 + redirect 守卫，深链接天然支持 |
-| 网络 | `dio` + OpenAPI 生成客户端（`swagger_parser`，纯 Dart） | 与后端 `openapi.yaml` 同源，见第 8 章；不用 `openapi-generator`（依赖 Java，Windows 上配置麻烦）（v1.3） |
-| 模型 | 生成代码 + `freezed`（仅用于本地状态模型） | 不可变状态，`copyWith` 与联合类型 |
+| 网络 | `dio` + OpenAPI 生成客户端（`swagger_parser` 生成 `retrofit` 接口与 `json_serializable` 模型，纯 Dart） | 与后端 `openapi.yaml` 同源，见第 8 章；不用 `openapi-generator`（依赖 Java，Windows 上配置麻烦）（v1.3） |
+| 模型 | 接口 DTO 用生成代码；本地模型手写不可变类（`final` 字段 + 需要时手写 `copyWith`），联合类型用 Dart 3 的 `sealed class`（如 `Session`） | v1.28：原写本地模型用 `freezed`，实际一个 `@freezed` 都没有，`freezed` / `freezed_annotation` 依赖还留着，可以删 |
 | WebSocket | `dart:io` 的 `WebSocket`（v1.11；原写 `web_socket_channel`） | 升级请求可带 `Authorization` 头，与后端约定一致；能直接拿到关闭码，不新增依赖 |
 | 本地数据库 | `drift`（SQLite；v1.14：配合 `drift_dev`、`path_provider`，不用 `drift_flutter`，库文件用 `NativeDatabase.createInBackground` 在后台打开） | 消息缓存、离线发送队列；每个用户一个库（v1.14） |
 | 轻量存储 | `shared_preferences` | 语言、开关 |
 | 密钥存储 | `flutter_secure_storage` | access / refresh token |
-| 动画 | **代码绘制 + Flutter 动画**（`CustomPainter` + `AnimationController`；宠物与小屋动效，v1.11 起不用 Rive）；`lottie` 备选（简单图标动效） | 团队暂无美术，16 只宠物先全部用代码画（`PetPainter` + `PetSpec`），不新增依赖、不依赖外部资源；正式美术到位后可替换，`PetView` 接口不变 |
+| 动画 | **代码绘制 + Flutter 动画**（`CustomPainter` + `AnimationController`；宠物与小屋动效，v1.11 起不用 Rive）；没有用 `lottie`（v1.28） | 团队暂无美术，16 只宠物先全部用代码画（`PetPainter` + `PetSpec`），不新增依赖、不依赖外部资源；正式美术到位后可替换，`PetView` 接口不变 |
 | 小屋渲染 | Flutter 原生 `Stack` + `CustomPainter`，**不引入游戏引擎** | 同屏最多 5 只宠物，原生足够；`flame` 仅在后续出现镜头、粒子系统时评估 |
 | 国际化 | `flutter_localizations` + `intl`（ARB，`gen-l10n`） | 官方方案 |
-| 登录 | `sign_in_with_apple`、`google_sign_in`（v7） | 与后端一致，MVP 只做这两种；Google 的 `serverClientId` 用 Web 客户端 ID（与后端 `GOOGLE_CLIENT_ID` 相同）；Apple 登录在 F0 只做按钮与接口层，上架 iOS 前补齐 |
+| 登录 | `google_sign_in`（v7）；Apple 登录以后用 `sign_in_with_apple` | 与后端一致，MVP 只做这两种；Google 的 `serverClientId` 用 Web 客户端 ID（与后端 `GOOGLE_CLIENT_ID` 相同）；Apple 登录只做了按钮（`APPLE_LOGIN_ENABLED=false` 时提示“即将开放”），`sign_in_with_apple` 还没装（v1.28 补记），上架 iOS 前补齐 |
 | 时区 | `flutter_timezone` | 取设备 IANA 时区名，提交 onboarding 的 `tz` |
 | 推送 | `firebase_messaging` + `flutter_local_notifications` | 见第 15 章 |
-| 深链接 | `app_links` | Universal Links / App Links |
-| 分享 | `share_plus` + `RepaintBoundary` 截图 | 海报图生成，调用系统分享面板 |
+| 深链接 | 计划用 `app_links`（Universal Links / App Links） | **还没做**（v1.28 补记，见 15.2）：依赖没装，`/j/{code}` 链接打不开 App；现在靠验证码输入页识别粘贴的链接或验证码 |
+| 分享 | `share_plus` + `RepaintBoundary` 截图；保存到相册用 `gal` | 海报图生成，调用系统分享面板 |
 | 二维码 | `qr_flutter` | 海报上的邀请二维码 |
 | Widget 桥接 | `home_widget`（v1.26：0.10）+ Android Jetpack Glance（1.2）；iOS WidgetKit 以后做 | 见第 14 章 |
 | 监控 | `firebase_crashlytics`；`firebase_analytics`（v1.27：不用 Sentry / PostHog，与推送共用 Firebase 项目） | 崩溃与埋点 |
-| 测试 | `flutter_test`、`mocktail`、`alchemist`（golden）、`integration_test` | 见第 19 章 |
+| 测试 | `flutter_test`（golden 用自带的 `matchesGoldenFile`）、`mocktail`、`fake_async` | 见第 19 章。v1.28：原写的 `alchemist` 没有用；`integration_test` 还没建 |
 | 静态检查 | `very_good_analysis` | 严一点的 lint，单人开发更需要 |
-| CI / 分发 | GitHub Actions 跑测试；Codemagic 或 Fastlane 负责签名与分发到 TestFlight / Play 内测 | iOS 签名自动化能省大量时间 |
+| 界面组件（v1.28 补进本表） | `material_ui`（Material 组件，代替 `package:flutter/material.dart`，本地化见第 13 章） | 全部页面都从它取组件 |
+| 其他平台能力（v1.28 补进本表） | `package_info_plus`（读安装包版本，强制更新比较用）、`permission_handler`（通知权限）、`url_launcher`（隐私政策、商店页）、`path_provider`（聊天库文件位置） | — |
+| CI / 分发 | 计划：GitHub Actions 跑测试；Codemagic 或 Fastlane 负责签名与分发到 TestFlight / Play 内测 | **都还没建**（v1.28 补记）：前端仓库没有 CI，测试与 `flutter analyze` 在本机跑，打包与上传崩溃符号手动做（19.3） |
 
 **刻意不选**：Bloc（对单人而言样板偏多）、GetX（可维护性差）、自写网络层（已有契约生成）、Unity / Flame 做小屋（体积与复杂度不划算）。
 
@@ -80,44 +82,45 @@ flowchart TB
         direction TB
 
         subgraph Pres["presentation 层（View）"]
-            Pages["Pages / Widgets\nonboarding · room · chat · invite · settings"]
-            Shared["shared/widgets\n通用组件：按钮 · 加载 · 骨架屏 · 空态 · 弹层"]
+            Pages["Pages / Widgets\nauth · onboarding · room · chat · invite\nsafety · settings · push · home"]
+            Shared["shared/widgets\n按钮 · 错误文案 · 出错兜底 · 强制更新页"]
             PetView["PetView / RoomScene\n代码绘制宠物 + Stack 场景"]
         end
 
         subgraph App["application 层（ViewModel，Riverpod）"]
-            Session["sessionProvider\n会话状态机（派生）"]
-            Ctrl["Controllers / Notifiers\nauth · me · rooms · room · chat · codes · join · phrases"]
-            Reducer["RoomEventReducer\nWS 事件 → 房间 / presence 状态"]
-            Coord["RealtimeCoordinator\n转发 message.* 与快照信号"]
+            Session["sessionControllerProvider\n会话（Session，含 Me）"]
+            Ctrl["Controllers / Notifiers\nrooms · roomLive · chat · codes · join · checkin\nblocks · export · push · widget"]
+            Reducer["reduceRoom（room_reducer.dart）\nWS 事件 → 房间 / presence 状态"]
+            Coord["RealtimeCoordinator\n持有 WsClient · 转发 message.* 与快照信号"]
             ChatS["ChatSync / ChatSender（v1.14）\n只写本地库"]
         end
 
         subgraph Data["data 层（Model）"]
-            Repo["Repositories\n（各 feature 内）"]
-            Gen["lib/gen\nOpenAPI 生成的 dio 客户端 + DTO"]
-            Mapper["DTO → 本地不可变模型（freezed）"]
-            ChatDb["features/chat/data\ndrift（messages_cache / outbox / phrases_cache），每用户一个库"]
+            Repo["Repositories\n（各 feature 的 data/）"]
+            Gen["lib/gen\nOpenAPI 生成的 retrofit 客户端 + DTO"]
+            Mapper["DTO → 本地不可变模型（手写类）"]
+            ChatDb["features/chat/data\ndrift（messages / outbox / room_sync / conversations / phrases），每用户一个库"]
         end
 
         subgraph Core["core 层（基础设施）"]
-            Net["network\ndio · 拦截器链 · AppFailure"]
-            RT["realtime\nWsClient · 重连退避 · 事件模型"]
-            Store["storage\nsecure · prefs"]
-            Infra["l10n · analytics · utils"]
+            Net["network\ndio · 拦截器链 · 令牌续期 · AppFailure"]
+            RT["realtime\nWsClient · 重连退避 · 帧模型"]
+            Store["storage\nsecure · prefs · 安装 ID"]
+            Infra["l10n · analytics · monitoring\napp_version · upgrade_required · clock"]
         end
 
         Router["app/router\ngo_router + redirect 守卫"]
         Config["config\nenv · constants · 错误码"]
-        Native["原生桥接\nhome_widget · FCM · app_links · share_plus"]
+        Native["原生桥接\nhome_widget · FCM · 本地通知 · share_plus · gal"]
     end
 
     subgraph Remote["后端与第三方"]
         REST["REST /api/v1\n（后端 TRD 第 8 章）"]
         WSS["WSS /ws\n（后端 TRD 第 9 章）"]
         FCM["FCM（iOS 经 APNs）"]
-        IDP["Apple / Google 登录"]
-        WidgetExt["原生 Widget\nWidgetKit / Glance"]
+        IDP["Google 登录（Apple 延后）"]
+        WidgetExt["原生 Widget\nAndroid Glance（iOS 以后做）"]
+        FB["Firebase\nCrashlytics · Analytics"]
     end
 
     Pages --> Ctrl
@@ -145,12 +148,15 @@ flowchart TB
     Ctrl -->|"登录"| IDP
     Config --> Net
     Config --> RT
+    Infra --> FB
 ```
+
+v1.28：图按代码更新：会话由 `sessionControllerProvider` 提供（没有单独的 `meProvider`）；reducer 是 `features/room/application/room_reducer.dart` 里的纯函数 `reduceRoom`，由 `RealtimeCoordinator` 调用；本地模型是手写类，不用 freezed；补上 Firebase Crashlytics / Analytics；深链（`app_links`）还没做，从原生桥接里去掉。
 
 **读图要点：**
 
-- **数据只往一个方向流**：用户操作 → Controller → Repository → 网络 / 本地库；结果回到 Controller 的状态，Widget 只 `watch`。WS 事件不直接碰页面：由 `RealtimeCoordinator` 接收，状态事件进 `RoomEventReducer` 再更新 Controller 状态，聊天消息由 `ChatSync` 订阅后写本地库，页面只订阅本地库（v1.14）。
-- **`sessionProvider` 是路由的唯一依据**：`go_router` 的 `redirect` 只读取它（见 6.1），保证页面不会在不合法状态下被打开。
+- **数据只往一个方向流**：用户操作 → Controller → Repository → 网络 / 本地库；结果回到 Controller 的状态，Widget 只 `watch`。WS 事件不直接碰页面：由 `RealtimeCoordinator` 接收，状态事件经 `reduceRoom` 更新 `roomLiveProvider`，聊天消息由 `ChatSync` 订阅后写本地库，页面只订阅本地库（v1.14）。
+- **`sessionControllerProvider` 是路由的唯一依据**：`go_router` 的 `redirect` 只读取它（见 6.1），保证页面不会在不合法状态下被打开。
 - **契约驱动**：`lib/gen` 由后端 `api/openapi.yaml` 生成，不手改；Repository 是唯一知道 DTO 的地方，往上只暴露本地不可变模型。
 - **服务端是真相来源**：验证码是否有效、房间是否已满、能否润色，客户端只做格式预校验和展示。
 
@@ -158,15 +164,15 @@ flowchart TB
 
 | 层 | 目录 | 职责 | 不允许做的事 |
 | :-- | :-- | :-- | :-- |
-| 入口与装配 | `lib/main_*.dart`、`lib/app/` | 读环境配置、初始化 Firebase 与 Crashlytics、读安装包版本与分析开关、挂载 `ProviderScope` 与 `MaterialApp.router`、主题、路由 | 不含业务逻辑 |
+| 入口与装配 | `lib/main.dart`、`lib/app/`（只有一个入口，v1.28） | 读环境配置、初始化 Firebase 与 Crashlytics、读安装包版本与分析开关、挂载 `ProviderScope` 与 `MaterialApp.router`、主题、路由 | 不含业务逻辑 |
 | presentation | `features/*/presentation/` | 页面与 Widget；只 `watch` provider、转发用户操作；表单本地校验（格式预校验） | 不直接调用网络、数据库、WS；不做业务判断 |
 | application | `features/*/application/` | Riverpod Notifier / Controller（ViewModel）：持有界面状态、处理用户操作、编排 Repository；生成幂等键（`client_msg_id`） | 不 import Flutter UI 包；不直接使用 dio |
 | data | `features/*/data/` | Repository：调用生成的 API 客户端与 drift，DTO ↔ 本地模型转换 | 不含界面状态；不依赖 presentation |
-| model | `features/*/models/`、`shared/models/` | 不可变本地模型（freezed）、枚举；不依赖任何层 | 不含逻辑与 I/O |
-| core | `core/` | 与业务无关的基础设施：dio 与拦截器、WsClient、secure / prefs、l10n、analytics、通用工具；`core/db` 只放 `uuid_v7.dart`，drift 库在 `features/chat/data`（v1.14） | 不 import `features/*` |
-| shared | `shared/` | 跨 feature 复用的通用 Widget、跨 feature 共用的模型与 provider | 不 import `features/*` |
+| model | 就近写在用到它的 `application/`（如 `auth/application/session.dart`、`room/application/room.dart`）；`features/widget/domain/` 放 Widget 的视图模型 | 手写的不可变本地模型、`sealed class`、枚举（v1.28：没有任何 `models/` 目录，也不用 freezed） | 不含 I/O |
+| core | `core/` | 与业务无关的基础设施：dio、拦截器与令牌续期、WsClient、secure / prefs / 安装 ID、l10n、analytics、Crashlytics（`monitoring/`）、安装包版本与强制更新状态、时钟、打开外部链接；`core/db` 只放 `uuid_v7.dart`，drift 库在 `features/chat/data`（v1.14） | 不 import `features/*` |
+| shared | `shared/widgets/` | 跨 feature 复用的通用 Widget（按钮、错误文案、出错兜底、强制更新页）；v1.28：没有 `shared/models/`、`shared/providers/` | 原则上不 import `features/*`；例外见 4.3 |
 | config | `config/` | 环境变量封装（`--dart-define-from-file`）、常量、错误码枚举 | 业务代码不绕过它直接读 `String.fromEnvironment` |
-| gen | `gen/` | OpenAPI 生成代码 | 不手改，CI 校验无差异 |
+| gen | `gen/` | OpenAPI 生成代码（`tool/gen_api.ps1` 重新生成） | 不手改；v1.28：没有 CI，改契约后手动重新生成并提交 |
 
 ### 4.3 依赖规则（单向）
 
@@ -185,9 +191,12 @@ flowchart LR
 ```
 
 - 依赖方向：`presentation → application → data → core`；`models` 与 `config` 被各层引用，自身不引用上层。
-- **feature 之间不互相 import 对方的 `presentation` 与 `data`**：需要对方的数据时，只能通过对方公开的 provider（`application` 层）或 `shared/` 里的共用模型。例如 `chat` 要知道“当前房间成员”，读 `room` 暴露的 `roomLiveProvider`，而不是 import `room` 的 Repository。
-- `core` 与 `shared` 不 import `features/*`，保证基础设施和通用组件可以单独测试、复用。
-- 跨 feature 的编排（如 `RoomEventReducer` 要同时更新房间、presence）放在 `app/event_reducer/`，由它调用各 feature 的 Controller 公开方法；聊天由 `ChatSync` 订阅 coordinator 转发的 `message.*` 帧流与“某房间收到快照”流（v1.14）。
+- **feature 之间的引用（v1.28 按实际改写）**：
+  - **application 层**：可以读其他 feature 公开的 provider。例如 `chat` 读 `room` 的 `roomsProvider`，`push` 读 `room` 的 `roomLiveProvider`。
+  - **presentation 层**：可以复用其他 feature 的展示组件。最常见的是 `pet/presentation` 的 `PetView`、`pet_catalog`（几乎每个页面都画宠物），其次是 `chat` 用 `room` 的成员名字与小屋名、`safety` 的举报屏蔽菜单。原规则“不 import 对方的 presentation”没有遵守，按现状放宽为允许（目前约 60 处，其中只有一处来自页面文件：设置页的语言选择复用 `onboarding/presentation/pages/lang_page.dart` 里的语言名表 `kLanguageNames`）。
+  - **data 层**：原则上不 import 其他 feature 的 `data/`，要用时通过对方的 provider。现有 6 处例外：`push → widget/data` 2 处（`device_registrar` 问 `HomeWidgetSink` 有没有装 Widget；`push_taps` 用 Widget 的点击记录，与推送点击走同一套跳转）、`push → chat/data`（在线横幅用 `ChatRepository` 解析消息帧）、`settings → push/data`（设置页的推送开关读系统权限）、`safety → chat/data`（屏蔽后用 `ChatStore` 删掉对方的本地消息）、`invite → room/data`（入房响应复用 `room` 的成员转换函数 `membersFrom`）。都不影响运行，以后有空再改成走 provider 或移到共用位置。
+- `core` 不 import `features/*`。`shared` 原则上也不 import，例外是 `shared/widgets/force_update_page.dart`：它画宠物（`pet`）并读会话（`auth`），因为强制更新页盖在所有路由之上，放在任何一个 feature 里都不合适。
+- 跨 feature 的实时编排在 `features/room/application/`：`RealtimeCoordinator`（`realtime_coordinator.dart`）持有 WsClient，状态事件交给纯函数 `reduceRoom`（`room_reducer.dart`）更新 `roomLiveProvider`，`message.*` 帧与快照信号转给 `ChatSync` / `ChatSender`（v1.14），在线横幅与 Widget 也订阅它的流。v1.28：原写的 `app/event_reducer/room_event_reducer.dart` 与类名 `RoomEventReducer` 不存在。
 
 ### 4.4 架构模式：MVVM（单向数据流）
 
@@ -199,7 +208,7 @@ flowchart LR
 | ViewModel | `application`：Riverpod 的 Notifier / Controller | 持有界面状态、处理用户操作、调用 Repository；目录名沿用 `application`，需要时也可改叫 `viewmodel` |
 | Model | `data` + `models`：Repository、生成的 API 客户端、drift、不可变本地模型 | 数据来源与持久化，向上输出不可变模型；WsClient 在 `core/realtime`，由 application 层订阅 |
 
-复杂业务逻辑出现时，再把它从 ViewModel 抽成独立的 domain 层，MVP 阶段不预先设计。
+复杂业务逻辑出现时，再把它从 ViewModel 抽成独立的 domain 层，MVP 阶段不预先设计。v1.28：唯一叫 `domain/` 的目录是 `features/widget/domain/`，里面只是 Widget 的视图模型与导出图名（纯数据、无 I/O），因为它要同时给前台 isolate 与 FCM 后台 isolate 用，不是一层业务逻辑。
 
 ### 4.5 三条关键链路（跨层调用示意）
 
@@ -207,12 +216,12 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    participant M as main_*.dart
+    participant M as main.dart
     participant Sp as SplashPage
-    participant Auth as authController
-    participant Me as meProvider
+    participant Auth as sessionController
+    participant Me as GET /me
     participant Rooms as roomsProvider
-    participant Sess as sessionProvider
+    participant Sess as Session
     participant R as go_router
 
     M->>Sp: 启动（初始化 Firebase / Crashlytics / ProviderScope）
@@ -271,11 +280,11 @@ sequenceDiagram
 sequenceDiagram
     participant WS as WsClient（core/realtime）
     participant Coord as RealtimeCoordinator
-    participant Red as RoomEventReducer（app/event_reducer）
+    participant Red as reduceRoom（room/application）
     participant RoomC as roomLive
     participant ChatS as ChatSync（v1.14）
     participant Rooms as roomsProvider
-    participant Sess as sessionProvider
+    participant Sess as sessionControllerProvider
 
     Note over Coord,ChatS: ChatSync 订阅 coordinator 的 message.* 帧流与快照流，reducer 不碰聊天（v1.14）
     WS->>Coord: events（状态事件带 seq）
@@ -322,100 +331,122 @@ sequenceDiagram
 | 常见前端分层 | 本项目对应 | 说明 |
 | :-- | :-- | :-- |
 | `api/` | `features/*/data/` + `gen/` + `core/network/` | 接口由 OpenAPI 生成（`gen/`），Repository 在各 feature 的 `data/`，dio 与拦截器在 `core/network/` |
-| `assets/` | `assets/` | 图片、ARB、短语模板（宠物与装扮由代码绘制，v1.11 起无 Rive 资源，v1.13 起无装扮资源） |
+| `assets/` | `assets/` | ARB 与短语模板（宠物与装扮由代码绘制，v1.11 起无 Rive 资源，v1.13 起无装扮资源；v1.28：没有图片资源，Widget 用的图在 Android 的 `res/` 里） |
 | `components/` | `shared/widgets/` | 跨业务复用的通用 UI 组件；仅某 feature 使用的组件放该 feature 的 `presentation/widgets/` |
 | `config/` | `config/` | 环境变量、常量、错误码枚举 |
-| `hooks/` / `composables/` | `features/*/application/` + `shared/providers/` | Flutter 没有 hooks 概念，对应 Riverpod 的 provider 与 Notifier |
-| `models/` / `types/` | `features/*/models/` + `shared/models/` | freezed 不可变模型 |
+| `hooks/` / `composables/` | `features/*/application/` | Flutter 没有 hooks 概念，对应 Riverpod 的 provider 与 Notifier |
+| `models/` / `types/` | 各 feature 的 `application/`（就近放） | 手写不可变类（v1.28：没有 `models/` 目录，不用 freezed） |
 | `pages/` / `views/` | `features/*/presentation/pages/` | 页面级 Widget，按业务模块划分 |
 | `router/` | `app/router/` | `go_router` 路由表、redirect 守卫 |
-| `store/` / `services/` | `features/*/application/` + `core/storage/` | 状态在 Controller；本地持久化在 `core/storage/` |
-| `utils/` | `core/utils/` | 格式化、校验、防抖等纯函数 |
-| `main.ts` / `App.tsx` | `main_*.dart` + `app/app.dart` | 入口与根组件 |
+| `store/` / `services/` | `features/*/application/` + `core/storage/` | 状态在 Controller；令牌、prefs、安装 ID 在 `core/storage/`，聊天库在 `features/chat/data/` |
+| `utils/` | 就近放 | v1.28：没有 `core/utils/`；纯函数放在用到它的文件里（如验证码格式在 `invite/application/invite_code.dart`），通用的放 `core/`（如 `clock.dart`） |
+| `main.ts` / `App.tsx` | `main.dart` + `app/app.dart` | 入口与根组件 |
+
+v1.28：下面的目录树按代码重写。原写的 `main_*.dart`、`app/router/deep_link.dart`、`app/event_reducer/`、`config/constants.dart`、`core/utils/`、`core/realtime/ws_event.dart` 与 `reconnect_policy.dart`、`core/network/interceptors/` 里的 log 拦截器文件、`shared/models/`、`shared/providers/`、`shared/widgets` 里的 loading / skeleton / empty_view / confirm_sheet / toast、各 feature 的 `models/`、`pet/application/pet_registry.dart`、`features/widget_bridge/`、`assets/images/`、`assets/pets/`、`integration_test/`、`tool/gen_api.sh` 都不存在。`lib/gen/` 与 `core/l10n/` 是生成代码，逐个文件不列；测试文件不列。
 
 ```
-petbridge_app/
+petbridge/
 ├── lib/
-│   ├── main.dart                         # 入口：调用 bootstrap（F0 只有 dev 环境；出现 staging / prod 时再拆 main_*.dart 与 flavor）
+│   ├── main.dart                         # 入口：调用 bootstrap（只有这一个入口，没有 flavor）
 │   ├── app/                              # 应用装配（不含业务）
-│   │   ├── app.dart                      # MaterialApp.router、主题、locale
-│   │   ├── bootstrap.dart                # 初始化 Firebase / Crashlytics / 依赖覆盖，挂载 ProviderScope
+│   │   ├── app.dart                      # MaterialApp.router、主题、locale、本地化代理
+│   │   ├── bootstrap.dart                # runApp 前：Firebase、Crashlytics、安装包版本、分析开关；挂 ProviderScope 与登出钩子
+│   │   ├── analytics_user_props.dart     # 分析的用户属性（env、ui_lang、native_lang）
+│   │   ├── crash_user_sync.dart          # 把登录用户 id 同步给 Crashlytics
 │   │   ├── router/
-│   │   │   ├── app_router.dart           # GoRouter 实例与 redirect（只读 sessionProvider）
-│   │   │   ├── routes.dart               # 路由路径常量（对应 6.2 路由表）
-│   │   │   └── deep_link.dart            # /j/{code} → /join?code= 解析与入参正则校验
-│   │   ├── theme/                        # 颜色、字号（限制缩放 0.8–1.3）、组件主题
-│   │   └── event_reducer/                # 跨 feature 的 WS 事件编排
-│   │       └── room_event_reducer.dart   # 纯函数，必须有单元测试（见第 7 章规则 1–5）
+│   │   │   ├── app_router.dart           # GoRouter 与 redirect（只读会话）
+│   │   │   └── routes.dart               # 路由路径常量（对应 6.2）
+│   │   └── theme/app_theme.dart          # 颜色、字号（限制缩放 0.8–1.3）、组件主题
 │   ├── config/
-│   │   ├── env.dart                      # --dart-define-from-file 的统一读取入口
-│   │   ├── constants.dart                # 常量：容量上限、冷却、超时、缓存天数等
-│   │   └── error_codes.dart              # 后端业务错误码枚举 → 本地化 key（err.{CODE}）
+│   │   ├── env.dart                      # --dart-define-from-file 的统一读取入口（19.4）
+│   │   ├── error_codes.dart              # 后端错误码 → 本地化文案
+│   │   └── legal_links.dart              # 隐私政策与用户协议链接
 │   ├── core/                             # 与业务无关的基础设施（不 import features/*）
+│   │   ├── app_version.dart              # 读安装包版本（package_info_plus）
+│   │   ├── upgrade_required.dart         # 强制更新状态（打开后到进程结束都不撤销）
+│   │   ├── clock.dart                    # 可注入的时钟
 │   │   ├── network/
-│   │   │   ├── dio_client.dart           # dio 实例、超时
-│   │   │   ├── interceptors/             # auth（单飞刷新）、error_map、log（v1.14：不加 idempotency、retry）
-│   │   │   └── app_failure.dart          # AppFailure(code, retryAfter?, requestId)
+│   │   │   ├── dio_client.dart           # dio 实例、超时、拦截器顺序（8.1）
+│   │   │   ├── token_refresher.dart      # 单飞刷新令牌
+│   │   │   ├── app_failure.dart          # AppFailure(code, retryAfter?, requestId)
+│   │   │   └── interceptors/             # app_version、device_id、auth、error_map、account_state
+│   │   ├── monitoring/                   # crash_reporter（Crashlytics 封装）、crash_report_interceptor
+│   │   ├── analytics/                    # 埋点封装、事件定义、开关、Firebase 实现（19.1）
 │   │   ├── realtime/
 │   │   │   ├── ws_client.dart            # 连接状态机、心跳、订阅；只暴露 connectionState / events
-│   │   │   ├── ws_event.dart             # 事件模型（对应后端 TRD 第 9 章）
-│   │   │   └── reconnect_policy.dart     # 1–30 秒退避 + 抖动、前后台策略
+│   │   │   ├── ws_transport.dart         # dart:io WebSocket 的薄封装（测试可替换）
+│   │   │   ├── ws_frame.dart             # 帧模型（对应后端 TRD 第 9 章）
+│   │   │   └── backoff.dart              # 1–30 秒退避 + 抖动
 │   │   ├── storage/
 │   │   │   ├── secure_store.dart         # access / refresh token
-│   │   │   └── prefs_store.dart          # 语言、开关
-│   │   ├── db/                           # uuid_v7.dart：UUIDv7 id 与时间换算、client_msg_id（v1.14；drift 库在 features/chat/data）
-│   │   ├── l10n/                         # gen-l10n 生成的本地化类
-│   │   ├── analytics/                    # 埋点封装（19.1 事件清单）
-│   │   └── utils/                        # 格式化、校验器（验证码格式）、防抖、时钟
-│   ├── shared/                           # 跨 feature 复用（不 import features/*）
-│   │   ├── widgets/                      # app_button、loading、skeleton、empty_view、error_view、confirm_sheet、toast
-│   │   ├── models/                       # 多个 feature 共用的模型（如 UserSummary、RoomSummary）
-│   │   └── providers/                    # 跨 feature 的通用 provider（如 clock）
+│   │   │   ├── prefs_store.dart          # 语言、开关等
+│   │   │   └── install_id.dart           # 安装 ID（v1.25）
+│   │   ├── platform/open_link.dart       # 打开外部链接（url_launcher）
+│   │   ├── db/uuid_v7.dart               # UUIDv7 id 与时间换算（v1.14；drift 库在 features/chat/data）
+│   │   └── l10n/                         # gen-l10n 生成的本地化类
+│   ├── shared/
+│   │   └── widgets/                      # app_button、error_text、error_fallback（出错兜底）、force_update_page（强制更新页）
 │   ├── features/
-│   │   ├── auth/                         # 登录（Apple / Google）、令牌、会话
-│   │   │   ├── data/                     #   auth_repository.dart
-│   │   │   ├── application/              #   auth_controller.dart、session_provider.dart
-│   │   │   ├── models/                   #   session_state.dart
-│   │   │   └── presentation/             #   pages/(splash、login) · widgets/
+│   │   ├── auth/                         # 会话、登录、挽留页
+│   │   │   ├── application/              #   session.dart（Session 与 Me）、session_controller.dart
+│   │   │   ├── data/                     #   auth_repository.dart、google_auth.dart
+│   │   │   └── presentation/             #   splash、login、come_back、consent_line
 │   │   ├── onboarding/                   # 语言、MBTI、测试、宠物揭晓、昵称与年龄
-│   │   │   ├── data/ · application/ · models/
-│   │   │   └── presentation/             #   pages/(lang、mbti、quiz、reveal、profile) · widgets/
-│   │   ├── pet/                          # 宠物资源注册表、PetView、动画接口（第 10 章）
-│   │   │   ├── application/              #   pet_registry.dart
-│   │   │   └── presentation/             #   pet_view.dart、pet_animation_controller.dart
+│   │   │   ├── application/              #   onboarding_controller、quiz、nickname、ui_locale、locale_resolver
+│   │   │   ├── data/                     #   onboarding_repository.dart
+│   │   │   └── presentation/             #   onboarding_scaffold、quiz_texts · pages/(lang、mbti、quiz、quiz_result、reveal、profile、too_young)
+│   │   ├── pet/                          # 宠物绘制（第 10 章），全局复用的展示组件
+│   │   │   └── presentation/             #   pet_view、pet_painter、pet_spec、pet_catalog
 │   │   ├── invite/                       # 背包、验证码输入、分享海报
-│   │   │   ├── data/ · application/ (codes_provider、join_controller) · models/
-│   │   │   └── presentation/             #   pages/(codes、share_poster、join) · widgets/(code_input、poster_canvas)
-│   │   ├── room/                         # 小屋场景、成员、presence、打卡、装扮、房主管理
-│   │   │   ├── data/ · application/ (rooms_provider、room_live) · models/
-│   │   │   └── presentation/             #   pages/(room、room_manage) · widgets/(room_scene、seat_anchor、decor_layer)
+│   │   │   ├── application/              #   codes、codes_provider、join_controller、invite_code、remaining、share_card、share_card_provider
+│   │   │   ├── data/                     #   invite_repository、poster_sink（保存与分享海报）
+│   │   │   └── presentation/             #   bag_tab、join_page、share_page · widgets/(code_field、code_tile、poster_canvas)
+│   │   ├── room/                         # 小屋场景、成员、presence、打卡、装扮、房主管理、实时编排
+│   │   │   ├── application/              #   realtime_coordinator（WsClient、roomLiveProvider）、room_reducer（reduceRoom）、rooms_provider、room、room_view、room_admin、checkin_controller、celebration、decor_catalog_provider、decor_ids
+│   │   │   ├── data/                     #   room_repository.dart
+│   │   │   └── presentation/             #   room_tab、room_scene、room_backdrop、room_top_bar、energy_row、member_sheet、room_manage_page 等 · decor/(decor_layer、decor_art、decor_page、confetti_burst、decor_names)
 │   │   ├── chat/                         # 会话列表、私聊、小屋通知、信使卡片、短语（v1.14）
-│   │   │   ├── data/                     #   chat_database.dart（drift：messages_cache、outbox、phrases_cache 等，每用户一个库）、chat_store.dart、chat_repository.dart
-│   │   │   ├── application/              #   conversation、chat_message、message_merge、chat_sync、chat_sender、conversation_list、unread、phrases_provider
-│   │   │   └── presentation/             #   chat_tab、dm_page、notice_page · widgets/(courier_card、own_bubble、notice_card、message_list、input_bar、phrase_bar)
+│   │   │   ├── application/              #   chat_sync、chat_sender、message_merge、chat_message、conversation、conversation_list、conversation_entries、unread、phrases_provider
+│   │   │   ├── data/                     #   chat_database（drift，每用户一个库）、chat_store、chat_repository
+│   │   │   └── presentation/             #   chat_tab、dm_page、notice_page、chat_route_guard、sender_name · widgets/(courier_card、own_bubble、notice_card、message_list、input_bar、phrase_bar、polish_button、polish_toggle 等)
 │   │   ├── safety/                       # 举报、屏蔽
-│   │   ├── settings/                     # 语言、推送、隐私、导出数据、删除账号
-│   │   ├── home/                         # 底部 Tab 容器（小屋 / 聊天 / 背包 / 我的）
-│   │   └── widget_bridge/                # 向原生 Widget 写数据（home_widget）
-│   └── gen/                              # OpenAPI 生成的客户端与 DTO（不手改）
+│   │   │   ├── application/              #   blocks、report_reason
+│   │   │   ├── data/                     #   safety_repository
+│   │   │   └── presentation/             #   report_page、person_sheet、safety_actions、blocked_bar
+│   │   ├── settings/                     # 设置、屏蔽列表、修改母语、导出数据、删除账号
+│   │   │   ├── application/              #   export_controller
+│   │   │   ├── data/                     #   export_repository
+│   │   │   └── presentation/             #   settings_page、blocked_list_page、native_language_page、language_sheet、export_data、delete_account
+│   │   ├── push/                         # 推送（v1.25）：设备登记、权限说明、点击跳转、App 内横幅
+│   │   │   ├── application/              #   device_registrar、push_startup、push_status、push_taps、in_app_banner、widget_added
+│   │   │   ├── data/                     #   device_repository、push_platform（FCM 与本地通知）
+│   │   │   └── presentation/             #   push_prompt、in_app_banner_view
+│   │   ├── widget/                       # 桌面 Widget 的 Dart 部分（v1.26；原写 widget_bridge）
+│   │   │   ├── domain/                   #   widget_view（Widget 视图模型）、widget_art（导出图名）
+│   │   │   ├── application/              #   widget_driver（前台刷新）、widget_sync、widget_privacy
+│   │   │   ├── data/                     #   widget_snapshot_source、widget_cache、widget_sink（home_widget）、widget_launches
+│   │   │   └── background/               #   widget_background（FCM 后台 isolate 里的 widget.refresh）
+│   │   └── home/                         # 底部 Tab 容器与「我的」
+│   │       └── presentation/             #   home_shell、me_tab
+│   └── gen/                              # OpenAPI 生成的 retrofit 客户端与 DTO（不手改）
 ├── assets/
-│   ├── images/                           # 通用图标、插画（WebP / SVG）
-│   ├── pets/                             # 仅放 Widget 静态图（v1.11：宠物本体由 features/pet/presentation/pet_painter.dart 代码绘制，无 .riv）
-│   ├── l10n/                             # ARB（ja / ko / zh-Hant / zh-Hans / en）
-│   └── phrases/                          # 随包的短语模板兜底版本
-├── env/                                  # dev_android.json / local.json 等 --dart-define-from-file 配置（不含密钥）
-├── ios/ (含 WidgetExtension)    android/ (含 Glance Widget)
-├── test/                                 # 与 lib/ 同构；reducer、controller、repository 单测，golden
-├── integration_test/
-└── tool/                                 # gen_api.sh、导出资源等脚本
+│   ├── l10n/                             # ARB（en、ja、ko、zh、zh_Hans、zh_Hant；zh 是 gen-l10n 要求的基础文件）
+│   └── phrases/phrases.json              # 随包的短语模板兜底版本
+├── android/                              # 含 Glance Widget（app/src/main/kotlin/.../widget/）与 Widget 图（res/drawable-nodpi/）
+├── ios/                                  # 还没有 Widget Extension
+├── env/                                  # dev_android.json、local.example.json（入库）；local.json（不入库）
+├── test/                                 # 与 lib/ 同构；另有 test/helpers/、test/gen/（契约解码）、test/tool/；golden 图放各目录的 goldens/
+├── tool/                                 # gen_api.ps1（重新生成 lib/gen）、gen_widget_strings.dart（从 ARB 生成 Widget 原生端的两条字符串）、export_widget_art_test.dart（导出 Widget 用的宠物图）
+├── swagger_parser.yaml · l10n.yaml · analysis_options.yaml
+└── docs/superpowers/                     # 各阶段的设计（specs/）与实现计划（plans/）
 ```
 
 目录约定：
 
-- **feature 内按需建目录**：不是每个 feature 都需要四个子目录（如 `pet`、`safety` 没有 `data/`），没有内容就不建空目录。
+- **feature 内按需建目录**：不是每个 feature 都需要 `data / application / presentation` 三个子目录（如 `pet`、`home` 只有 `presentation/`），没有内容就不建空目录；`widget` 另有 `domain/` 与 `background/`（见 4.4）。
 - **page 私有的组件放在自己 feature 的 `presentation/widgets/`**，只有被两个以上 feature 使用时才上移到 `shared/widgets/`，避免 `shared` 变成杂物间。
-- **models 就近放置**：只在一个 feature 内使用的模型留在该 feature 内（模型很少时直接放在用到它的 `application/`，多了再建 `models/`）；被多个 feature 共用的才放 `shared/models/`。
-- **生成代码隔离**：`gen/` 与 `core/l10n/` 下的生成文件不手改，CI 中校验生成结果无差异。
+- **models 就近放置**：模型放在用到它的 `application/`；被多个 feature 用的模型也留在原 feature，别人通过 import 它的 `application/` 使用（v1.28：目前没有 `models/` 与 `shared/models/`）。
+- **生成代码隔离**：`gen/` 与 `core/l10n/` 下的生成文件不手改；没有 CI，改了契约或 ARB 后手动重新生成并一起提交（v1.28）。
 - **测试目录与 `lib/` 同构**，便于一眼找到对应的测试。
 
 ---
@@ -424,7 +455,7 @@ petbridge_app/
 
 ### 6.1 会话状态机
 
-路由由**一个 `sessionProvider`** 决定，它综合令牌与 onboarding 完成度；`solo` / `inRoom` 由房间数据派生，不并进会话（v1.10）：
+路由由**一个 `sessionControllerProvider`** 决定，它综合令牌与 onboarding 完成度；`solo` / `inRoom` 由房间数据派生，不并进会话（v1.10）：
 
 ```
 unauthenticated ──登录成功──► needsOnboarding ──完成──► solo ◄──────────► inRoom
@@ -439,8 +470,8 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 - `solo`：只显示个人页与单只宠物，小屋入口置灰并提示“输入验证码解锁”，与 PRD 的单人状态一致。
 - `inRoom`：首页展示小屋场景；自己的小屋与已加入的小屋可切换【假设最多 2 间】。
 - **WebSocket 在完成 onboarding 后即连接，`solo` 状态也连接**，并订阅自己所有在席房间（自己的小屋 + 已加入的小屋，v1.4 写明），这样别人加入时能实时收到 `member.joined` 并从 `solo` 切换到 `inRoom`。App 回到前台时额外调用一次 `GET /rooms/mine` 校正，防止错过事件。
-- `go_router` 的 `redirect` 只读取 `sessionProvider`，保证页面不会在不合法状态下被打开。
-- **会话只有四态**：`unknown`（启动中）/ `unauthenticated` / `needsOnboarding` / `ready`。`solo` / `inRoom` **不拆进会话**（v1.10）：由 `roomModeProvider` 从 `roomsProvider` 派生，小屋 Tab 据此切换显示；两者可去的页面相同，redirect 只看 `ready`。这样 `/rooms/mine` 失败或变慢都不影响登录与进入首页。
+- `go_router` 的 `redirect` 只读取 `sessionControllerProvider`，保证页面不会在不合法状态下被打开。
+- **会话有五态**（v1.28 按实际改写；v1.17 起多了反悔期）：`SessionUnknown`（启动中）/ `SessionUnauthenticated` / `SessionNeedsOnboarding` / `SessionReady` / `SessionPendingDeletion`（`sealed class Session`，在 `features/auth/application/session.dart`；`Ready` 与 `PendingDeletion` 带 `Me`，即 `/me` 的资料，没有单独的 `meProvider`）；`PendingDeletion` 只能停在 `/come-back`。`solo` / `inRoom` **不拆进会话**（v1.10）：由 `roomModeProvider` 从 `roomsProvider` 派生，小屋 Tab 据此切换显示；两者可去的页面相同，redirect 只看 `ready`。这样 `/rooms/mine` 失败或变慢都不影响登录与进入首页。
 - **房间数据的刷新时机**（v1.10）：F1 还没有 WebSocket，`roomsProvider` 在进入 `ready`（登录、恢复会话、完成 onboarding）、入房成功、App 回到前台、小屋 Tab 下拉刷新时拉 `GET /rooms/mine`；刷新失败保留旧数据。F2 起再由 WS 事件实时更新。
 - **启动恢复会话**（v1.6）：有令牌时拉 `/me`；网络错误或 5xx 时保留令牌、停在 `unknown` 并带上错误，启动页显示错误文案与“重试”；其他失败（如刷新令牌失效）清除令牌，进入 `unauthenticated`。
 
@@ -453,6 +484,7 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 | `/onboarding/lang` | 语言选择 | 默认跟随系统语言 |
 | `/onboarding/mbti` | MBTI 选择 | 16 型网格；“不确定”进入测试 |
 | `/onboarding/quiz` | 极简测试 | 见 11.1 |
+| `/onboarding/quiz/result` | 测试结果（v1.28 补进本表） | 显示测出的 MBTI，确认后去宠物揭晓 |
 | `/onboarding/reveal` | 宠物揭晓 | 出生动画 + 性格文案 |
 | `/onboarding/profile` | 昵称与年龄区间 | 年龄门槛校验 |
 | `/onboarding/too-young` | 未满 13 岁说明 | 只提供“退出登录”，不提交资料 |
@@ -462,10 +494,11 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 | ~~`/room/:id/chat`~~ | ~~聊天~~ | v1.14 取消，由下面两个详情页取代 |
 | `/room/:id/notice` | 小屋通知 | 全屏，不带底部导航（v1.14） |
 | `/room/:id/dm/:userId` | 与某成员的私聊 | 全屏，不带底部导航（v1.14）。两个详情页进入时，该房间不在我的房间列表、对方是自己、或自己是未成年人（`ageBand != '18_plus'`）进私聊：返回 `/home/chat`；房间列表加载失败且没有旧数据时显示错误与重试，不当作“房间不存在” |
+| `/room/:id/decor` | 装扮页（v1.28 补进本表，F4a 已实现） | 全屏，见 11.5 |
 | `/room/:id/manage` | 房主管理 | 仅自己的小屋可进入：成员移除、解散，见 11.6（v1.11 保留，F2b 实现；进入时若该房间不是自己的则直接返回小屋 Tab） |
 | `/home/bag` | 背包 Tab | v1.10 按实际路径改（原写 `/codes`） |
 | `/share/:code` | 分享海报 | 全屏；`:code` 先用正则校验（v1.10，原写 `/codes/share/:code`） |
-| `/join` | 输入验证码 | 全屏；也可由深链接 `?code=` 打开，参数先用正则校验；成功态在同一页显示 |
+| `/join` | 输入验证码 | 全屏；可带 `?code=` 预填，参数先用正则校验；成功态在同一页显示；从外部深链打开还没做（v1.28） |
 | `/home/me` | 我的 Tab = 个人资料页（v1.25；v1.21 曾是设置页） | 见 11.9 |
 | `/home/me/settings` | 设置（v1.25） | 全屏，从「我的」右上角齿轮进入；见 11.9 |
 | `/home/me/blocks` | 屏蔽列表（v1.21） | 全屏 |
@@ -473,7 +506,7 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 | `/report` | 举报 | 从宠物或消息长按、私聊右上角菜单进入；`?target=&room=&message=`，参数不是 UUID 时直接返回（v1.21） |
 | `/come-back` | 挽留页（v1.21） | 会话为 `SessionPendingDeletion` 时只能停在这里，见 11.7 |
 
-深链接：`https://<域名>/j/{code}` → `/join?code={code}`；入参先用正则校验，不合法直接忽略。
+深链接：计划 `https://<域名>/j/{code}` → `/join?code={code}`，入参先用正则校验，不合法直接忽略。v1.28：**深链还没做**（见 15.2），外部链接打不开 App；`/join` 路由本身已支持 `?code=` 预填，验证码输入页也能识别粘贴进来的整条分享链接。
 
 ---
 
@@ -481,9 +514,7 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 
 | Provider | 作用 | 数据来源 |
 | :-- | :-- | :-- |
-| `authControllerProvider` | 登录、登出、令牌 | 登录 API + secure storage |
-| `meProvider` | 当前用户资料 | `GET /me` |
-| `sessionProvider` | 路由用会话状态（派生） | auth + me（v1.10 起不含房间） |
+| `sessionControllerProvider` | 会话（6.1 的五态，`Ready` / `PendingDeletion` 带 `Me`）、登录、登出、恢复会话；路由只读它（v1.28：原写的 `authControllerProvider`、`meProvider`、`sessionControllerProvider` 三个合成了这一个） | 登录 API + secure storage + `GET /me`（v1.10 起不含房间） |
 | `roomsProvider` | 我的房间列表 | `GET /rooms/mine`（按 6.1 的时机刷新）+ WS 事件（F2 起） |
 | `roomModeProvider` / `selectedRoomProvider` | `solo` / `inRoom`；小屋 Tab 当前显示哪一间（v1.10） | 由 `roomsProvider` 派生；选中项只存内存 |
 | `roomLiveProvider(roomId)` | 房间成员、presence（v1.11 由 `roomControllerProvider` 改名；F2 只含这两项，F4 再加能量、已解锁装扮与每个成员的 `checkin_expires_at`，v1.13）；打卡庆祝与解锁这类一次性时刻不进状态，另走 coordinator 的 `celebrations(roomId)` 流（v1.18） | 快照 + WS 事件 reducer |
@@ -493,10 +524,17 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 | `codesProvider` | 背包验证码、生成验证码 | `GET /codes`、`POST /rooms/{id}/codes` + `code.invalidated` |
 | `joinControllerProvider` | 验证码输入流程、冷却与限流倒计时（App 生命周期内保留，v1.10） | `POST /rooms/join` |
 | `phrasesProvider` | 短语模板（带版本；v1.14 由 `phraseTemplatesProvider` 改名） | 随包兜底 + `GET /config/phrases` |
-| `uiLocaleProvider` / `nativeLangProvider` | 界面语言 / 母语 | prefs + `/me` |
-| `wsClientProvider` | WebSocket 单例 | 完成 onboarding 后即连接（含 `solo`，用于接收“有人加入我的小屋”） |
+| `uiLocaleProvider` | 界面语言（母语读会话里的 `Me`，没有单独的 `nativeLangProvider`，v1.28） | prefs + `/me` |
+| `wsClientProvider` / `realtimeCoordinatorProvider` | WebSocket 单例与实时编排（都在 `room/application/realtime_coordinator.dart`） | 完成 onboarding 后即连接（含 `solo`，用于接收“有人加入我的小屋”） |
+| `checkinControllerProvider` | 打卡（F4a） | `POST /rooms/{id}/checkin` |
+| `blocksProvider` | 屏蔽列表（F4b） | `/blocks` |
+| `exportControllerProvider` | 数据导出（F5a） | `GET /me/export` |
+| `deviceRegistrarProvider` / `pushStatusProvider` / `inAppBannerProvider` / `pushTapRouterProvider` | 设备登记、推送开关与权限、App 内横幅、推送与 Widget 点击跳转（F5a，15.1） | `PUT /devices/current` + FCM + 实时帧 |
+| `widgetDriverProvider` / `widgetPrivacyProvider` | Widget 前台刷新、隐私模式（F5b，第 14 章） | `GET /widget/snapshot` + prefs |
+| `analyticsProvider` / `analyticsEnabledProvider` | 埋点与“分享使用数据”开关（F6，19.1） | Firebase Analytics + prefs |
+| `appVersionProvider` / `upgradeRequiredProvider` | 安装包版本、是否已要求强制更新（F6） | `package_info_plus`；REST 426 与 WS hello |
 
-**事件 reducer 规则**（`RoomEventReducer`，纯函数，必须有单元测试）：
+**事件 reducer 规则**（`reduceRoom`，`features/room/application/room_reducer.dart`，纯函数，必须有单元测试；v1.28：原写类名 `RoomEventReducer`）：
 
 1. 收到 `room.snapshot`：用快照**整体替换**该房间状态（成员、座位、presence，以及 v1.13 的能量、装扮、打卡状态），并把 `last_seq` **设为**快照的 `seq`，不取较大值（Redis 重启后服务端 seq 会从头开始）（v1.4）。
 2. 带 `seq` 的事件（目前是 `member.joined`、`member.left`）：`seq ≤ last_seq` 直接丢弃，否则应用并更新 `last_seq`。缺口小于 20 时先缓冲、短暂等待；超时仍有缺口，对该房间重新发 `room.sub` 拿新快照（v1.4：不再拉 `GET /rooms/{id}`）。
@@ -531,13 +569,19 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 
 ### 8.1 拦截器链（按顺序）
 
+v1.28 按实际改写，顺序见 `core/network/dio_client.dart`：
+
 | 拦截器 | 职责 |
 | :-- | :-- |
-| `AuthInterceptor` | 附加 access token；收到 401 时**单飞刷新**：多个并发请求共享同一次 refresh，成功后重放。服务端拒绝刷新（400 / 401 / 403）时清空 token、结束会话（不算登出，不删本地库，见第 12 章，v1.14）并回到登录页；网络错误或 5xx 时保留 token，原请求以该失败（如 `NETWORK`）报错，之后再刷新（v1.8） |
+| `AppVersionInterceptor` | 每个请求带 `X-App-Version`（安装包版本）；任何响应是 HTTP 426 时打开强制更新页（v1.27） |
+| `DeviceIdInterceptor` | 只在登录请求（`/auth/login/*`）上带 `X-Device-ID`（安装 ID），有安装 ID 时才挂（v1.25） |
+| `AuthInterceptor` | 附加 access token；收到 401 时**单飞刷新**（`TokenRefresher`）：多个并发请求共享同一次 refresh，成功后重放。服务端拒绝刷新（400 / 401 / 403）时清空 token、结束会话（不算登出，不删本地库，见第 12 章，v1.14）并回到登录页；网络错误或 5xx 时保留 token，原请求以该失败（如 `NETWORK`）报错，之后再刷新（v1.8） |
+| `ErrorMapInterceptor` | 把 `{error:{code}}` 映射为 `AppFailure(code, retryAfter?)`，UI 只认 `code` |
+| `CrashReportInterceptor` | 把 5xx 与读不懂的错误报给 Crashlytics（带 `request_id`、`code`、`status`）；断网与 4xx 业务错误不报（v1.27） |
+| `AccountStateInterceptor` | 收到 403 `ACCOUNT_PENDING_DELETION`（另一台设备申请了删号）时结束会话；错误照样交给调用方（v1.17） |
+| `LogInterceptor`（dio 自带） | 只在 debug 构建挂；不记录请求体与响应体 |
 | ~~`IdempotencyInterceptor`~~ | v1.14 取消：发消息的幂等以请求体里的 `client_msg_id` 为准（1–64 个字母、数字、`-`、`_`，v1.9），由发送方生成，重试沿用原值；服务端不读 `Idempotency-Key` 头 |
 | ~~`RetryInterceptor`~~ | v1.14 取消：REST 层不自动重试，发消息的重试由 outbox 统一负责（第 12 章），两层重试会让失败计数失真 |
-| `ErrorMapInterceptor` | 把 `{error:{code}}` 映射为 `AppFailure(code, retryAfter?)`，UI 只认 `code` |
-| `LogInterceptor` | 仅 debug；release 不记录请求体与响应体 |
 
 ### 8.2 约定
 
@@ -545,10 +589,10 @@ unauthenticated ──登录成功──► needsOnboarding ──完成──�
 - 错误码映射到本地化文案：`err.CODE_INVALID`、`err.ROOM_FULL` 等，文案放 ARB，**不显示服务端 `message`**。503 `NOT_READY`（服务重启、登录提供方暂时不可达；v1.15：服务过载或处理超过 8 秒）显示 `err_NOT_READY`“服务暂时不可用，请稍后重试”（v1.8）。v1.9 新增：`QUOTA_EXCEEDED` 按 `details.reason` 分四条文案（`daily_quota` 今天的润色次数用完了，明天再来；`minute_limit` 太频繁，稍后再试；`global_budget` / `disabled` 润色暂时不可用）；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 一般不会出现，落到通用文案并刷新消息；`CONTENT_BLOCKED` 显示“消息未能送达”。v1.12（对齐后端 TRD v1.14）：`CONTENT_BLOCKED` 分两种，不说明原因：发消息时（不带 `details`）气泡标“消息未能送达”，**不提供重试**（同一条重发仍会被拦），也不自动重试；onboarding 时（`details.fields = ["nickname"]`）在昵称框下显示“这个昵称不能使用，请换一个”，停在昵称页。`BLOCK_LIMIT`（409，已屏蔽 500 人）显示“屏蔽人数已达上限，请先解除一些屏蔽”。举报超过每日次数返回 `RATE_LIMITED`，提示“今天的举报次数已用完，明天再试”。v1.14 新增（F3 聊天，对齐后端 TRD v1.16）：发消息的 `RATE_LIMITED` 分两种，`details.reason = notice_daily` 提示“今天在这间小屋的通知已经发满了，明天再来”，没有 `reason` 提示“发得太快了，稍后再试”；私聊的 `AGE_RESTRICTED` 用独立文案 `chat_dm_restricted`“未成年人与成年人之间不能私聊”，不沿用入房那条；`QUOTA_EXCEEDED` 的 `global_budget` 与 `disabled` 共用一条，`minute_limit` 提示“太频繁了，稍后再试”；`POLISH_NOT_READY`、`DELIVERY_NOT_FOUND` 用通用文案并重新拉该会话最新一页。实现上（`lib/config/error_codes.dart`）：`CONTENT_BLOCKED` 的 `details` 带 `fields` 且含 `nickname` → `onb_nickname_err_server`，不带 `fields`（发消息被拦）→ `chat_undelivered`，带 `fields` 但不含 `nickname` → 通用文案；`QUOTA_EXCEEDED` 按 `details.reason`：`daily_quota` → 明天再来，`minute_limit` → 稍后再试，`global_budget`、`disabled`、其他或缺失 → 润色暂时不可用。
 - `request_id` 随错误上报到 Crashlytics（自定义键 `request_id`、`code`、`status`），便于和后端日志对上。只报 5xx 与读不懂的错误；断网（`NETWORK`）与 4xx 业务错误不报（v1.27，`CrashReportInterceptor`）。
 - 每个 REST 请求带 `X-App-Version`（`AppVersionInterceptor`，放在拦截器最前面）；任何响应是 HTTP 426 时打开强制更新页（v1.27）。
-- 契约生成：用 `swagger_parser` 从后端仓库的 `api/openapi.yaml` 生成 `lib/gen/`（`dart run swagger_parser` + `build_runner`），CI 中校验生成结果无差异。
+- 契约生成：用 `swagger_parser` 从后端仓库的 `api/openapi.yaml` 生成 `lib/gen/`（`tool/gen_api.ps1`，即 `dart run swagger_parser` + `dart run build_runner build`）；没有 CI，改了契约后手动生成并提交（v1.28）。
 - 可空枚举（v1.6）：openapi 3.0.3 里 `nullable: true` 的枚举字段必须把 `null` 写进 `enum` 列表（如 Profile 的 `native_lang`、`age_band`），否则生成的模型遇到 `null` 解析失败，未 onboarding 用户的 `/me` 会报错；`contract_decode_test` 覆盖这种情况。
 - 可空对象（v1.14）：`MessageView.delivery` 在发送者视角是 `null`，仍留在 `required` 里（服务端始终输出该键，值可为 null）。写法是 `oneOf: [{$ref: DeliveryView}, {enum: [null]}]`（与可空枚举同理，把 `null` 写进 `enum`），不用 `allOf` + `nullable: true`：swagger_parser 2.2.0 对后者生成不可空字段，对前者生成 `@JsonKey(required: true) DeliveryView? delivery`。原计划的“把 `delivery` 移出 `required`、仍不行再升级 swagger_parser”试过，都没有用，swagger_parser 保持 2.2.0；`openapi.yaml` 的 `info.version` 为 0.7.0（写法见后端 TRD 第 8 章）；`contract_decode_test` 覆盖 null 与有值两种情况。
-- 只启用 `AuthInterceptor`、`ErrorMapInterceptor`、`LogInterceptor`（F0 起）；原写随发消息阶段加入的 `IdempotencyInterceptor` 与 `RetryInterceptor` 不加（v1.14，原因见 8.1）。
+- 启用的拦截器见 8.1（v1.28 按实际改写；原写“只启用 Auth、ErrorMap、Log 三个”已过时）；`IdempotencyInterceptor` 与 `RetryInterceptor` 不加（v1.14，原因见 8.1）。
 
 ---
 
@@ -1011,7 +1055,7 @@ v1.13 重写，F4 实现；规则见后端 TRD 7.5。
 | :-- | :-- | :-- |
 | `flutter_secure_storage` | access / refresh token | 两者以 JSON 存在同一个键 `auth_tokens`，一次写入，不会只写一半（v1.8；旧版的 `access_token` / `refresh_token` 两个键首次读取时迁移）。Keychain / Keystore，卸载重装不保证保留 |
 | `shared_preferences` | UI 语言、推送开关、Widget 隐私模式、onboarding 完成标记；v1.26：Widget 的快照缓存、ETag、拉取时间与别人小屋的房主昵称（按用户，登出清掉） | 轻量键值（v1.14：短语版本随 `phrases_cache` 存在 drift）；Widget 实际读的 `widget_view` 由 `home_widget` 存在它自己的 SharedPreferences |
-| `drift`（SQLite） | `messages_cache`、`outbox`、`phrases_cache`，以及每间房的 `sync_cursor`、每个会话的读取位置（v1.14） | 每个用户一个库（v1.14），见下 |
+| `drift`（SQLite） | 表 `messages`、`outbox`、`room_sync`（每间房的 `sync_cursor`）、`conversations`（每个会话的读取位置与“是否已到最早一条”）、`phrases`（短语与版本）（v1.14；v1.28 按实际表名改写，原写 `messages_cache`、`phrases_cache`） | 每个用户一个库（v1.14），见下 |
 
 **消息缓存**：每个用户一个数据库文件，互不可见（v1.14）。按 `room_id + message_id` 存最近 30 天，进入会话时先读本地渲染，让界面秒开；页面只订阅本地库，WS 事件、REST 拉取与发送响应都只写库（v1.14）。消息 id 是 UUIDv7，按 id 排序即按时间排序（v1.9）。所有来源走同一个“按 id 插入或更新、状态只前进”的合并逻辑（第 7 章规则 10），补消息用每间房的 `sync_cursor`，不再用“本地最新消息 id”（第 7 章规则 11，v1.14）。除消息外，库里还存每间房的 `sync_cursor`、每个会话的 `last_read_id` 与“是否已到最早一条”（v1.14）。
 
@@ -1056,7 +1100,7 @@ v1.13 重写，F4 实现；规则见后端 TRD 7.5。
 | 复数与日期 | 使用 `intl` 的 ICU 复数；日期按用户时区与 Locale 格式化 |
 | 界面语言 vs 母语 | 界面语言只影响本地展示；**母语**决定翻译目标语言，修改受后端“30 天一次”限制 |
 | 字体 | 系统字体；`Text` 显式传 Locale 以保证简繁字形正确 |
-| 布局 | 日韩文案较长，所有控件禁止写死宽度；每次发版跑一遍五语言 golden 截图 |
+| 布局 | 日韩文案较长，所有控件禁止写死宽度；原计划每次发版跑一遍五语言 golden 截图，v1.28：还没有这组 golden，长文案靠 widget 测试与手测 |
 | 翻译流程 | 英文为源语言，日/韩/繁中先用 AI 初译再人工校对关键流程（onboarding、验证码、隐私与举报），其余可迭代 |
 
 ---
@@ -1132,6 +1176,8 @@ v1.16 按后端 TRD 7.7（B7a）重写，F5a 实现（v1.25 补充了实现约�
 - **Android 构建**：`compileSdk` 固定为 37（`flutter_local_notifications` 23 等依赖要求），`minSdk`、`targetSdk` 不变；开启 core library desugaring；通知小图标 `ic_stat_paw`（单色爪印），颜色 `#FF8A65`。FCM 仍用注册 token（`getToken` / `onTokenRefresh`）；`firebase_messaging` 17 推荐的 `register()` 给的是直发用的安装 ID，后端发不了。
 
 ### 15.2 深度链接与新用户安装
+
+> **v1.28：深链还没有做。** `app_links` 没装，Android 的 App Links 与域名上的 `assetlinks.json` / `apple-app-site-association` 也都没配，点 `https://<域名>/j/{code}` 打不开 App。现在能用的是下表的“兜底”：海报上直接印验证码，验证码输入页可以粘贴验证码或整条分享链接（`invite_code.dart` 从链接里取出 `/j/` 后面的码），`/join?code=` 路由也已支持预填。下表是之后做深链时的方案，上线前再决定是否要做。
 
 | 场景 | 方案 |
 | :-- | :-- |
@@ -1246,17 +1292,17 @@ v1.27 参数与触发点（只在成功之后记，失败只记 `code_entered_fa
 
 | 类型 | 重点 |
 | :-- | :-- |
-| 单元测试 | `RoomEventReducer`（去重、乱序、缺口、resync）、验证码格式化与校验、outbox 状态流转、会话状态机；v1.14：消息合并与会话归属、补消息（`sync_cursor`、对账、并发快照）、未读 |
-| Widget / Golden | 信使卡片的各状态（翻译中、基础译文、已润色、原文、不可用）、验证码输入页的各错误态、分享海报、会话列表、私聊页与小屋通知页（v1.14）、五语言长文案溢出检查。F1 的 golden 只做分享海报（用测试字体，避免 Windows 与 CI 字体渲染不一致），其余用 widget 测试覆盖（v1.10） |
-| 集成测试 | `integration_test` 对本地后端（本机原生 PostgreSQL + Memurai，go-task 启动）跑通：登录 → onboarding → 入房 → 发消息 → 收到事件 |
+| 单元测试 | `reduceRoom`（去重、乱序、缺口、resync）、验证码格式化与校验、outbox 状态流转、会话状态机；v1.14：消息合并与会话归属、补消息（`sync_cursor`、对账、并发快照）、未读 |
+| Widget / Golden | 信使卡片的各状态（翻译中、基础译文、已润色、原文、不可用）、验证码输入页的各错误态、分享海报、会话列表、私聊页与小屋通知页（v1.14）、五语言长文案溢出检查。F1 的 golden 只做分享海报（用测试字体，避免 Windows 与 CI 字体渲染不一致），其余用 widget 测试覆盖（v1.10）。v1.28 现状：golden 有分享海报、16 只宠物表、装扮（单件、未解锁、装扮页、全部摆出），图放在各测试目录的 `goldens/`；信使卡片、会话列表等用 widget 测试，没做 golden；五语言溢出检查还没有 |
+| 集成测试 | 计划：`integration_test` 对本地后端（本机原生 PostgreSQL + Memurai，go-task 启动）跑通：登录 → onboarding → 入房 → 发消息 → 收到事件。v1.28：**还没建**，这条链路现在靠后端的 `task smoke` 加两台设备手测（19.5 联调清单） |
 | 真机矩阵 | iPhone SE 与较新机型各一台；Android：一台低端机、一台主流机；每次发版手测核心流程 |
 | 手动脚本 | 断网/弱网、杀进程重启、前后台切换、后端重启时重连 |
 
 ### 19.3 发布流程
 
-- 三套环境：`dev` / `staging` / `prod`，用 `--dart-define-from-file` 注入域名与开关，三个独立 Bundle ID 便于同机并存。
-- 版本号：语义化版本 + CI 自增 build number。
-- CI：GitHub Actions 跑 `analyze` + 测试 + 契约生成无差异检查；打包签名交给 Codemagic / Fastlane，产出分发到 TestFlight 与 Play 内测轨道。
+- 三套环境：计划 `dev` / `staging` / `prod`，用 `--dart-define-from-file` 注入域名与开关，三个独立 Bundle ID 便于同机并存。v1.28 现状：只有一个入口 `main.dart`、一个包名 `io.github.jinheng0301.petbridge`，Android 没有配置 flavor，环境只靠 env 文件区分；staging / prod 的 env 文件、flavor 与各自的 Firebase 项目在有预发环境后再做。
+- 版本号：语义化版本 + build number，写在 `pubspec.yaml` 的 `version`（现在 `1.0.0+1`）；没有 CI，发版时手动加。
+- CI：计划 GitHub Actions 跑 `analyze` + 测试 + 契约生成无差异检查，打包签名交给 Codemagic / Fastlane，产出分发到 TestFlight 与 Play 内测轨道。v1.28：**都还没建**，`flutter analyze` 与 `flutter test` 在本机跑，打包、上传 Play 与崩溃符号都手动。
 - 灰度：按地区逐步放量（先台湾，再日韩）；预留 1–7 天商店审核时间，**首次提审预计会被问及 UGC 与 AI 内容，提前准备好说明**。
 - 强制更新：见 9.2 节与第 18 章，接口见后端 TRD 第 8、9 章。发版时 `pubspec.yaml` 的 `version` 就是比较用的版本号；后端 `MIN_APP_VERSION` 调高后，低于它的版本会被挡在强制更新页（v1.27）。
 - 崩溃符号（v1.27，手动）：`flutter build appbundle --release --obfuscate --split-debug-info=build/symbols`，然后 `firebase crashlytics:symbols:upload --app=<Firebase Android App ID> build/symbols`。还没有自动化。
@@ -1291,7 +1337,7 @@ F0 只有 `env/dev_android.json` 与 `env/local.json`，键随功能逐步加入
 }
 ```
 
-`SHARE_BASE_URL` 在 F1 加入，先用占位地址，上线前换成真实域名（v1.10）。`WS_URL` 在 F2 加入（v1.11）：模拟器 `ws://10.0.2.2:8090/api/v1/ws`（v1.4 起与 REST 同一基础路径），真机把 `API_BASE_URL` 与 `WS_URL` 的主机换成电脑的局域网 IP，后端需监听 `0.0.0.0`（后端 `.env` 设 `APP_HOST=0.0.0.0`）；debug 构建已允许明文 HTTP / WS。`APP_VERSION`（用于和 `hello.min_app_version` 比较）通过 `--dart-define` 传入（v1.11）。后续阶段再加入 `SENTRY_DSN`、`ANALYTICS_ENABLED`。
+`SHARE_BASE_URL` 在 F1 加入，先用占位地址，上线前换成真实域名（v1.10）。`WS_URL` 在 F2 加入（v1.11）：模拟器 `ws://10.0.2.2:8090/api/v1/ws`（v1.4 起与 REST 同一基础路径），真机把 `API_BASE_URL` 与 `WS_URL` 的主机换成电脑的局域网 IP，后端需监听 `0.0.0.0`（后端 `.env` 设 `APP_HOST=0.0.0.0`）；debug 构建已允许明文 HTTP / WS。v1.28：`APP_VERSION` 已不用（v1.27 起版本取自安装包）；原计划的 `SENTRY_DSN`、`ANALYTICS_ENABLED` 不加：崩溃用 Crashlytics、配置在 `google-services.json`，分析开关在 App 设置里（17 章）。现有键就是下表这些，`env/dev_android.json` 全部都有。
 
 | 键 | 含义 |
 | :-- | :-- |
@@ -1299,13 +1345,11 @@ F0 只有 `env/dev_android.json` 与 `env/local.json`，键随功能逐步加入
 | `API_BASE_URL`、`WS_URL` | 与后端 TRD 第 8、9 章的路径一致 |
 | `SHARE_BASE_URL` | 分享海报二维码与深链的域名（上线前替换为真实域名） |
 | `PRIVACY_URL`、`TERMS_URL` | 隐私政策与用户协议的网页（v1.21）；为空时设置页与登录页不显示对应链接，开发期留空 |
-| `SENTRY_DSN` | 本地留空 |
-| `ANALYTICS_ENABLED` | 本地与预发默认关闭，避免污染线上数据 |
 | `DEV_LOGIN` | 为 true 时登录页才出现“开发登录”入口；staging 与 prod 为 false，并用 `const bool.fromEnvironment` 让该分支在发布包里被剔除 |
 | `GOOGLE_SERVER_CLIENT_ID` | Google OAuth **Web 客户端** ID（非机密），传给 `google_sign_in` 的 `serverClientId`，与后端 `GOOGLE_CLIENT_ID` 相同；Android 端另需在 Google Cloud 登记包名 `io.github.jinheng0301.petbridge` + 签名 SHA-1 的 Android 客户端 |
 | `APPLE_LOGIN_ENABLED` | false 时 Apple 按钮点击只提示“即将开放” |
 
-**规则**：客户端不放任何密钥（与第 17 章一致）。Google / Apple 登录用到的 Client ID 与 Firebase 配置文件属于平台工程配置，不是机密，按 flavor 放在各自目录（`google-services.json`、`GoogleService-Info.plist`），dev、staging、prod 使用不同的 Firebase 项目。
+**规则**：客户端不放任何密钥（与第 17 章一致）。Google / Apple 登录用到的 Client ID 与 Firebase 配置文件属于平台工程配置，不是机密。计划按 flavor 放在各自目录（`google-services.json`、`GoogleService-Info.plist`），dev、staging、prod 使用不同的 Firebase 项目；v1.28 现状：只有一个 Firebase 项目，`android/app/google-services.json` 不进仓库（15.1），iOS 还没配。
 
 ### 19.5 本地开发与联调
 
@@ -1332,7 +1376,7 @@ flutter run -d <真机ID> --dart-define-from-file=env/local.json
 | 真机（同一 Wi-Fi） | `http://<电脑局域网 IP>:8090` | 后端监听 `0.0.0.0`，防火墙放行 8090 |
 | Android 真机（USB） | 先执行 `adb reverse tcp:8090 tcp:8090`，再用 `http://localhost:8090` | 不依赖 Wi-Fi |
 
-**明文流量**：本地后端是 `http` 与 `ws`，不是 `https` 与 `wss`。Android 只在 debug 与 profile 的 manifest 里允许明文流量；iOS 只在 dev flavor 的 `Info.plist` 加本地网络例外，staging 与 prod 一律不允许。
+**明文流量**：本地后端是 `http` 与 `ws`，不是 `https` 与 `wss`。Android 只在 debug 的 manifest（`android/app/src/debug/AndroidManifest.xml`）里允许明文流量，profile 与 release 不允许（v1.28 按实际改写，原写“debug 与 profile”）；iOS 还没配，以后只在开发构建加本地网络例外。
 
 **联调清单**
 
@@ -1353,7 +1397,7 @@ flutter run -d <真机ID> --dart-define-from-file=env/local.json
 | 别人加入我的小屋 | B 用 A 的码入房，A 停留在单人页 | A 无需操作，自动从 `solo` 切换到 `inRoom` |
 | 推送、Widget | 需要真机 | 推送用 FCM 控制台发测试消息；Widget 在模拟器可先测静态展示 |
 
-**测试命令**：`flutter test` 跑单元与 golden 测试；`flutter test integration_test --dart-define-from-file=env/dev_android.json -d <设备>` 跑集成测试，需先启动并 seed 好本地后端。
+**测试命令**：`flutter test` 跑单元、widget 与 golden 测试（改了 golden 用 `flutter test --update-goldens`）；`flutter analyze` 做静态检查。集成测试还没建（19.2）。
 
 ## 20. 开发排期与里程碑（单人，前后端交错，约 16 周）
 
@@ -1396,6 +1440,7 @@ flutter run -d <真机ID> --dart-define-from-file=env/local.json
 15. F3 聊天（v1.14，对应 PRD v1.12）：私聊按成员分会话、全屋消息放小屋通知、群聊放第二版（用户决定）；小屋通知每人每间小屋每天 10 条；会话属于小屋、不跨小屋合并；小屋通知页按旧到新排列；润色开关离开页面即复位；未读与草稿只在本机；不引入 `connectivity_plus`，不加 REST 层自动重试；聊天内容不上云备份。
 16. 推送与 Widget（v1.16，对应后端 TRD v1.18 / PRD v1.14）：通知只写事件不带内容；离线时系统通知要震动，在线时弹不震动的 App 内横幅（不进通知栏）；Widget 显示发信人昵称不显示内容；已读状态仍不做，未读继续只在本机（用户决定或认可）。
 17. F5b Widget（v1.26，对应 PRD v1.21）：先做 Android；样子与 App 小屋一致；隐私模式隐藏昵称；关掉推送的设备只在打开 App 时更新 Widget；后台刷新不续期令牌（用户决定或认可）。
+18. 文档与代码对齐（v1.28）：前端功能全部完成后按代码核对全文。跨 feature 的引用规则没有遵守（presentation 约 60 处、data 6 处、`shared` 1 处），**用户决定按现状改文档**，不改代码（4.3）。另外照实记下还没做的：深链（15.2）、CI、集成测试、staging / prod 环境与 flavor（19.2、19.3）、Apple 登录依赖；`freezed` 与 `riverpod_generator` 两组依赖装了没用，可以删。
 
 ### 21.2 主要风险
 
@@ -1406,7 +1451,7 @@ flutter run -d <真机ID> --dart-define-from-file=env/local.json
 | iOS 后台 WS 被系统挂起 | 不依赖后台长连接，依赖推送 + 前台恢复时补发 |
 | 低端 Android 掉帧 | 控制同屏动画数量，真机早测，必要时降级为静态宠物 |
 | 商店审核卡 UGC / AI | 提前具备举报、屏蔽、协议、账号删除、审核账号与种子验证码 |
-| 一人兼顾两端导致状态不同步 | 契约生成、CI 校验、联调用同一套本机环境（原生 PostgreSQL + Memurai） |
+| 一人兼顾两端导致状态不同步 | 契约生成、后端的契约测试、联调用同一套本机环境（原生 PostgreSQL + Memurai）；前端 CI 还没有（v1.28） |
 
 ---
 

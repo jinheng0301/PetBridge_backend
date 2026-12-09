@@ -4,6 +4,40 @@
 
 ---
 
+## V1.28 变更说明
+
+前端功能（F0–F6）全部完成后，按代码重新核对全文，把一直停在早期计划的“骨架”章节改成现状，做法与后端 TRD v1.25 相同。只改文档：不改代码、不改接口，后端与 PRD 不用改。对齐 PRD v1.22 与后端 TRD v1.27。
+
+**用户的决定**：跨 feature 的引用没有遵守 4.3 的规则，**按现状改文档**，不改代码。
+
+**本文的改动**：
+
+1. 版本格。
+2. 第 3 章技术选型：provider 全部手写（没有用 `riverpod_generator`）；本地模型手写不可变类与 `sealed class`（没有用 `freezed`）；生成客户端是 `retrofit` + `json_serializable`；没有用 `lottie`、`alchemist`；`sign_in_with_apple` 与深链 `app_links` 还没装；CI / 分发还没建；补上 `material_ui`、`gal`、`package_info_plus`、`permission_handler`、`url_launcher`、`path_provider`、`fake_async`。
+3. 4.1 架构图：会话改为 `sessionControllerProvider`，reducer 改为 `reduceRoom`，drift 表名按实际，补 Firebase，去掉 `app_links`。
+4. 4.2 分层：只有一个入口 `main.dart`；没有 `models/` 目录，模型就近放在 `application/`；`core` 补 monitoring、安装 ID、版本与强制更新、时钟；`shared` 只有 `widgets/`；`gen` 没有 CI 校验。
+5. 4.3 依赖规则按现状改写（见下）；实时编排在 `features/room/application/`（`RealtimeCoordinator` + `reduceRoom`），原写的 `app/event_reducer/`、`RoomEventReducer` 不存在。4.4 说明 `features/widget/domain/` 不是一层业务逻辑。4.5 两张时序图的参与者同步。
+6. 第 5 章：对照表与目录树整段重写，按代码列出；新增 `features/push/`、`features/widget/`（原写 `widget_bridge`）；列出原写但不存在的文件与目录。
+7. 6.1：会话是五态（多了 `SessionPendingDeletion`），`Me` 在会话里，没有 `meProvider`。6.2：补 `/onboarding/quiz/result`、`/room/:id/decor`；深链标为未做，`/join?code=` 预填已支持。
+8. 第 7 章：provider 表改为实际名字（`sessionControllerProvider` 取代 `authControllerProvider` / `meProvider` / `sessionProvider`，没有 `nativeLangProvider`），补打卡、屏蔽、导出、推送、Widget、埋点、强制更新几组；reducer 规则标题改为 `reduceRoom`。
+9. 8.1 拦截器表按实际顺序重写：`AppVersion → DeviceId → Auth → ErrorMap → CrashReport → AccountState → Log`；8.2 两条过时说明同步。
+10. 第 12 章 drift 表名改为 `messages`、`outbox`、`room_sync`、`conversations`、`phrases`；第 13 章五语言 golden 标为还没有。
+11. 15.2 开头说明深链还没做、现在靠哪些兜底。
+12. 19.2 golden 现状、集成测试未建；19.3 只有一个入口与包名、没有 flavor 与 CI、版本号手动加；19.4 删去 `SENTRY_DSN`、`ANALYTICS_ENABLED` 与 `APP_VERSION` 的说法，Firebase 配置现状；19.5 明文流量只在 debug manifest、测试命令；21.2 一条风险的应对。
+13. 21.1 新增第 18 条。
+
+**跨 feature 引用的现状（4.3 原规则：feature 之间不 import 对方的 presentation 与 data，`shared` 不 import feature）**：
+
+- presentation 约 60 处：大多是各处画宠物用的 `pet/presentation`（`PetView`、`pet_catalog`）；其次 `chat` 用 `room` 的成员名字、小屋名等组件 11 处，用 `safety` 的举报屏蔽菜单 5 处；只有一处来自页面文件（设置页用 `lang_page.dart` 的语言名表）。改为允许。
+- data 6 处，作为例外逐条写进 4.3：`push → widget/data` 2 处、`push → chat/data`、`settings → push/data`、`safety → chat/data`、`invite → room/data`。
+- `shared/widgets/force_update_page.dart` 引用 `auth` 与 `pet`，作为例外写明原因。
+
+**照实记下还没做的**（不是这次的改动，只是不再写成“已有”）：深链；前端 CI；`integration_test`；staging / prod 的 env 文件、flavor 与各自的 Firebase 项目；Apple 登录依赖；iOS 的 Widget 与明文例外。
+
+**我替用户定的（可推翻）**：`freezed`、`freezed_annotation`、`riverpod_annotation`、`riverpod_generator` 四个依赖装了没用，文档里写“可以删”，这次不动 `pubspec.yaml`；6 处 data 例外“以后有空再改成走 provider”，不排期。
+
+---
+
 ## V1.27 变更说明
 
 F6：上线准备，设计见 `docs/superpowers/specs/2026-12-08-f6-launch-readiness-design.md`，计划见 `docs/superpowers/plans/2026-12-08-f6-launch-readiness.md`。对齐 PRD v1.22 与后端 TRD v1.27（后端新增 REST 426）。
