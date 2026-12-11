@@ -4,6 +4,22 @@
 
 ---
 
+## V1.28 变更说明
+
+小屋通知的回复与表情、通知中心。设计见 `docs/superpowers/specs/2026-12-10-notice-replies-inbox-design.md`，计划见 `docs/superpowers/plans/2026-12-10-notice-replies-inbox.md`。迁移 0012；OpenAPI 0.11.0。对齐 PRD v1.23 与前端 TRD v1.29。
+
+**用户的决定**：① 每条小屋通知下面可以回应楼主：点表情或打字回复。② 回复全屋公开，AI 只翻译、不润色。③ 固定 6 个表情（👍 ❤️ 😂 😮 😢 🙏）；有人回复时只推送给楼主。④ 加一个通知中心：聊天页右上角的铃铛，收集所有通知，**私信不进**；未读有底色和红点，已读后恢复普通样式；现有手机推送保留不变。⑤ 通知中心跨所有小屋、点一条就跳到对应地方并算已读、有“全部已读”、表情合并成一条、取消表情不删记录、保留 30 天、铃铛只显示红点、自己的动作不进自己的通知中心。⑥ 实现方式：回复复用消息管线（带 `parent_id`），通知中心在事件发生时写入记录（不在打开时临时拼）。
+
+**本文的改动**：版本格；6.1 `messages` 补 `parent_id`，新表 `notice_reactions`、`inbox_items`；7.7 推送表新增 `notice_reply` 与五语种文案；新增 7.12；第 8 章新增回复、表情、通知中心接口与错误码 `MESSAGE_NOT_FOUND`，`RATE_LIMITED` 新 reason `reply_daily`；第 9 章新增 `notice.reaction`、`inbox.new`。
+
+**代码**：迁移 `0012_notice_replies_inbox.sql`；`MessageRepo`（`parent_id`、`CountReplies`、`ParentOf`、`ListReplies`、`WithdrawReplies`，`CountNotices` / `ListForViewer(scope=room)` / `LatestLetter` 排除回复，`PurgeBefore` 保护有举报回复的整串，`PolishWork.IsReply`）；`ChatService`（`SendInput.ParentID`、`replyDailyLimit = 30`、`Replies`、回复拒绝润色）；`TranslationService` 撤回时级联回复；新 `ReactionRepo` / `ReactionService` / `ReactionHandler`；新 `InboxRepo` / `InboxService` / `InboxHandler`；`PushDispatcher.WithInbox`、`Reply`、`Reacted`，`PushReply`；`RetentionService.WithInbox` 与 worker 的 `purge_inbox`；`TestMigrate_0012NoticeRepliesInbox`，`migrate_test` 里“最新迁移”的回滚步数随之加一。
+
+**我替用户定的（可推翻）**：错误码用 `MESSAGE_NOT_FOUND`（与 `DELIVERY_NOT_FOUND` 同一种写法，设计里写的是 `NOT_FOUND`）；表情与通知中心接口每用户每分钟 60 次；`inbox.new` 只带 `id` 与 `kind`，客户端自己刷新；`notice_reply` 条目的 `message_id` 是回复本身，另给 `notice_id` 指向顶层通知；worker 与 `modctl` 的 `PushDispatcher` 也写通知中心。
+
+**联调修正（2026-12-11）**：真机联调时开发库没执行 0012，新代码的消息查询都带 `m.parent_id`，私聊、小屋通知、补消息、Widget 全部 500。根因是“先迁移、再启动”没有做；私聊的业务逻辑没有改动。补了两道防护：① api 与 worker 启动时 `db.CheckSchema`，数据库版本低于代码里最新的迁移就拒绝启动并提示 `task migrate`（15.6 首次启动步骤；测试 `TestCheckSchema_CurrentIsOK` / `TestCheckSchema_BehindIsRefused`）；② OpenAPI 里 `MessageView.parent_id` 移出 required（服务端照常总是返回），客户端缺这个字段时按顶层消息处理（7.12）。
+
+---
+
 ## V1.27 变更说明
 
 前端 F6（上线准备，设计见前端仓库 `docs/superpowers/specs/2026-12-08-f6-launch-readiness-design.md`）需要 REST 也能挡住旧版本，于是补上 v1.25 记下的缺口：REST 版本检查中间件。无迁移；新增错误码常量 `UPGRADE_REQUIRED`（第 8 章早已列出）。

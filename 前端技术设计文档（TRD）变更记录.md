@@ -4,6 +4,22 @@
 
 ---
 
+## V1.29 变更说明
+
+小屋通知的回复与表情、通知中心。设计见 `docs/superpowers/specs/2026-12-10-notice-replies-inbox-design.md`，计划见 `docs/superpowers/plans/2026-12-10-notice-replies-inbox.md`。对齐 PRD v1.23 与后端 TRD v1.28。
+
+**用户的决定**：① 每条小屋通知下面可以回应楼主：点表情或打字回复。② 回复全屋公开，AI 只翻译、不润色。③ 固定 6 个表情（👍 ❤️ 😂 😮 😢 🙏）；有人回复时只推送给楼主。④ 加一个通知中心：聊天页右上角的铃铛，收集所有通知，**私信不进**；未读有底色和红点，已读后恢复普通样式；现有手机推送保留不变。⑤ 通知中心跨所有小屋、点一条就跳到对应地方并算已读、有“全部已读”、表情合并成一条、取消表情不删记录、保留 30 天、铃铛只显示红点、自己的动作不进自己的通知中心。⑥ 实现方式：回复复用消息管线（带 `parent_id`），通知中心在事件发生时写入记录（不在打开时临时拼）。
+
+**本文的改动**：版本格；6.2 路由表新增 `/room/:id/notice/:messageId/replies` 与 `/inbox`；新增 11.10。
+
+**代码**：重新生成 `lib/gen`（`parent_id`、表情、通知中心）；`ReplyConversation`（会话键 `reply:<通知 id>`）与 `ChatStore.watchReplySummary`、`watchLast` / `watchUnread` 排除回复；`ChatRepository` 读回复、发送带 `parent_id`；`SendNotice.replyDaily`，`MESSAGE_NOT_FOUND` 不可重试；`ReplySection`、`RepliesPage`；`reactionsProvider`、`ReactionRepository`、`ReactionBar`、`realtimeFramesProvider`；`features/inbox`（`InboxRepository`、`inboxUnreadProvider`、`inboxProvider`、`InboxPage`、`InboxBell`），聊天页顶栏加铃铛；新文案 25 条（五种语言）；测试夹具 `messageJson` 带 `parent_id`。
+
+**我替用户定的（可推翻）**：回复不进本地库新列、不升 schema，靠会话键区分（对账不会误删回复）；回复不弹 App 内横幅；表情帧直接从 WS 客户端取、不改 `RealtimeCoordinator`；点新通知、表情只打开通知页，暂不滚到那一条；ja / ko 新文案待母语者检查。
+
+**联调修正（2026-12-11）**：① 点铃铛被送回首页：`redirectFor` 对 `ready` 是白名单，`/inbox` 漏加，已补上并加 `redirect_test`（6.1、6.2）。② 重新生成 `lib/gen`：`MessageView.parent_id` 改为可选（后端契约同步修改），服务端缺这个字段时消息按顶层处理，不再整条解码失败、发送显示“未发送”（11.10；`contract_decode_test`、`chat_repository_test` 补用例）。③ 点表情被服务端拒绝时，界面退回的同时弹 SnackBar 说明原因（11.10；`reaction_bar_test`）。私聊的逻辑没有改动。
+
+---
+
 ## V1.28 变更说明
 
 前端功能（F0–F6）全部完成后，按代码重新核对全文，把一直停在早期计划的“骨架”章节改成现状，做法与后端 TRD v1.25 相同。只改文档：不改代码、不改接口，后端与 PRD 不用改。对齐 PRD v1.22 与后端 TRD v1.27。
