@@ -232,8 +232,8 @@ func TestMigration0003_AddsRewardForColumn(t *testing.T) {
 	if err != nil || refs != 1 {
 		t.Fatalf("self-referencing fk count=%d err=%v", refs, err)
 	}
-	// 0011 is the latest migration now: roll back 0011 down to 0004 first, then 0003.
-	for i := 0; i < 9; i++ {
+	// 0012 is the latest migration now: roll back 0012 down to 0004 first, then 0003.
+	for i := 0; i < 10; i++ {
 		if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
 			t.Fatal(err)
 		}
@@ -263,12 +263,38 @@ func TestMigrate_0011NativeLangChangedAt(t *testing.T) {
 	if err := p.QueryRow(bg, `select native_lang_changed_at from users where id=$1`, u).Scan(&at); err != nil || at != nil {
 		t.Fatalf("new user: at=%v err=%v", at, err)
 	}
-	if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
-		t.Fatal(err)
+	for i := 0; i < 2; i++ { // 0012, then 0011
+		if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var n int
 	if err := p.QueryRow(bg, `select count(*) from information_schema.columns
 		where table_name='users' and column_name='native_lang_changed_at'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("column after down: n=%d err=%v", n, err)
+	}
+}
+
+// 0012 adds messages.parent_id, notice_reactions and inbox_items, and takes them all away on down.
+func TestMigrate_0012NoticeRepliesInbox(t *testing.T) {
+	p := dbtest.Reset(t)
+	var n int
+	count := func(q string) int {
+		t.Helper()
+		if err := p.QueryRow(bg, q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	const parent = `select count(*) from information_schema.columns where table_name='messages' and column_name='parent_id'`
+	const tables = `select count(*) from information_schema.tables where table_name in ('notice_reactions','inbox_items')`
+	if count(parent) != 1 || count(tables) != 2 {
+		t.Fatalf("after up: parent=%d tables=%d", count(parent), count(tables))
+	}
+	if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
+		t.Fatal(err)
+	}
+	if count(parent) != 0 || count(tables) != 0 {
+		t.Fatalf("after down: parent=%d tables=%d", count(parent), count(tables))
 	}
 }
