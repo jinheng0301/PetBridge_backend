@@ -74,6 +74,11 @@ func main() {
 		os.Exit(1)
 	}
 	defer pool.Close()
+	// Code newer than its database would answer requests with 500s; stop here instead.
+	if err := db.CheckSchema(ctx, cfg.DatabaseURL); err != nil {
+		log.Error("database schema check failed", "error", err.Error())
+		os.Exit(1)
+	}
 
 	if cfg.RedisAllowPlaintext && cfg.AppEnv != "local" {
 		log.Warn("redis traffic is not encrypted (REDIS_ALLOW_PLAINTEXT=true)")

@@ -1962,8 +1962,9 @@ components:
     MessageView:
       type: object
       description: Shared by REST responses and the message events (backend TRD 7.4).
+      # parent_id stays optional so a client survives a server without it (an old build or an unmigrated database).
       required: [id, room_id, sender, scope, to_user_id, kind, phrase_id, src_lang, text, client_msg_id,
-        polish_requested, created_at, delivery, parent_id]
+        polish_requested, created_at, delivery]
       properties:
         id: { type: string, format: uuid }
         room_id: { type: string, format: uuid }

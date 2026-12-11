@@ -298,3 +298,28 @@ func TestMigrate_0012NoticeRepliesInbox(t *testing.T) {
 		t.Fatalf("after down: parent=%d tables=%d", count(parent), count(tables))
 	}
 }
+
+func TestCheckSchema_CurrentIsOK(t *testing.T) {
+	dbtest.Reset(t)
+	if err := db.CheckSchema(bg, dbtest.URL()); err != nil {
+		t.Fatalf("CheckSchema on a migrated database: %v", err)
+	}
+}
+
+// A binary newer than its database must refuse to start, not answer every
+// request with a 500 (2026-12-11: parent_id missing broke dm and notices).
+func TestCheckSchema_BehindIsRefused(t *testing.T) {
+	dbtest.Reset(t)
+	if err := db.MigrateDown(bg, dbtest.URL()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.MigrateUp(bg, dbtest.URL()) })
+	err := db.CheckSchema(bg, dbtest.URL())
+	var be *db.SchemaBehindError
+	if !errors.As(err, &be) {
+		t.Fatalf("err = %v, want *SchemaBehindError", err)
+	}
+	if be.Have != be.Want-1 {
+		t.Fatalf("have=%d want=%d, want one behind", be.Have, be.Want)
+	}
+}

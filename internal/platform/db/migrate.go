@@ -45,3 +45,35 @@ func MigrateStatus(ctx context.Context, databaseURL string) (string, error) {
 	})
 	return out, err
 }
+
+// SchemaBehindError says the database has not had every migration this
+// binary was built with.
+type SchemaBehindError struct{ Have, Want int64 }
+
+func (e *SchemaBehindError) Error() string {
+	return fmt.Sprintf("database schema is at version %d but this build needs %d; run `task migrate` first", e.Have, e.Want)
+}
+
+// CheckSchema fails with *SchemaBehindError when the database is behind the
+// newest embedded migration. A database ahead of the binary (a rolled-back
+// deploy) passes: migrations only add.
+func CheckSchema(ctx context.Context, databaseURL string) error {
+	return withGoose(databaseURL, func(d *sql.DB) error {
+		have, err := goose.GetDBVersionContext(ctx, d)
+		if err != nil {
+			return fmt.Errorf("read schema version: %w", err)
+		}
+		ms, err := goose.CollectMigrations(".", 0, goose.MaxVersion)
+		if err != nil {
+			return fmt.Errorf("list migrations: %w", err)
+		}
+		last, err := ms.Last()
+		if err != nil {
+			return fmt.Errorf("list migrations: %w", err)
+		}
+		if have < last.Version {
+			return &SchemaBehindError{Have: have, Want: last.Version}
+		}
+		return nil
+	})
+}
