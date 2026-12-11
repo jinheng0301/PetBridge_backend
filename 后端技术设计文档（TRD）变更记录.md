@@ -4,6 +4,18 @@
 
 ---
 
+## V1.29 变更说明
+
+内测期间后端留在本机、经 ngrok 对外，配合前端 TRD v1.30 的内测 APK。不改代码、不改接口。对齐 PRD v1.24 与前端 TRD v1.30。
+
+**用户的决定**：现在没有部署服务器，用 ngrok 让测试者的手机连到本机后端。
+
+**本文的改动**：版本格（对应 PRD v1.24、前端 TRD v1.30）；15.5 新增“内测：经 ngrok 让外面的手机连到本机后端”；ngrok 命令写明 `127.0.0.1:8090`（联调时一个旧后端监听 `[::]`，ngrok 转发到 `localhost` 时被它接走，新配的 `GOOGLE_CLIENT_ID` 一直不生效）。
+
+**我替用户定的（可推翻）**：`APP_ENV` 保持 `local`，只把 `DEV_LOGIN_ENABLED` 关掉；`APP_HOST` 不改；`TRUSTED_PROXIES` 设为本机地址；测试期间 `MIN_APP_VERSION` 保持 `0.0.0`。
+
+---
+
 ## V1.28 变更说明
 
 小屋通知的回复与表情、通知中心。设计见 `docs/superpowers/specs/2026-12-10-notice-replies-inbox-design.md`，计划见 `docs/superpowers/plans/2026-12-10-notice-replies-inbox.md`。迁移 0012；OpenAPI 0.11.0。对齐 PRD v1.23 与前端 TRD v1.29。

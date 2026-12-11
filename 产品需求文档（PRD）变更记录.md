@@ -4,6 +4,18 @@
 
 ---
 
+## v1.24 变更说明
+
+没有上线服务器时的内测分发。
+
+**用户的决定**：现在没有部署服务器，也想把 Android 安装包给别人下载试用；后端留在本机，用 ngrok 让外面连得到；用 GitHub Release 提供一个点开就能下载的链接。
+
+**本文的改动**：版本号；1.1 版本表加 v1.24；新增 14.4 内测分发。
+
+**我替用户定的（可推翻）**：内测期间关闭开发登录、只用 Google 登录；不调高强制更新的最低版本；只给特定的人时也可以用 Firebase App Distribution。
+
+---
+
 ## v1.23 变更说明
 
 小屋通知的回复与表情、通知中心。设计见 `docs/superpowers/specs/2026-12-10-notice-replies-inbox-design.md`，计划见 `docs/superpowers/plans/2026-12-10-notice-replies-inbox.md`。

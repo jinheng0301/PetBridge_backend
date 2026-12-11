@@ -4,6 +4,20 @@
 
 ---
 
+## V1.30 变更说明
+
+内测 APK：没有部署服务器时，把 Android 安装包发给别人安装。对齐 PRD v1.24 与后端 TRD v1.29。
+
+**用户的决定**：现在没有部署服务器，也要能导出 APK 让别人下载；后端留在本机，经 ngrok 对外；要一个点开就能下载的链接，发布到前端仓库的 GitHub Release。
+
+**本文的改动**：版本格（对应 PRD v1.24、后端 TRD v1.29）；第 3 章“CI / 分发”一行；19.3 新增“内测 APK”一条（签名、SHA-1 登记、后端地址、打包、分发、强制更新）；分发用 GitHub Release，附件固定叫 `PetBridge.apk`、标签不带 `+`（第一次发布用了 `v1.0.0+2`，`latest` 链接 404，已改为 `v1.0.0-2`）；19.4 环境文件表加 `env/tester.example.json`、`env/tester.json`。
+
+**代码**：`android/app/build.gradle.kts` 的 release 读 `android/key.properties` 签名，没有该文件时退回 debug 密钥并在构建日志告警；新增模板 `android/key.properties.example`、`env/tester.example.json`；`.gitignore` 加 `env/tester.json`、`android/key.properties`、`*.jks`、`*.keystore`。
+
+**我替用户定的（可推翻）**：没有 `key.properties` 时退回 debug 密钥而不是直接失败（本机 `flutter run --release` 不受影响）；测试包 `DEV_LOGIN` 为 false；`ENV` 仍写 `dev`（还没有 staging）；测试期间不调高 `MIN_APP_VERSION`。
+
+---
+
 ## V1.29 变更说明
 
 小屋通知的回复与表情、通知中心。设计见 `docs/superpowers/specs/2026-12-10-notice-replies-inbox-design.md`，计划见 `docs/superpowers/plans/2026-12-10-notice-replies-inbox.md`。对齐 PRD v1.23 与后端 TRD v1.28。
