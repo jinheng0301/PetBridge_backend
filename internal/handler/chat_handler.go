@@ -40,6 +40,11 @@ func (h *ChatHandler) Routes(v1 *gin.RouterGroup) {
 	} else {
 		g.GET("", h.list)
 	}
+	if h.listLimit != nil {
+		g.GET("/:mid/replies", h.listLimit, h.replies)
+	} else {
+		g.GET("/:mid/replies", h.replies)
+	}
 	v1.POST("/deliveries/:id/polish", h.authn, h.polish)
 }
 
@@ -61,13 +66,14 @@ func (h *ChatHandler) send(c *gin.Context) {
 		Scope       string `json:"scope"`
 		ToUserID    string `json:"to_user_id"`
 		Polish      bool   `json:"polish"`
+		ParentID    string `json:"parent_id"`
 	}
 	if !BindJSON(c, &in) {
 		return
 	}
 	v, err := h.chat.Send(c.Request.Context(), UserID(c), c.Param("id"), service.SendInput{
 		ClientMsgID: in.ClientMsgID, Kind: in.Kind, Text: in.Text, PhraseID: in.PhraseID,
-		Scope: in.Scope, ToUserID: in.ToUserID, Polish: in.Polish,
+		Scope: in.Scope, ToUserID: in.ToUserID, Polish: in.Polish, ParentID: in.ParentID,
 	})
 	if err != nil {
 		failChat(c, err)
@@ -76,17 +82,39 @@ func (h *ChatHandler) send(c *gin.Context) {
 	OK(c, http.StatusAccepted, v)
 }
 
-func (h *ChatHandler) list(c *gin.Context) {
-	q := model.PageQuery{Before: c.Query("before"), After: c.Query("after"),
-		Scope: c.Query("scope"), PeerID: c.Query("peer_id")}
+// pageQuery reads before / after / limit; false means the 400 is written.
+func pageQuery(c *gin.Context) (model.PageQuery, bool) {
+	q := model.PageQuery{Before: c.Query("before"), After: c.Query("after")}
 	if s := c.Query("limit"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil || n < 1 {
 			failChat(c, &service.ValidationError{Fields: []string{"limit"}})
-			return
+			return q, false
 		}
 		q.Limit = n
 	}
+	return q, true
+}
+
+func (h *ChatHandler) replies(c *gin.Context) {
+	q, ok := pageQuery(c)
+	if !ok {
+		return
+	}
+	page, err := h.chat.Replies(c.Request.Context(), UserID(c), c.Param("id"), c.Param("mid"), q)
+	if err != nil {
+		failChat(c, err)
+		return
+	}
+	OK(c, http.StatusOK, page)
+}
+
+func (h *ChatHandler) list(c *gin.Context) {
+	q, ok := pageQuery(c)
+	if !ok {
+		return
+	}
+	q.Scope, q.PeerID = c.Query("scope"), c.Query("peer_id")
 	page, err := h.chat.List(c.Request.Context(), UserID(c), c.Param("id"), q)
 	if err != nil {
 		failChat(c, err)
@@ -122,6 +150,8 @@ func failChat(c *gin.Context, err error) {
 		FailDetails(c, http.StatusBadRequest, model.CodeValidationFailed, "invalid fields", gin.H{"fields": ve.Fields})
 	case errors.As(err, &cb):
 		failContentBlocked(c, cb)
+	case errors.Is(err, service.ErrMessageNotFound):
+		Fail(c, http.StatusNotFound, model.CodeMessageNotFound, "message not found")
 	case errors.Is(err, service.ErrDeliveryNotFound):
 		Fail(c, http.StatusNotFound, model.CodeDeliveryNotFound, "delivery not found")
 	case errors.Is(err, service.ErrPolishNotReady):

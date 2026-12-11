@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: PetBridge API
-  version: 0.10.1
+  version: 0.11.0
   description: >
     B3: health probes, authentication (dev login, Apple/Google stubs, refresh, logout),
     onboarding, joining a room by invite code, listing my codes and my rooms, and room management
-    (owner removes a member, dissolves the room or issues a code; members leave), (B5a) the phrase book and sending and listing room messages, (B6b) daily check-ins and room decorations, and (B7a) device registration for push, the Widget snapshot and invite-code share cards.
+    (owner removes a member, dissolves the room or issues a code; members leave), (B5a) the phrase book and sending and listing room messages, (B6b) daily check-ins and room decorations, and (B7a) device registration for push, the Widget snapshot and invite-code share cards, and replies, reactions and the inbox for room notices.
     Every business path lives under /api/v1; probes do not.
     Success bodies are {"data": ...}; failures are {"error": {code, message, request_id, details?}}.
     Login routes are limited to 10 requests per minute per client IP (429 RATE_LIMITED with Retry-After).
@@ -610,6 +610,12 @@ paths:
         base text). Receivers get `message.new` at once, `message.translated` when their translation
         lands and `message.polished` when their polish ends. Limited to 20 messages per minute and 1000 per day per user (429 RATE_LIMITED).
         Invalid fields are 400 VALIDATION_FAILED with `error.details.fields`.
+        `parent_id` makes the message a reply to a top-level room notice of this room: text only,
+        scope room, never polished (`polish` is ignored), and only the notice's poster is pushed
+        (`notice_reply`). A parent that is a DM, a reply or in another room is 400 with field
+        `parent_id`; one that is gone, withdrawn by moderation or from someone with a block either way
+        is 404 MESSAGE_NOT_FOUND. Replies are sent to every seated member and carry `parent_id` in
+        every view and event.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -631,7 +637,11 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/RoomNotFound' }
+        '404':
+          description: ROOM_NOT_FOUND, or MESSAGE_NOT_FOUND for a reply whose notice is gone or hidden.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '422':
           description: >
             CONTENT_BLOCKED. The text was refused by moderation and nothing was stored or sent;
@@ -645,6 +655,8 @@ paths:
             text and phrases both count) per sender and room per local day: then
             `error.details.reason` is `notice_daily` and `Retry-After` is the seconds until the sender's
             next local midnight. Direct messages are not limited by it; replays and refused messages do not count.
+            Replies do not count toward it; they have their own limit of 30 per sender and room per local
+            day, with reason `reply_daily`.
           headers:
             Retry-After:
               description: Seconds until the limit lifts.
@@ -664,7 +676,8 @@ paths:
         it (use it to catch up after reconnecting); not both. `limit` defaults to 30, at most 100.
         Receivers are fixed when a message is sent, so later joiners do not see earlier messages.
         Messages from users the caller has blocked, or who have blocked the caller, are left out.
-        `scope=room` keeps only room notices; `peer_id` keeps only the direct messages between the
+        `scope=room` keeps only top-level room notices (replies are left out; list them with
+        /messages/{mid}/replies, while the unfiltered list returns them with `parent_id`); `peer_id` keeps only the direct messages between the
         caller and that user, both directions (also after either left the room). Give at most one of
         the two; empty values count as not given. The cursor and limit apply to the filtered list.
         The caller must be seated (else 404 ROOM_NOT_FOUND). A bad cursor, limit or filter (both
@@ -692,6 +705,208 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/AccountDisabled' }
         '404': { $ref: '#/components/responses/RoomNotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/rooms/{id}/messages/{mid}/replies:
+    get:
+      operationId: listReplies
+      tags: [messages]
+      summary: Replies to a room notice
+      description: >
+        The replies to notice `mid` the caller can see, oldest first by id, with the same visibility,
+        cursor and limit rules as the message history. The caller must be seated (else 404
+        ROOM_NOT_FOUND). Limited to 120 requests per minute per user.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: mid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: before, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: after, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200':
+          description: One page of replies
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/MessagePage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '404':
+          description: ROOM_NOT_FOUND, or MESSAGE_NOT_FOUND when `mid` is not a uuid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/rooms/{id}/messages/{mid}/reactions/{emoji}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: mid, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: emoji, in: path, required: true, schema: { $ref: '#/components/schemas/ReactionEmoji' } }
+    put:
+      operationId: addReaction
+      tags: [messages]
+      summary: Put an emoji on a room notice
+      description: >
+        Idempotent. Only top-level room notices take reactions (else 400 with field `message_id`);
+        an unknown emoji is 400 with field `emoji`. Seated members with no block either way with the
+        caller get `notice.reaction`; the notice's poster gets one merged inbox item per notice. Not
+        pushed. Limited to 60 requests per minute per user.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Done (also when it was already there) }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '404':
+          description: ROOM_NOT_FOUND, or MESSAGE_NOT_FOUND when the notice is gone, withdrawn or from someone with a block either way.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+    delete:
+      operationId: removeReaction
+      tags: [messages]
+      summary: Take an emoji off a room notice
+      description: Idempotent; same checks as adding. The inbox item is kept.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Done (also when it was not there) }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '404':
+          description: ROOM_NOT_FOUND or MESSAGE_NOT_FOUND.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/rooms/{id}/reactions:
+    get:
+      operationId: listReactions
+      tags: [messages]
+      summary: Reaction counts for notices
+      description: >
+        Counts per notice id for up to 100 comma-separated `ids`, counting only people with no block
+        either way with the caller; emoji with no reactions are left out, the rest come in the fixed
+        order thumbs_up, heart, joy, wow, sad, pray. More than 100 ids is 400 with field `ids`. Limited to 120 requests per minute per user, apart from adding and removing.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: ids, in: query, required: false, schema: { type: string }, description: Comma-separated notice ids. }
+      responses:
+        '200':
+          description: Counts keyed by notice id
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items: { $ref: '#/components/schemas/ReactionCount' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '404': { $ref: '#/components/responses/RoomNotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/inbox:
+    get:
+      operationId: listInbox
+      tags: [inbox]
+      summary: The caller's inbox
+      description: >
+        Every room event the caller was told about except direct messages, kept 30 days, newest update
+        first, whether or not it was pushed. `before` is the last id of the previous page. Items whose
+        actor now has a block either way with the caller, or whose notice or reply was withdrawn or
+        purged, are left out. Limited to 60 requests per minute per user.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: before, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200':
+          description: One page of the inbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/InboxPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/inbox/unread:
+    get:
+      operationId: inboxUnread
+      tags: [inbox]
+      summary: Whether the bell shows its dot
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Whether any item the list would show is unread
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [has_unread]
+                    properties:
+                      has_unread: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/inbox/{id}/read:
+    post:
+      operationId: readInboxItem
+      tags: [inbox]
+      summary: Mark one item read
+      description: Idempotent; an id that is not the caller's is ignored.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Done }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Busy' }
+  /api/v1/inbox/read-all:
+    post:
+      operationId: readAllInbox
+      tags: [inbox]
+      summary: Mark every item read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Done }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/AccountDisabled' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/Busy' }
@@ -1684,6 +1899,48 @@ components:
         scope: { type: string, enum: [room, dm], default: room }
         to_user_id: { type: string, format: uuid, description: 'Required for scope dm.' }
         polish: { type: boolean, default: false, description: 'Text only; polish every receiver''s copy at one charge to the sender.' }
+        parent_id: { type: string, format: uuid, description: 'A top-level room notice this replies to; text and scope room only.' }
+    ReactionEmoji:
+      type: string
+      enum: [thumbs_up, heart, joy, wow, sad, pray]
+      description: 'Shown as 👍 ❤️ 😂 😮 😢 🙏.'
+    ReactionCount:
+      type: object
+      required: [emoji, count, mine]
+      properties:
+        emoji: { $ref: '#/components/schemas/ReactionEmoji' }
+        count: { type: integer, minimum: 1 }
+        mine: { type: boolean, description: The caller is one of them. }
+    InboxItem:
+      type: object
+      required: [id, kind, room_id, room_owner_nickname, actor, actor_count, message_id, notice_id, excerpt,
+        created_at, updated_at, read]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [notice_new, notice_reply, notice_reaction, member_joined, kicked, dissolved, code_void,
+            checkin_nudge, member_leaving, member_returned]
+        room_id: { type: string, format: uuid, nullable: true }
+        room_owner_nickname: { type: string, nullable: true, description: The app names a room after its owner. }
+        actor:
+          oneOf:
+            - { $ref: '#/components/schemas/SenderInfo' }
+            - { enum: [null] }
+          description: Who did it; for notice_reaction the latest person.
+        actor_count: { type: integer, minimum: 1, description: 'For notice_reaction, how many people reacted; else 1.' }
+        message_id: { type: string, format: uuid, nullable: true, description: 'The notice (notice_new, notice_reaction) or the reply (notice_reply).' }
+        notice_id: { type: string, format: uuid, nullable: true, description: 'The top-level notice to open.' }
+        excerpt: { type: string, nullable: true, description: 'notice_new / notice_reply: the caller''s translation (else the original), at most 60 characters.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, description: 'Order key; a new reaction moves its item up.' }
+        read: { type: boolean }
+    InboxPage:
+      type: object
+      required: [items, has_more]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/InboxItem' } }
+        has_more: { type: boolean }
     SenderInfo:
       type: object
       required: [user_id, nickname, pet_type]
@@ -1706,10 +1963,11 @@ components:
       type: object
       description: Shared by REST responses and the message events (backend TRD 7.4).
       required: [id, room_id, sender, scope, to_user_id, kind, phrase_id, src_lang, text, client_msg_id,
-        polish_requested, created_at, delivery]
+        polish_requested, created_at, delivery, parent_id]
       properties:
         id: { type: string, format: uuid }
         room_id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true, description: 'The notice a reply is under; null for a top-level message.' }
         sender: { $ref: '#/components/schemas/SenderInfo' }
         scope: { type: string, enum: [room, dm] }
         to_user_id: { type: string, format: uuid, nullable: true }

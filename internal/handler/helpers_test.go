@@ -138,6 +138,11 @@ func newAppQuota(t *testing.T, counter ratelimit.Counter, polishDaily int) *app 
 			middleware.RateLimitUser(counter, "msg", 20, time.Minute),
 			middleware.RateLimitUser(counter, "msgday", 1000, 24*time.Hour)),
 		handler.NewBlockHandler(service.NewBlockService(users, repository.NewBlockRepo(pool)), authn),
+		handler.NewReactionHandler(service.NewReactionService(repository.NewRoomMemberRepo(pool), repository.NewMessageRepo(pool),
+			repository.NewReactionRepo(pool), repository.NewBlockRepo(pool), service.NopPublisher{}, quiet), authn,
+			middleware.RateLimitUser(counter, "react", 60, time.Minute)).
+			WithCountsLimit(middleware.RateLimitUser(counter, "reactlist", 120, time.Minute)),
+		handler.NewInboxHandler(service.NewInboxService(repository.NewInboxRepo(pool), time.Now), authn),
 		handler.NewReportHandler(service.NewReportService(users, repository.NewRoomMemberRepo(pool),
 			repository.NewReportRepo(pool), time.Now, logger.New("debug", logs)), authn),
 		handler.NewCheckinHandler(service.NewCheckinService(repository.NewTxManager(pool), users, rooms,

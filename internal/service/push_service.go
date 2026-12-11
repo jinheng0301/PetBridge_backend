@@ -187,7 +187,7 @@ func (s *PushService) gates(ctx context.Context, j model.PushJob, day string) st
 	switch j.Kind {
 	case PushMemberLeaving, PushMemberReturned:
 		return "" // rare and important: no merging, not counted (B7b spec 7)
-	case PushMessage, PushMemberJoined:
+	case PushMessage, PushMemberJoined, PushReply:
 		first, err := s.gate.Merge(ctx, j.UserID, j.RoomID)
 		if err == nil && !first {
 			return "merged"

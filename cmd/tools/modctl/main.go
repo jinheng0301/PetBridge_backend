@@ -67,8 +67,9 @@ func newDeleter(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*s
 	rtCfg := service.DefaultRealtimeConfig(cfg.MinAppVersion)
 	pub := service.NewEventPublisher(realtime.NewBus(rdb, "ws:events", ""), service.NewHub(rtCfg),
 		func(err error) { fmt.Fprintln(os.Stderr, "warning: a realtime event was not sent:", err) })
+	notifier := service.NewPushDispatcher(users, repository.NewBlockRepo(pool), queue.New(rdb), pushstore.New(rdb, ""), time.Now, log).
+		WithInbox(repository.NewInboxRepo(pool), repository.NewReactionRepo(pool), pub)
 	pub.SetLogger(log)
-	notifier := service.NewPushDispatcher(users, repository.NewBlockRepo(pool), queue.New(rdb), pushstore.New(rdb, ""), time.Now, log)
 	del := service.NewDeletionService(repository.NewTxManager(pool), users, repository.NewAccountCleanupRepo(pool), time.Now, log).
 		WithNotify(repository.NewRoomRepo(pool), pub, notifier)
 	return del, func() { _ = rdb.Close() }

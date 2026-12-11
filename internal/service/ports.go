@@ -181,6 +181,14 @@ type MessageStore interface {
 	ViewsOf(ctx context.Context, messageID string) (model.MessageViews, error)
 	// ListForViewer returns only messages the viewer sent or received, items ordered by id ascending.
 	ListForViewer(ctx context.Context, roomID, viewerID string, q model.PageQuery) (items []model.MessageView, hasMore bool, err error)
+	// ListReplies is ListForViewer for the replies to parentID.
+	ListReplies(ctx context.Context, roomID, parentID, viewerID string, q model.PageQuery) (items []model.MessageView, hasMore bool, err error)
+	// ParentOf reads a reply's or reaction's target; model.ErrNotFound when missing or blocked either way with viewerID.
+	ParentOf(ctx context.Context, messageID, viewerID string) (model.ParentInfo, error)
+	// CountReplies counts senderID's replies in roomID created at or after from.
+	CountReplies(ctx context.Context, senderID, roomID string, from time.Time) (int, error)
+	// WithdrawReplies hides every reply to parentID; it returns each copy taken away (receivers and the sender).
+	WithdrawReplies(ctx context.Context, parentID string, now time.Time) ([]model.Removed, error)
 	// LatestLetter is the newest letter viewerID received in roomID that is not hidden from them; nil when none.
 	LatestLetter(ctx context.Context, roomID, viewerID string) (*model.LatestLetter, error)
 	// TranslationWork reads the message and all its non-done deliveries; Pending is empty when nothing is left.
@@ -208,6 +216,29 @@ type MessageStore interface {
 }
 
 // ModFlagStore writes the moderation review queue (mod_flags).
+// InboxStore keeps the inbox (notice replies spec 5.5, 5.6).
+type InboxStore interface {
+	// Insert writes items in one statement and returns their ids in order.
+	Insert(ctx context.Context, items []model.NewInboxItem) ([]string, error)
+	// UpsertReaction keeps one notice_reaction row per notice and owner, unread again.
+	UpsertReaction(ctx context.Context, userID, roomID, messageID, actorID string, actorCount int, at time.Time) (string, error)
+	List(ctx context.Context, userID, before string, limit int) ([]model.InboxItem, bool, error)
+	HasUnread(ctx context.Context, userID string) (bool, error)
+	MarkRead(ctx context.Context, userID, id string, now time.Time) error
+	MarkAllRead(ctx context.Context, userID string, now time.Time) error
+	PurgeBefore(ctx context.Context, before time.Time, batch int) (int, error)
+}
+
+// ReactionStore keeps emoji reactions on room notices (notice replies spec 5.4).
+type ReactionStore interface {
+	Add(ctx context.Context, messageID, userID, emoji string) (added bool, err error)
+	Remove(ctx context.Context, messageID, userID, emoji string) (removed bool, err error)
+	// Counts gives the nonzero counts per message that viewerID can see, in model.ReactionEmojis order.
+	Counts(ctx context.Context, viewerID string, messageIDs []string) (map[string][]model.ReactionCount, error)
+	// DistinctReactors counts people other than ownerID, with no block either way with them, who reacted.
+	DistinctReactors(ctx context.Context, messageID, ownerID string) (int, error)
+}
+
 type ModFlagStore interface {
 	Insert(ctx context.Context, f model.ModFlag) error
 }

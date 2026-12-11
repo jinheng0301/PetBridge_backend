@@ -56,6 +56,13 @@ func (r *recordingNotifier) CheckedIn(_ context.Context, room, actor, day string
 	r.add(noticeCall{kind: "checkin", room: room, actor: actor, subject: day, others: slices.Clone(pending)})
 }
 
+func (r *recordingNotifier) Reply(_ context.Context, room, reply, sender, parentSender string) {
+	r.add(noticeCall{kind: "reply", room: room, actor: sender, subject: reply, others: []string{parentSender}})
+}
+func (r *recordingNotifier) Reacted(_ context.Context, room, msg, actor, owner string) {
+	r.add(noticeCall{kind: "reacted", room: room, actor: actor, subject: msg, others: []string{owner}})
+}
+
 func (r *recordingNotifier) of(kind string) []noticeCall {
 	r.mu.Lock()
 	defer r.mu.Unlock()

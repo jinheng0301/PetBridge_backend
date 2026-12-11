@@ -37,6 +37,7 @@ const (
 	CodeNativeLangCooldown = "NATIVE_LANG_COOLDOWN"
 
 	CodeDeliveryNotFound = "DELIVERY_NOT_FOUND"
+	CodeMessageNotFound  = "MESSAGE_NOT_FOUND"
 	CodePolishNotReady   = "POLISH_NOT_READY"
 	CodeQuotaExceeded    = "QUOTA_EXCEEDED"
 	CodeContentBlocked   = "CONTENT_BLOCKED"

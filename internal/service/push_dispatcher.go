@@ -28,6 +28,10 @@ type Notifier interface {
 	// Leaving / Returned: actorID asked to delete their account / restored it (B7b spec 7).
 	Leaving(ctx context.Context, roomID, actorID string, others []string, at time.Time)
 	Returned(ctx context.Context, roomID, actorID string, others []string, at time.Time)
+	// Reply: senderID replied to a notice of parentSenderID (notice replies spec 5.2).
+	Reply(ctx context.Context, roomID, replyID, senderID, parentSenderID string)
+	// Reacted: actorID put a reaction on ownerID's notice; inbox only, no push (spec 5.4).
+	Reacted(ctx context.Context, roomID, messageID, actorID, ownerID string)
 }
 
 // NopNotifier notifies nobody; services use it until WithNotifier is called.
@@ -41,6 +45,8 @@ func (NopNotifier) Dissolved(context.Context, string, string, []string, time.Tim
 func (NopNotifier) CheckedIn(context.Context, string, string, string, []string)                   {}
 func (NopNotifier) Leaving(context.Context, string, string, []string, time.Time)                  {}
 func (NopNotifier) Returned(context.Context, string, string, []string, time.Time)                 {}
+func (NopNotifier) Reply(context.Context, string, string, string, string)                          {}
+func (NopNotifier) Reacted(context.Context, string, string, string, string)                        {}
 
 // PushDispatcher is the api-side Notifier: it drops receivers with a block
 // either way with the actor, adds the actor's nickname and enqueues one job
@@ -53,6 +59,54 @@ type PushDispatcher struct {
 	gate   PushGate
 	now    func() time.Time
 	log    *slog.Logger
+
+	inbox    InboxStore    // nil: no inbox rows are written
+	reactors ReactionStore // counts a notice's reactors for its inbox row
+	pub      Publisher     // inbox.new
+}
+
+// inboxTimeout bounds one inbox write. It has its own deadline: the push
+// batch's may already be spent on a hung Redis (notice replies spec 5.5).
+const inboxTimeout = 2 * time.Second
+
+// WithInbox also writes every event except DMs to the receivers' inbox, before
+// and apart from the push, and tells them with inbox.new (spec 5.5).
+func (d *PushDispatcher) WithInbox(s InboxStore, reactors ReactionStore, pub Publisher) *PushDispatcher {
+	d.inbox, d.reactors, d.pub = s, reactors, pub
+	return d
+}
+
+// item is one inbox row for each of users.
+func item(kind, roomID, actorID string, messageID *string, at time.Time, users []string) []model.NewInboxItem {
+	out := make([]model.NewInboxItem, len(users))
+	for i, u := range users {
+		out[i] = model.NewInboxItem{UserID: u, Kind: kind, RoomID: &roomID, ActorID: &actorID, MessageID: messageID, At: at}
+	}
+	return out
+}
+
+// writeInbox stores items and announces each. A failure is only logged.
+func (d *PushDispatcher) writeInbox(ctx context.Context, items []model.NewInboxItem) {
+	if d.inbox == nil || len(items) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inboxTimeout)
+	defer cancel()
+	ids, err := d.inbox.Insert(ctx, items)
+	if err != nil {
+		d.log.Warn("inbox: write failed", "kind", items[0].Kind, "err", err.Error())
+		return
+	}
+	for i, id := range ids {
+		d.announce(ctx, items[i].UserID, id, items[i].Kind)
+	}
+}
+
+func (d *PushDispatcher) announce(ctx context.Context, userID, id, kind string) {
+	if d.pub != nil {
+		d.pub.Publish(ctx, Event{Type: EventInboxNew, Kind: KindPersonal, To: []string{userID},
+			Data: map[string]any{"id": id, "kind": kind}})
+	}
 }
 
 func NewPushDispatcher(users UserStore, blocks BlockStore, q PushQueue, gate PushGate,
@@ -146,11 +200,13 @@ func (d *PushDispatcher) Letter(ctx context.Context, roomID, messageID, senderID
 	if !ok || len(to) == 0 {
 		return
 	}
-	name := d.nickname(b.ctx, senderID)
 	var peer *string
 	if dm {
 		peer = &senderID
+	} else {
+		d.writeInbox(ctx, item(model.InboxNoticeNew, roomID, senderID, &messageID, d.now(), to))
 	}
+	name := d.nickname(b.ctx, senderID)
 	for _, u := range to {
 		b.push(model.PushJob{Kind: PushMessage, UserID: u, RoomID: roomID, ActorID: senderID, ActorNickname: name,
 			PeerID: peer, EventAt: d.now()}, messageID)
@@ -163,6 +219,7 @@ func (d *PushDispatcher) Joined(ctx context.Context, roomID, ownerID, joinerID s
 	defer cancel()
 	key := fmt.Sprintf("%s:%s:%d", roomID, joinerID, at.UnixMilli())
 	if to, ok := d.reachable(b.ctx, joinerID, others); ok && len(to) > 0 {
+		d.writeInbox(ctx, item(PushMemberJoined, roomID, joinerID, nil, at, to))
 		name := d.nickname(b.ctx, joinerID)
 		for _, u := range to {
 			b.push(model.PushJob{Kind: PushMemberJoined, UserID: u, RoomID: roomID, ActorID: joinerID,
@@ -177,6 +234,7 @@ func (d *PushDispatcher) Joined(ctx context.Context, roomID, ownerID, joinerID s
 		}
 	}
 	if to, ok := d.reachable(b.ctx, ownerID, holding); ok {
+		d.writeInbox(ctx, item(PushCodeVoid, roomID, ownerID, nil, at, to))
 		for _, u := range to {
 			b.push(model.PushJob{Kind: PushCodeVoid, UserID: u, RoomID: roomID, ActorID: ownerID, EventAt: at}, key)
 		}
@@ -197,6 +255,7 @@ func (d *PushDispatcher) Kicked(ctx context.Context, roomID, ownerID, targetID s
 	b, cancel := d.start(ctx)
 	defer cancel()
 	if to, ok := d.reachable(b.ctx, ownerID, []string{targetID}); ok && len(to) == 1 {
+		d.writeInbox(ctx, item(PushKicked, roomID, ownerID, nil, at, to))
 		b.push(model.PushJob{Kind: PushKicked, UserID: targetID, RoomID: roomID, ActorID: ownerID, EventAt: at},
 			fmt.Sprintf("%s:%s:%d", roomID, targetID, at.UnixMilli()))
 		b.widget(targetID, roomID)
@@ -216,6 +275,7 @@ func (d *PushDispatcher) Dissolved(ctx context.Context, roomID, ownerID string, 
 	if !ok {
 		return
 	}
+	d.writeInbox(ctx, item(PushDissolved, roomID, ownerID, nil, at, to))
 	key := fmt.Sprintf("%s:%d", roomID, at.UnixMilli())
 	for _, u := range to {
 		b.push(model.PushJob{Kind: PushDissolved, UserID: u, RoomID: roomID, ActorID: ownerID, EventAt: at}, key)
@@ -230,6 +290,7 @@ func (d *PushDispatcher) CheckedIn(ctx context.Context, roomID, actorID, actorDa
 	if !ok || len(to) == 0 {
 		return
 	}
+	d.writeInbox(ctx, item(PushCheckinNudge, roomID, actorID, nil, d.now(), to))
 	name := d.nickname(b.ctx, actorID)
 	key := roomID + ":" + actorID + ":" + actorDay
 	for _, u := range to {
@@ -254,9 +315,50 @@ func (d *PushDispatcher) account(ctx context.Context, kind, roomID, actorID stri
 	if !ok || len(to) == 0 {
 		return
 	}
+	d.writeInbox(ctx, item(kind, roomID, actorID, nil, at, to))
 	name := d.nickname(b.ctx, actorID)
 	key := fmt.Sprintf("%s:%s:%d", roomID, actorID, at.UnixMilli())
 	for _, u := range to {
 		b.push(model.PushJob{Kind: kind, UserID: u, RoomID: roomID, ActorID: actorID, ActorNickname: name, EventAt: at}, key)
 	}
+}
+
+// Reply tells the poster about a reply: inbox and push, no Widget refresh
+// (a reply is not the latest letter; notice replies spec 5.2).
+func (d *PushDispatcher) Reply(ctx context.Context, roomID, replyID, senderID, parentSenderID string) {
+	b, cancel := d.start(ctx)
+	defer cancel()
+	to, ok := d.reachable(b.ctx, senderID, []string{parentSenderID})
+	if !ok || len(to) == 0 {
+		return
+	}
+	d.writeInbox(ctx, item(model.InboxNoticeReply, roomID, senderID, &replyID, d.now(), to))
+	name := d.nickname(b.ctx, senderID)
+	b.push(model.PushJob{Kind: PushReply, UserID: parentSenderID, RoomID: roomID, ActorID: senderID,
+		ActorNickname: name, EventAt: d.now()}, replyID)
+}
+
+// Reacted keeps the owner's one inbox row for the notice's reactions up to
+// date. Reactions are not pushed (spec 5.4, 5.5).
+func (d *PushDispatcher) Reacted(ctx context.Context, roomID, messageID, actorID, ownerID string) {
+	if d.inbox == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inboxTimeout)
+	defer cancel()
+	to, ok := d.reachable(ctx, actorID, []string{ownerID})
+	if !ok || len(to) == 0 {
+		return
+	}
+	n, err := d.reactors.DistinctReactors(ctx, messageID, ownerID)
+	if err != nil {
+		d.log.Warn("inbox: reactor count failed", "err", err.Error())
+		return
+	}
+	id, err := d.inbox.UpsertReaction(ctx, ownerID, roomID, messageID, actorID, max(n, 1), d.now())
+	if err != nil {
+		d.log.Warn("inbox: reaction write failed", "err", err.Error())
+		return
+	}
+	d.announce(ctx, ownerID, id, model.InboxNoticeReaction)
 }

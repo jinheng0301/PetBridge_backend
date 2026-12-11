@@ -182,6 +182,22 @@ func (s *TranslationService) withdraw(ctx context.Context, w model.TranslationWo
 	f.RoomID, f.MessageID, f.TargetLang = &w.RoomID, &w.MessageID, &lang
 	recordFlag(ctx, s.flags, s.log, f)
 	s.publishRemoved(ctx, w, receivers)
+	// Replies go with their notice (notice replies spec 5.3). A reply has
+	// none, so this is one cheap statement that changes nothing for it.
+	removed, err := s.store.WithdrawReplies(ctx, w.MessageID, s.now())
+	if err != nil {
+		return fmt.Errorf("withdraw replies: %w", err)
+	}
+	for _, r := range removed {
+		active, err := s.members.IsActiveMember(ctx, w.RoomID, r.ReceiverID)
+		if err != nil {
+			s.log.Warn("translation member check failed", "message_id", r.MessageID, "user_id", r.ReceiverID, "err", err)
+			continue
+		}
+		if active {
+			s.pub.Publish(ctx, messageRemovedEvent(w.RoomID, r.MessageID, r.ReceiverID))
+		}
+	}
 	return nil
 }
 

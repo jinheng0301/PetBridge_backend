@@ -19,6 +19,8 @@ const (
 	EventMessageTranslated = "message.translated"
 	EventMessagePolished   = "message.polished"
 	EventMessageRemoved    = "message.removed"
+	EventNoticeReaction    = "notice.reaction" // notice replies spec 5.4
+	EventInboxNew          = "inbox.new"       // notice replies spec 5.5
 	EventCheckinUpdated    = "checkin.updated"
 	EventDecorUnlocked     = "decor.unlocked"
 	EventMemberLeaving     = "member.leaving" // B7b: leaving_at set on a deletion request, null on restore

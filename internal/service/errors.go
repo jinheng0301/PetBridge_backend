@@ -35,6 +35,7 @@ var (
 	ErrCannotRemoveOwner = errors.New("cannot remove the room owner")
 
 	ErrDeliveryNotFound = errors.New("delivery not found")
+	ErrMessageNotFound  = errors.New("message not found") // a reply's or reaction's target is gone or hidden
 	ErrPolishNotReady   = errors.New("polish not ready")
 
 	ErrBlockLimit = errors.New("block limit reached")
@@ -75,6 +76,9 @@ type RateLimitedError struct {
 
 // ReasonNoticeDaily marks the ten-room-notices-a-day limit (design 5 item 3).
 const ReasonNoticeDaily = "notice_daily"
+
+// ReasonReplyDaily marks the thirty-replies-a-day limit (notice replies spec 5.2).
+const ReasonReplyDaily = "reply_daily"
 
 func (e *RateLimitedError) Error() string { return "rate limited" }
 

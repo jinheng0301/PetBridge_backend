@@ -122,7 +122,6 @@ func main() {
 	flags := repository.NewModFlagRepo(pool)
 	blocks := repository.NewBlockRepo(pool)
 	// Push: committed events are handed to the worker as one job per receiver (B7a spec 6).
-	notifier := service.NewPushDispatcher(users, blocks, queue.New(rdb), pushstore.New(rdb, ""), time.Now, log)
 	checkins := repository.NewCheckinRepo(pool)
 	issuer := service.NewIssuer(cfg.JWTSigningKey, cfg.AccessTokenTTL, time.Now)
 	devices := repository.NewDeviceRepo(pool)
@@ -146,6 +145,8 @@ func main() {
 	hub := service.NewHub(rtCfg)
 	pub := service.NewEventPublisher(realtime.NewBus(rdb, "ws:events", ""), hub,
 		newFallbackLogger(log, "redis unavailable, realtime events delivered locally", 30*time.Second, time.Now))
+	notifier := service.NewPushDispatcher(users, blocks, queue.New(rdb), pushstore.New(rdb, ""), time.Now, log).
+		WithInbox(repository.NewInboxRepo(pool), repository.NewReactionRepo(pool), pub)
 	presence := service.NewPresenceService(realtime.NewPresenceStore(rdb, "", rtCfg.PresenceTTL), hub, rooms, pub, rtCfg, time.Now)
 	pub.SetPresence(presence)
 	// A node that dies never announces its users offline; the others notice
@@ -227,6 +228,8 @@ func main() {
 			OnCall:            metrics.ObserveAI,
 		}, time.Now, log)
 	msgs := repository.NewMessageRepo(pool)
+	reactions := repository.NewReactionRepo(pool)
+	inbox := repository.NewInboxRepo(pool)
 	q := queue.New(rdb) // shares rdb's fail-fast timeouts; rdb is closed above
 	// Inline translations also record usage and hand finished rows to the polish queue.
 	translation := service.NewTranslationService(msgs, members, gw, mod, pub, time.Now, log).
@@ -254,6 +257,11 @@ func main() {
 	}, health, authHandler, userHandler, roomHandler, codeHandler,
 		handler.NewConfigHandler(authn), chatHandler, wsHandler,
 		handler.NewBlockHandler(service.NewBlockService(users, blocks), authn),
+		handler.NewReactionHandler(service.NewReactionService(members, msgs, reactions, blocks, pub, log).WithNotifier(notifier), authn,
+			middleware.RateLimitUser(counter, "react", 60, time.Minute)).
+			WithCountsLimit(middleware.RateLimitUser(counter, "reactlist", 120, time.Minute)),
+		handler.NewInboxHandler(service.NewInboxService(inbox, time.Now), authn,
+			middleware.RateLimitUser(counter, "inbox", 60, time.Minute)),
 		handler.NewReportHandler(service.NewReportService(users, members, repository.NewReportRepo(pool), time.Now, log), authn),
 		handler.NewCheckinHandler(service.NewCheckinService(retryTx, users, rooms, members, checkins, pub, time.Now).WithNotifier(notifier), authn,
 			middleware.RateLimitUser(counter, "checkin", 10, time.Minute)),

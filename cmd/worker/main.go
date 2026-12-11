@@ -148,7 +148,8 @@ func main() {
 	rooms := repository.NewRoomRepo(pool)
 	txm := repository.NewTxManager(pool)
 	retryTx := service.RetryTx{Inner: txm, Retryable: repository.IsRetryableTxError}
-	notifier := service.NewPushDispatcher(users, blocks, q, pushstore.New(rdb, ""), time.Now, log)
+	notifier := service.NewPushDispatcher(users, blocks, q, pushstore.New(rdb, ""), time.Now, log).
+		WithInbox(repository.NewInboxRepo(pool), repository.NewReactionRepo(pool), pub)
 	manage := service.NewManageService(users, rooms, members, repository.NewInviteCodeRepo(pool),
 		repository.NewBanRepo(pool), retryTx, pub, service.ManageConfig{
 			CodeTTLDays:     cfg.CodeTTLDays,
@@ -159,11 +160,12 @@ func main() {
 		WithNotifier(notifier)
 	deletion := service.NewDeletionService(txm, users, repository.NewAccountCleanupRepo(pool), time.Now, log).
 		WithNotify(rooms, pub, notifier).WithRooms(manage, members, rooms).WithCheckin(checkin)
-	retention := service.NewRetentionService(store, flags, time.Now)
+	retention := service.NewRetentionService(store, flags, time.Now).WithInbox(repository.NewInboxRepo(pool))
 	cleanupSteps := []task.CleanupStep{
 		{Name: "auto_checkin", Run: deletion.AutoCheckins},
 		{Name: "finalize", Run: func(ctx context.Context) (int, error) { return deletion.FinalizeDue(ctx, 100) }},
 		{Name: "purge_messages", Run: retention.PurgeMessages},
+		{Name: "purge_inbox", Run: retention.PurgeInbox},
 		{Name: "purge_mod_flags", Run: retention.PurgeModFlags},
 	}
 

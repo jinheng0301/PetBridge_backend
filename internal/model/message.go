@@ -33,6 +33,7 @@ type DeliveryView struct {
 type MessageView struct {
 	ID              string        `json:"id"`
 	RoomID          string        `json:"room_id"`
+	ParentID        *string       `json:"parent_id"` // the notice this replies to; nil for a top-level message
 	Sender          SenderInfo    `json:"sender"`
 	Scope           string        `json:"scope"`
 	ToUserID        *string       `json:"to_user_id"`
@@ -91,7 +92,20 @@ type NewMessage struct {
 	PhraseID                    *string
 	SrcLang, Body, ClientMsgID  string
 	PolishRequested             bool
-	ModStatus                   string // "" is written as ModOK
+	ModStatus                   string  // "" is written as ModOK
+	ParentID                    *string // set for a reply to a room notice
+}
+
+// ParentInfo is what a reply or a reaction needs to know about its target message.
+type ParentInfo struct {
+	RoomID, SenderID, Scope string
+	ParentID                *string
+	ModStatus               string
+}
+
+// Removed is one receiver's copy of a message taken away (message.removed).
+type Removed struct {
+	MessageID, ReceiverID string
 }
 
 // NewDelivery is the input for inserting one receiver's delivery row.
@@ -111,6 +125,7 @@ type PolishWork struct {
 	PolishBy                                                                             *string
 	ReceiverMBTI                                                                         string // "" when unset
 	ModStatus                                                                            string // the delivery's moderation verdict
+	IsReply                                                                              bool   // replies are never polished
 }
 
 // PolishGiveUp is a pending polish set to fallback because its translation gave up.

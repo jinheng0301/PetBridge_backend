@@ -269,3 +269,19 @@ func (f *fakePurger) PurgeBefore(_ context.Context, before time.Time, batch int)
 func (f *fakePurger) PurgeReviewedBefore(_ context.Context, before time.Time, batch int) (int, error) {
 	return f.take(before, batch)
 }
+
+func TestRetention_PurgeInbox(t *testing.T) {
+	f := &fakePurger{left: 1200}
+	r := NewRetentionService(&fakePurger{}, &fakePurger{}, func() time.Time { return time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC) }).
+		WithInbox(f)
+	n, err := r.PurgeInbox(bg)
+	if err != nil || n != 1200 || f.calls != 2 {
+		t.Fatalf("n=%d calls=%d err=%v", n, f.calls, err)
+	}
+	if !f.before.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("cutoff %v", f.before)
+	}
+	if n, err := NewRetentionService(f, f, time.Now).PurgeInbox(bg); n != 0 || err != nil {
+		t.Fatalf("no inbox: n=%d err=%v", n, err)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -27,6 +28,9 @@ const (
 // noticeDailyLimit caps room-scope messages per sender and room per local day (design 5 item 3).
 const noticeDailyLimit = 10
 
+// replyDailyLimit caps replies per sender and room per local day (notice replies spec 5.2).
+const replyDailyLimit = 30
+
 // enqueueTimeout bounds the hand-off to the queue: a hung Redis must not hold
 // the send request; past it the message is translated inline instead.
 const enqueueTimeout = 1 * time.Second
@@ -43,6 +47,7 @@ var clientMsgIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 type SendInput struct {
 	ClientMsgID, Kind, Text, PhraseID, Scope, ToUserID string
 	Polish                                             bool
+	ParentID                                           string // a reply to this room notice; "" for none
 }
 
 // ChatService sends and lists room messages (spec 5.2, 5.3).
@@ -119,6 +124,13 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		return model.MessageView{}, fmt.Errorf("load sender: %w", err)
 	}
 	srcLang, senderBand := deref(prof.NativeLang), deref(prof.AgeBand)
+	var parent *model.ParentInfo
+	if in.ParentID != "" {
+		if parent, err = s.replyParent(ctx, userID, roomID, in.ParentID); err != nil {
+			return model.MessageView{}, err
+		}
+		in.Polish = false // replies are only translated
+	}
 
 	all, err := s.msgs.ActiveRecipients(ctx, roomID)
 	if err != nil {
@@ -184,14 +196,19 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 
 	// Room notices are capped per sender and room per local day. Replays are
 	// answered above and a blocked message is never stored, so neither counts.
+	// Replies have an allowance of their own (notice replies spec 5.2).
 	if in.Scope == model.ScopeRoom {
 		from, to := LocalDayBounds(s.now(), prof.TZ)
-		n, err := s.msgs.CountNotices(ctx, userID, roomID, from)
+		count, limit, reason := s.msgs.CountNotices, noticeDailyLimit, ReasonNoticeDaily
+		if parent != nil {
+			count, limit, reason = s.msgs.CountReplies, replyDailyLimit, ReasonReplyDaily
+		}
+		n, err := count(ctx, userID, roomID, from)
 		if err != nil {
 			return model.MessageView{}, fmt.Errorf("count notices: %w", err)
 		}
-		if n >= noticeDailyLimit {
-			return model.MessageView{}, &RateLimitedError{RetryAfter: to.Sub(s.now()), Reason: ReasonNoticeDaily}
+		if n >= limit {
+			return model.MessageView{}, &RateLimitedError{RetryAfter: to.Sub(s.now()), Reason: reason}
 		}
 	}
 
@@ -226,6 +243,9 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 	m := model.NewMessage{ID: id.String(), RoomID: roomID, SenderID: userID, Scope: in.Scope, ToUserID: toUser,
 		Kind: in.Kind, PhraseID: phraseID, SrcLang: srcLang, Body: body, ClientMsgID: in.ClientMsgID, PolishRequested: polishOn,
 		ModStatus: verdictStatus(res.Verdict)}
+	if parent != nil {
+		m.ParentID = &in.ParentID
+	}
 	var polishBy *string
 	if polishOn {
 		polishBy = &userID
@@ -280,7 +300,12 @@ func (s *ChatService) Send(ctx context.Context, userID, roomID string, in SendIn
 		}
 	}
 	s.pub.Publish(ctx, messageEvent(EventMessageNew, views.Sender, userID))
-	if len(receivers) > 0 {
+	if parent != nil {
+		// A reply tells only the poster, and is not a letter (spec 5.2).
+		if parent.SenderID != userID && slices.ContainsFunc(receivers, func(r model.Recipient) bool { return r.UserID == parent.SenderID }) {
+			s.notify.Reply(ctx, roomID, m.ID, userID, parent.SenderID)
+		}
+	} else if len(receivers) > 0 {
 		ids := make([]string, len(receivers))
 		for i, r := range receivers {
 			ids[i] = r.UserID
@@ -392,6 +417,9 @@ func (s *ChatService) Polish(ctx context.Context, userID, deliveryID string) (mo
 	if !seated || w.ModStatus == model.ModBlock {
 		return model.MessageView{}, ErrDeliveryNotFound
 	}
+	if w.IsReply { // replies are only translated (notice replies spec 5.1)
+		return model.MessageView{}, &ValidationError{Fields: []string{"id"}}
+	}
 	// Nor does a copy from someone with a block either way (spec 6.3).
 	blocked, err := blockedBetween(ctx, s.blocks, w.SenderID, userID)
 	if err != nil {
@@ -476,6 +504,10 @@ func validateSend(in *SendInput) (string, error) {
 	if in.Scope != model.ScopeRoom && in.Scope != model.ScopeDM {
 		return bad("scope")
 	}
+	// A reply is a text under a room notice (notice replies spec 5.1).
+	if in.ParentID != "" && (in.Scope != model.ScopeRoom || in.Kind != model.KindText) {
+		return bad("parent_id")
+	}
 	if in.Kind == model.KindText {
 		in.Text = strings.TrimSpace(in.Text)
 		if n := utf8.RuneCountInString(in.Text); n < 1 || n > maxTextRunes {
@@ -547,24 +579,8 @@ func nothingToTranslate(s string) bool {
 
 // List returns one page of the messages the caller sent or received in the room.
 func (s *ChatService) List(ctx context.Context, userID, roomID string, q model.PageQuery) (model.MessagePage, error) {
-	bad := func(f string) (model.MessagePage, error) {
-		return model.MessagePage{}, &ValidationError{Fields: []string{f}}
-	}
-	switch {
-	case q.Before != "" && q.After != "":
-		return bad("before")
-	case q.Before != "" && !isUUID(q.Before):
-		return bad("before")
-	case q.After != "" && !isUUID(q.After):
-		return bad("after")
-	case q.Limit < 0 || q.Limit > model.MaxPageLimit:
-		return bad("limit")
-	case q.Scope != "" && q.PeerID != "":
-		return bad("peer_id")
-	case q.Scope != "" && q.Scope != model.ScopeRoom:
-		return bad("scope")
-	case q.PeerID != "" && (!isUUID(q.PeerID) || strings.EqualFold(q.PeerID, userID)):
-		return bad("peer_id")
+	if err := validatePage(userID, q); err != nil {
+		return model.MessagePage{}, err
 	}
 	if q.Limit == 0 {
 		q.Limit = model.DefaultPageLimit
@@ -584,6 +600,81 @@ func (s *ChatService) List(ctx context.Context, userID, roomID string, q model.P
 		items = []model.MessageView{}
 	}
 	return model.MessagePage{Items: items, HasMore: more}, nil
+}
+
+// validatePage checks a history query's cursor, limit and filters.
+func validatePage(userID string, q model.PageQuery) error {
+	bad := func(f string) error {
+		return &ValidationError{Fields: []string{f}}
+	}
+	switch {
+	case q.Before != "" && q.After != "":
+		return bad("before")
+	case q.Before != "" && !isUUID(q.Before):
+		return bad("before")
+	case q.After != "" && !isUUID(q.After):
+		return bad("after")
+	case q.Limit < 0 || q.Limit > model.MaxPageLimit:
+		return bad("limit")
+	case q.Scope != "" && q.PeerID != "":
+		return bad("peer_id")
+	case q.Scope != "" && q.Scope != model.ScopeRoom:
+		return bad("scope")
+	case q.PeerID != "" && (!isUUID(q.PeerID) || strings.EqualFold(q.PeerID, userID)):
+		return bad("peer_id")
+	}
+	return nil
+}
+
+// Replies lists one page of the replies to a notice in the room, ascending by id.
+func (s *ChatService) Replies(ctx context.Context, userID, roomID, parentID string, q model.PageQuery) (model.MessagePage, error) {
+	if q.Scope != "" || q.PeerID != "" {
+		return model.MessagePage{}, &ValidationError{Fields: []string{"scope"}}
+	}
+	if !isUUID(parentID) {
+		return model.MessagePage{}, ErrMessageNotFound
+	}
+	q.Scope = model.ScopeRoom // validated like a notice list, then dropped by the repository
+	if err := validatePage(userID, q); err != nil {
+		return model.MessagePage{}, err
+	}
+	if q.Limit == 0 {
+		q.Limit = model.DefaultPageLimit
+	}
+	seated, err := s.members.IsActiveMember(ctx, roomID, userID)
+	if err != nil {
+		return model.MessagePage{}, fmt.Errorf("member check: %w", err)
+	}
+	if !seated {
+		return model.MessagePage{}, ErrRoomNotFound
+	}
+	items, more, err := s.msgs.ListReplies(ctx, roomID, parentID, userID, q)
+	if err != nil {
+		return model.MessagePage{}, fmt.Errorf("list replies: %w", err)
+	}
+	if items == nil {
+		items = []model.MessageView{}
+	}
+	return model.MessagePage{Items: items, HasMore: more}, nil
+}
+
+// replyParent checks that parentID is a live top-level notice of roomID that
+// userID can see (notice replies spec 5.1).
+func (s *ChatService) replyParent(ctx context.Context, userID, roomID, parentID string) (*model.ParentInfo, error) {
+	pi, err := s.msgs.ParentOf(ctx, parentID, userID)
+	if errors.Is(err, model.ErrNotFound) {
+		return nil, ErrMessageNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reply parent: %w", err)
+	}
+	if pi.Scope != model.ScopeRoom || pi.ParentID != nil || pi.RoomID != roomID {
+		return nil, &ValidationError{Fields: []string{"parent_id"}}
+	}
+	if pi.ModStatus == model.ModBlock {
+		return nil, ErrMessageNotFound
+	}
+	return &pi, nil
 }
 
 // isUUID accepts only the canonical 36-character form the repositories expect.
