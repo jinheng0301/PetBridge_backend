@@ -4,6 +4,22 @@
 
 ---
 
+## V1.31 变更说明
+
+AI 单次调用超时放宽，供应商失败按 HTTP 状态分类并把原始错误写进日志。无迁移、无接口改动、无新错误码；PRD 与前端 TRD 不变（失败时照旧显示原文与“暂无法翻译”，后台重试）。
+
+**起因**：联调时翻译、润色时好时坏，worker 日志只有 `ai provider failed class=error`，看不出原因。直接对 `gemini-3.5-flash-lite`（免费层）按线上超时连调 40 次：13 次成功（0.5–1.3 秒）；7 次 504 `DEADLINE_EXCEEDED`，2.1–4.7 秒就返回；1 次 503 “high demand”；十几次之后其余全部 429。504 来自 genai SDK 把 context 截止时间以 `x-server-timeout` 头发给 Gemini，Gemini 判断来不及就自己回 504，所以 3 秒的翻译超时在 2 秒多就失败了；而 504、503 都落到了笼统的 `error` 类，日志也不带原始错误。
+
+**用户的决定**：先修日志和超时；限流与过载要靠付费层或配上 Claude 备用，以后再定。
+
+**本文的改动**：版本格；10.2 “超时”一行改为翻译 8 秒、润色 10 秒并说明 504 的来历；10.2 新增“失败分类”一行。
+
+**代码**：`pkg/llm` 新增 `ErrOverloaded` 与 `HTTPError`（429 → `ErrRateLimited`，503 / 529 → `ErrOverloaded`，504 → `context.DeadlineExceeded`，都保留供应商原始错误）；`pkg/llm/gemini`、`pkg/llm/claude` 用它包装 API 错误（以前只认 429）；`internal/service/ai_gateway.go` 的 `errorClass` 新增 `overloaded`，`ai provider failed` 日志加 `op`、`err`；超时改为常量 `service.DefaultTranslateTimeout` / `DefaultPolishTimeout`，api 与 worker 共用（以前两处各写一遍）。测试：`TestHTTPError`；Gemini 503 / 504、Claude 529 用例；网关 `overloaded` 与 504 → `timeout` 用例。
+
+**我替用户定的（可推翻）**：翻译 8 秒、润色 10 秒（实测成功的调用都在 1.3 秒内，失败的 504 最晚 4.7 秒，留出余量；翻译是异步的，接收方多看几秒“翻译中”）；新分类叫 `overloaded`，不与润色回退里的 `unavailable` 混用；熔断跳过仍记 debug（状态变化本来就记 warn），避免熔断期间每条请求刷一行日志。
+
+---
+
 ## V1.30 变更说明
 
 开发登录只回应本机直连，模拟器开发与经 ngrok 的内测真机可以同时进行。对齐 PRD v1.25 与前端 TRD v1.31。
