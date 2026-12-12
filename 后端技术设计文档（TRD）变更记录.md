@@ -4,6 +4,22 @@
 
 ---
 
+## V1.30 变更说明
+
+开发登录只回应本机直连，模拟器开发与经 ngrok 的内测真机可以同时进行。对齐 PRD v1.25 与前端 TRD v1.31。
+
+**起因**：V1.29 为了内测把 `DEV_LOGIN_ENABLED` 关掉，模拟器的开发登录随之 404；两种场景要来回改 `.env` 并重启后端。
+
+**用户的决定**：真机和模拟器都要能正常使用；开发登录只允许本机直连的请求。
+
+**本文的改动**：版本格（对应 PRD v1.25、前端 TRD v1.31）；4.4 公开路由一行；15.5 “本地替代外部依赖”表的开发登录一行写明本机直连规则，内测第 2 步改为 `DEV_LOGIN_ENABLED=true`。
+
+**代码**：`internal/handler/auth_handler.go` 新增 `directLocalOnly`（回环对端且无转发头，否则 404），放在登录限流之前；测试 `TestDevLogin_OnlyDirectLocal`（IPv4 / IPv6 回环放行；局域网、公网、`X-Forwarded-For`（含伪造成 `127.0.0.1`）、`X-Forwarded-Host`、`Forwarded`、`X-Real-IP` 均 404）；测试辅助函数的请求改为从 `127.0.0.1` 发出；`.env.example` 注释。
+
+**我替用户定的（可推翻）**：被拒时返回 404 而不是 403，不暴露路由存在；局域网真机（`env/local.json`）也不能再用开发登录，改用 Google 登录或模拟器；不依赖 `TRUSTED_PROXIES`，只看对端地址和请求头是否存在。
+
+---
+
 ## V1.29 变更说明
 
 内测期间后端留在本机、经 ngrok 对外，配合前端 TRD v1.30 的内测 APK。不改代码、不改接口。对齐 PRD v1.24 与前端 TRD v1.30。
