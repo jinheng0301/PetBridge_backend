@@ -206,7 +206,7 @@ func TestJoin_IPRateLimited(t *testing.T) {
 	// 30 wrong codes by other users behind the same address.
 	g := ratelimit.NewJoinGuard(counter)
 	for i := 0; i < 30; i++ {
-		g.RecordFailure(bg, fmt.Sprint("other", i), "192.0.2.1")
+		g.RecordFailure(bg, fmt.Sprint("other", i), "127.0.0.1") // the address call() sends from
 	}
 	w := a.join(c, "ZZZZ2345")
 	if w.Code != 429 || errOf(t, w)["code"] != "RATE_LIMITED" {

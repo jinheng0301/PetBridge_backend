@@ -50,6 +50,7 @@ func newEnv(t *testing.T, devLogin bool, apple, google idtoken.Verifier) *env {
 
 func (e *env) do(method, path, body string, headers ...string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.RemoteAddr = localAddr // a direct local client, like the emulator
 	req.Header.Set("Content-Type", "application/json")
 	for i := 0; i+1 < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])
@@ -84,12 +85,52 @@ func data(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
 	return d
 }
 
-const devPath = "/api/v1/auth/login/dev"
+const (
+	devPath   = "/api/v1/auth/login/dev"
+	localAddr = "127.0.0.1:50000"
+)
 
 func TestDevLogin_RouteAbsentWhenDisabled(t *testing.T) {
 	e := newEnv(t, false, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{})
 	if w := e.do("POST", devPath, `{"email":"a@local"}`); w.Code != 404 {
 		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestDevLogin_OnlyDirectLocal(t *testing.T) {
+	e := newEnv(t, true, idtoken.NotConfiguredVerifier{}, idtoken.NotConfiguredVerifier{})
+	post := func(remote string, headers ...string) int {
+		req := httptest.NewRequest("POST", devPath, strings.NewReader(`{"email":"a@local"}`))
+		req.RemoteAddr = remote
+		req.Header.Set("Content-Type", "application/json")
+		for i := 0; i+1 < len(headers); i += 2 {
+			req.Header.Set(headers[i], headers[i+1])
+		}
+		w := httptest.NewRecorder()
+		e.r.ServeHTTP(w, req)
+		return w.Code
+	}
+	if code := post("127.0.0.1:1"); code != 200 {
+		t.Fatalf("direct IPv4 loopback: %d, want 200", code)
+	}
+	if code := post("[::1]:1"); code != 200 {
+		t.Fatalf("direct IPv6 loopback: %d, want 200", code)
+	}
+	for name, c := range map[string]struct {
+		remote  string
+		headers []string
+	}{
+		"LAN address":           {"192.168.1.50:1", nil},
+		"public address":        {"203.0.113.7:1", nil},
+		"ngrok (forwarded for)": {"127.0.0.1:1", []string{"X-Forwarded-For", "203.0.113.7"}},
+		"spoofed loopback xff":  {"127.0.0.1:1", []string{"X-Forwarded-For", "127.0.0.1"}},
+		"forwarded host only":   {"127.0.0.1:1", []string{"X-Forwarded-Host", "x.ngrok-free.dev"}},
+		"rfc 7239 forwarded":    {"::1", []string{"Forwarded", "for=203.0.113.7"}},
+		"x-real-ip":             {"127.0.0.1:1", []string{"X-Real-IP", "203.0.113.7"}},
+	} {
+		if code := post(c.remote, c.headers...); code != 404 {
+			t.Errorf("%s: %d, want 404", name, code)
+		}
 	}
 }
 
@@ -304,6 +345,7 @@ func TestLogin_StoresHashOfVerifiedEmailOnly(t *testing.T) {
 	post := func(path, body string) {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest("POST", path, strings.NewReader(body))
+		req.RemoteAddr = localAddr
 		req.Header.Set("Content-Type", "application/json")
 		r.ServeHTTP(w, req)
 		if w.Code != 200 {

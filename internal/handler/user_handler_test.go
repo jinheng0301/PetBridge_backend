@@ -39,6 +39,7 @@ func newRouter(t *testing.T) (*gin.Engine, func(q string, args ...any)) {
 
 func call(r *gin.Engine, method, path, body, token string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.RemoteAddr = localAddr // dev login answers only direct local clients
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)

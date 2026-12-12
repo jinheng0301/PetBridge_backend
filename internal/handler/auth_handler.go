@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 
@@ -60,11 +61,12 @@ func (h *AuthHandler) WithRefreshLimit(mw gin.HandlerFunc) *AuthHandler {
 	return h
 }
 
-// Routes implements server.Module. The dev route only exists when enabled.
+// Routes implements server.Module. The dev route only exists when enabled,
+// and even then answers only direct local connections (see directLocalOnly).
 func (h *AuthHandler) Routes(v1 *gin.RouterGroup) {
 	g := v1.Group("/auth")
 	if h.devLogin {
-		h.login(g, "/login/dev", h.loginDev)
+		g.POST("/login/dev", append(append([]gin.HandlerFunc{directLocalOnly}, h.loginLimit...), h.loginDev)...)
 	}
 	h.login(g, "/login/apple", h.loginWith("apple", h.apple))
 	h.login(g, "/login/google", h.loginWith("google", h.goog))
@@ -91,6 +93,41 @@ func deviceID(c *gin.Context) string {
 		return ""
 	}
 	return id
+}
+
+// forwardHeaders mark a request that came through a proxy or tunnel such as
+// ngrok, which always adds X-Forwarded-For.
+var forwardHeaders = []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded", "X-Real-IP"}
+
+// directLocalOnly lets dev login answer only a direct loopback connection:
+// the Android emulator (10.0.2.2 is the host's 127.0.0.1) or curl on this
+// machine. Anything relayed by a proxy or tunnel gets the same 404 as a
+// disabled route, so the backend can be exposed through ngrok for testers
+// while dev login stays on for the emulator.
+func directLocalOnly(c *gin.Context) {
+	if isLoopback(c.Request.RemoteAddr) && !hasForwardHeader(c.Request.Header) {
+		c.Next()
+		return
+	}
+	c.AbortWithStatus(http.StatusNotFound)
+}
+
+func isLoopback(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func hasForwardHeader(h http.Header) bool {
+	for _, k := range forwardHeaders {
+		if _, ok := h[http.CanonicalHeaderKey(k)]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *AuthHandler) loginDev(c *gin.Context) {
