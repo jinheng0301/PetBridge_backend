@@ -31,9 +31,16 @@ type CostMeter interface {
 	Total(ctx context.Context, day string) (int64, error)
 }
 
+// Per provider call timeouts (backend TRD 10.2). Gemini's free tier often
+// needs 2-5s for a short message, so tighter limits fail good calls with 504.
+const (
+	DefaultTranslateTimeout = 8 * time.Second
+	DefaultPolishTimeout    = 10 * time.Second
+)
+
 type GatewayConfig struct {
-	TranslateTimeout  time.Duration // per provider call; 3s
-	PolishTimeout     time.Duration // per provider call; 6s
+	TranslateTimeout  time.Duration // per provider call; DefaultTranslateTimeout
+	PolishTimeout     time.Duration // per provider call; DefaultPolishTimeout
 	MaxConcurrent     int           // in-flight provider chains per process; 16
 	DailyBudgetMicros int64         // polish stops at 1x this, translation at 2x
 	ZeroCost          map[string]bool
@@ -337,6 +344,8 @@ func errorClass(err error) string {
 		return "breaker_open"
 	case errors.Is(err, llm.ErrRateLimited):
 		return "rate_limited"
+	case errors.Is(err, llm.ErrOverloaded):
+		return "overloaded"
 	case errors.Is(err, llm.ErrBadOutput):
 		return "bad_output"
 	case errors.Is(err, context.DeadlineExceeded):
@@ -344,6 +353,4 @@ func errorClass(err error) string {
 	default:
 		return "error"
 	}
-	case errors.Is(err, llm.ErrOverloaded):
-		return "overloaded"
 }

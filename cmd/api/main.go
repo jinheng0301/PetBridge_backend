@@ -224,8 +224,8 @@ func main() {
 	registerCost(meter)
 	gw := service.NewAIGateway(providers, aistore.NewCache(rdb), meter,
 		service.GatewayConfig{
-			TranslateTimeout:  3 * time.Second,
-			PolishTimeout:     6 * time.Second,
+			TranslateTimeout:  service.DefaultTranslateTimeout,
+			PolishTimeout:     service.DefaultPolishTimeout,
 			MaxConcurrent:     16,
 			DailyBudgetMicros: cfg.AIDailyBudgetMicros,
 			ZeroCost:          bootstrap.ZeroCost(cfg),

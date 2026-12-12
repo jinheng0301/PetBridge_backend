@@ -106,8 +106,8 @@ func main() {
 	meter := aistore.NewCostMeter(rdb,
 		newFallbackLogger(log, "redis unavailable, ai cost meter uses local counters", 30*time.Second, time.Now))
 	gw := service.NewAIGateway(providers, cache, meter, service.GatewayConfig{
-		TranslateTimeout:  3 * time.Second,
-		PolishTimeout:     6 * time.Second,
+		TranslateTimeout:  service.DefaultTranslateTimeout,
+		PolishTimeout:     service.DefaultPolishTimeout,
 		MaxConcurrent:     16,
 		DailyBudgetMicros: cfg.AIDailyBudgetMicros,
 		ZeroCost:          bootstrap.ZeroCost(cfg),
