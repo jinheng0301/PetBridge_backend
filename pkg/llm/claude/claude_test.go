@@ -89,6 +89,7 @@ func TestClaude_BadResponses(t *testing.T) {
 		want   error
 	}{
 		{"429", 429, `{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}`, llm.ErrRateLimited},
+		{"529", 529, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`, llm.ErrOverloaded},
 		{"not json", 200, msgBody("hello there"), llm.ErrBadOutput},
 		{"empty text", 200, msgBody(`{"text":"","risk":"none"}`), llm.ErrBadOutput},
 		{"no content", 200, `{"id":"m","type":"message","role":"assistant","model":"x","content":[],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":0}}`, llm.ErrBadOutput},

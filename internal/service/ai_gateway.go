@@ -256,7 +256,7 @@ func (g *AIGateway) run(ctx context.Context, op, key string, ttl time.Duration, 
 		if class == "breaker_open" {
 			g.log.Debug("ai provider skipped", "provider", l.p.Name(), "class", class)
 		} else {
-			g.log.Warn("ai provider failed", "provider", l.p.Name(), "class", class)
+			g.log.Warn("ai provider failed", "provider", l.p.Name(), "op", op, "class", class, "err", err.Error())
 		}
 		last = err
 	}
@@ -344,4 +344,6 @@ func errorClass(err error) string {
 	default:
 		return "error"
 	}
+	case errors.Is(err, llm.ErrOverloaded):
+		return "overloaded"
 }

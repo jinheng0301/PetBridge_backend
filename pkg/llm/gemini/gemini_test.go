@@ -73,6 +73,8 @@ func TestGemini_BadResponses(t *testing.T) {
 		want   error
 	}{
 		{"429", 429, `{"error":{"code":429,"message":"quota","status":"RESOURCE_EXHAUSTED"}}`, llm.ErrRateLimited},
+		{"503", 503, `{"error":{"code":503,"message":"high demand","status":"UNAVAILABLE"}}`, llm.ErrOverloaded},
+		{"504", 504, `{"error":{"code":504,"message":"Deadline expired","status":"DEADLINE_EXCEEDED"}}`, context.DeadlineExceeded},
 		{"not json", 200, text("hello there"), llm.ErrBadOutput},
 		{"empty text", 200, text(`{"text":" ","risk":"none"}`), llm.ErrBadOutput},
 		{"no candidates", 200, `{}`, llm.ErrBadOutput},

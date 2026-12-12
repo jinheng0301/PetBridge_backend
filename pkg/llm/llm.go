@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -47,7 +48,25 @@ type Provider interface {
 var (
 	ErrRateLimited = errors.New("llm: rate limited")      // HTTP 429
 	ErrBadOutput   = errors.New("llm: unparsable output") // not the agreed JSON, or empty text
+	ErrOverloaded  = errors.New("llm: overloaded")        // HTTP 503, or Anthropic's 529
 )
+
+// HTTPError wraps a provider's failed call by its HTTP status so the gateway
+// can tell the cases apart: 429 matches ErrRateLimited, 503 and 529 match
+// ErrOverloaded, and 504 matches context.DeadlineExceeded (Gemini answers 504
+// when it cannot finish before the deadline the SDK sends it). The provider's
+// own message stays in the chain for the logs.
+func HTTPError(provider string, status int, err error) error {
+	switch status {
+	case 429:
+		return fmt.Errorf("%s: %w: %w", provider, ErrRateLimited, err)
+	case 503, 529:
+		return fmt.Errorf("%s: %w: %w", provider, ErrOverloaded, err)
+	case 504:
+		return fmt.Errorf("%s: %w: %w", provider, context.DeadlineExceeded, err)
+	}
+	return fmt.Errorf("%s: %w", provider, err)
+}
 
 // Risk values.
 const (

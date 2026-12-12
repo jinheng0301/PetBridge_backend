@@ -1,6 +1,7 @@
 package llm_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -93,5 +94,32 @@ func TestTranslatePromptTreatsSourceAsHint(t *testing.T) {
 	}
 	if strings.Contains(system, "from language code") {
 		t.Error("system prompt still states the source language as a fact")
+	}
+}
+
+func TestHTTPError(t *testing.T) {
+	raw := errors.New("Error 503, Message: high demand")
+	for _, c := range []struct {
+		status int
+		want   error
+	}{
+		{429, llm.ErrRateLimited},
+		{503, llm.ErrOverloaded},
+		{529, llm.ErrOverloaded},
+		{504, context.DeadlineExceeded},
+	} {
+		err := llm.HTTPError("p", c.status, raw)
+		if !errors.Is(err, c.want) || !errors.Is(err, raw) {
+			t.Errorf("%d: %v does not wrap both %v and the raw error", c.status, err, c.want)
+		}
+		if !strings.Contains(err.Error(), "high demand") {
+			t.Errorf("%d: raw message lost: %v", c.status, err)
+		}
+	}
+	err := llm.HTTPError("p", 500, raw)
+	for _, s := range []error{llm.ErrRateLimited, llm.ErrOverloaded, context.DeadlineExceeded} {
+		if errors.Is(err, s) {
+			t.Errorf("500 matches %v", s)
+		}
 	}
 }

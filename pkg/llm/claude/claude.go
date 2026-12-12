@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	anthropic "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -60,8 +59,8 @@ func (p *provider) generate(ctx context.Context, model, system, user string) (ll
 			return llm.Result{}, cerr
 		}
 		var ae *anthropic.Error
-		if errors.As(err, &ae) && ae.StatusCode == http.StatusTooManyRequests {
-			return llm.Result{}, fmt.Errorf("claude: %w", llm.ErrRateLimited)
+		if errors.As(err, &ae) {
+			return llm.Result{}, llm.HTTPError("claude", ae.StatusCode, err)
 		}
 		return llm.Result{}, fmt.Errorf("claude: messages: %w", err)
 	}

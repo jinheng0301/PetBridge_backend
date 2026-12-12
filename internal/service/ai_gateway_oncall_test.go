@@ -36,6 +36,8 @@ func TestGateway_OnCall(t *testing.T) {
 	run("a translate timeout; b translate ok",
 		[]llm.Provider{&gwProvider{name: "a", sleep: time.Second}, &gwProvider{name: "b"}}, translate)
 	run("a translate rate_limited", []llm.Provider{&gwProvider{name: "a", err: llm.ErrRateLimited}}, translate)
+	run("a translate overloaded", []llm.Provider{&gwProvider{name: "a", err: llm.ErrOverloaded}}, translate)
+	run("a translate timeout", []llm.Provider{&gwProvider{name: "a", err: llm.HTTPError("a", 504, errors.New("deadline"))}}, translate)
 	run("a translate bad_output", []llm.Provider{&gwProvider{name: "a", err: llm.ErrBadOutput}}, translate)
 	run("a translate error", []llm.Provider{&gwProvider{name: "a", err: errors.New("boom")}}, translate)
 	run("a polish ok", []llm.Provider{&gwProvider{name: "a"}}, func(g *AIGateway) {

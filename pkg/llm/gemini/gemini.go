@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"google.golang.org/genai"
 
@@ -61,12 +60,12 @@ func (p *provider) generate(ctx context.Context, model, system, user string) (ll
 			return llm.Result{}, cerr
 		}
 		var ae genai.APIError
-		if errors.As(err, &ae) && ae.Code == http.StatusTooManyRequests {
-			return llm.Result{}, fmt.Errorf("gemini: %w", llm.ErrRateLimited)
+		if errors.As(err, &ae) {
+			return llm.Result{}, llm.HTTPError("gemini", ae.Code, err)
 		}
 		var pae *genai.APIError
-		if errors.As(err, &pae) && pae.Code == http.StatusTooManyRequests {
-			return llm.Result{}, fmt.Errorf("gemini: %w", llm.ErrRateLimited)
+		if errors.As(err, &pae) {
+			return llm.Result{}, llm.HTTPError("gemini", pae.Code, err)
 		}
 		return llm.Result{}, fmt.Errorf("gemini: generate: %w", err)
 	}
