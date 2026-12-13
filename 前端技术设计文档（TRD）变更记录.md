@@ -4,6 +4,18 @@
 
 ---
 
+## V1.32 变更说明
+
+首页退出确认。对齐 PRD v1.26 与后端 TRD v1.34。
+
+**用户的决定**：在四个主要页面要退回桌面时先弹框确认；框要生动可爱，配上用户自己的宠物。
+
+**本文的改动**：版本格（对应 PRD v1.26、后端 TRD v1.34）；6.2 路由表 `/home` 一行。
+
+**代码**：`HomeShell` 外包 `PopScope(canPop: false)`，`onPopInvokedWithResult` 在 `didPop == false` 时弹框（防重入）；新增 `lib/features/home/presentation/exit_dialog.dart`：`showGeneralDialog` 缩放弹入（`easeOutBack`），卡片 32 圆角，用户的 `PetView` 放在卡片顶上的圆形底座里，弹入后与每次点击时 `cuteTick` 加一；宠物未知时显示爪印图标；主按钮“再陪我一会”（`FilledButton`）、次按钮“下次见”，返回 true 时 `SystemNavigator.pop()`。新文案 `home_exit_title`、`home_exit_body`、`home_exit_stay`、`home_exit_leave`（五种语言）。测试：`home_shell_test.dart` 新增四个 Tab 各按一次返回都弹框并显示宠物、“再陪我一会”留下、“下次见”调用 `SystemNavigator.pop`、设置页按返回只关闭设置页。
+
+---
+
 ## V1.31 变更说明
 
 模拟器与内测真机同时使用。对齐 PRD v1.25 与后端 TRD v1.30。
