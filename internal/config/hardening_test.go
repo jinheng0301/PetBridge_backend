@@ -110,7 +110,8 @@ func TestLoad_MetricsAddrs(t *testing.T) {
 	}
 }
 
-// A copied example must start: README tells everyone to copy it.
+// A copied example must start once its JWT key is filled in (README). The
+// example ships no key, so nobody runs on a value that is public.
 func TestEnvExampleLoads(t *testing.T) {
 	m, err := godotenv.Read("../../.env.example")
 	if err != nil {
@@ -121,7 +122,13 @@ func TestEnvExampleLoads(t *testing.T) {
 			t.Errorf("%s: its comment became its value %q", k, v)
 		}
 	}
-	if _, err := Load(env(m)); err != nil {
+	if m["JWT_SIGNING_KEY"] != "" {
+		t.Fatal("the example must not ship a JWT_SIGNING_KEY")
+	}
+	if p := problems(t, errOf(Load(env(m)))); !strings.Contains(p, "JWT_SIGNING_KEY") || strings.Contains(p, "\n") {
+		t.Fatalf("want only the missing key reported, got: %s", p)
+	}
+	if _, err := Load(env(with(m, "JWT_SIGNING_KEY", strings.Repeat("k", 32)))); err != nil {
 		t.Fatal(err)
 	}
 }

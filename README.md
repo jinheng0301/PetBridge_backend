@@ -13,6 +13,8 @@
 
 ```powershell
 copy .env.example .env    # 本地配置；.env 不进仓库。端口默认 8090，可改 APP_PORT
+# 生成 JWT 密钥（必填，所有环境 >=32 位；示例文件里没有值，不填不能启动），把输出填进 .env 的 JWT_SIGNING_KEY=
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 task up                   # 启动 Redis，并检查 PostgreSQL 服务
 task migrate              # 建表
 task dev                  # 启动 API

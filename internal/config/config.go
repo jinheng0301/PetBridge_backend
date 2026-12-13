@@ -349,10 +349,12 @@ func Load(getenv func(string) string) (*Config, error) {
 			}
 		}
 	}
+	// Every environment: a local server may still be exposed (ngrok for
+	// testers), and the old short example key is public in the repository.
+	if c.JWTSigningKey != "" && len(c.JWTSigningKey) < minJWTKeyLen {
+		add("JWT_SIGNING_KEY must be at least 32 characters (a random secret, never the example value)")
+	}
 	if c.AppEnv != "" && c.AppEnv != "local" {
-		if c.JWTSigningKey != "" && len(c.JWTSigningKey) < 32 {
-			add("JWT_SIGNING_KEY must be at least 32 characters unless APP_ENV=local")
-		}
 		if c.DatabaseURL != "" && !verifiesServer(c.DatabaseURL) {
 			add(problemDBTLS)
 		}
@@ -363,6 +365,9 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	return c, nil
 }
+
+// minJWTKeyLen is the shortest JWT_SIGNING_KEY accepted in any environment.
+const minJWTKeyLen = 32
 
 const problemDBTLS = "DATABASE_URL must be a postgres:// URL with sslmode=verify-full unless APP_ENV=local"
 

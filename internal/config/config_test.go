@@ -16,7 +16,7 @@ func required() map[string]string {
 		"APP_ENV":         "local",
 		"DATABASE_URL":    "postgres://petbridge:petbridge@localhost:5432/petbridge",
 		"REDIS_URL":       "redis://localhost:6379/0",
-		"JWT_SIGNING_KEY": "local-dev-only-change-me",
+		"JWT_SIGNING_KEY": strings.Repeat("k", 32),
 	}
 }
 
@@ -107,7 +107,7 @@ func TestLoad_NonLocalRequiresStrongKeyAndTLS(t *testing.T) {
 	if _, err := Load(env(good)); err != nil {
 		t.Fatalf("valid staging config rejected: %v", err)
 	}
-	short := with(good, "JWT_SIGNING_KEY", "local-dev-only-change-me")
+	short := with(good, "JWT_SIGNING_KEY", strings.Repeat("k", 24))
 	if p := problems(t, errOf(Load(env(short)))); !strings.Contains(p, "JWT_SIGNING_KEY") {
 		t.Errorf("short staging key not reported: %s", p)
 	}
@@ -118,6 +118,19 @@ func TestLoad_NonLocalRequiresStrongKeyAndTLS(t *testing.T) {
 }
 
 func errOf(_ *Config, err error) error { return err }
+
+// A local server may be exposed through ngrok, so a short key is refused there too.
+func TestLoad_LocalRequiresStrongKey(t *testing.T) {
+	for _, n := range []int{1, 24, 31} {
+		m := with(required(), "JWT_SIGNING_KEY", strings.Repeat("k", n))
+		if p := problems(t, errOf(Load(env(m)))); !strings.Contains(p, "JWT_SIGNING_KEY") {
+			t.Errorf("local %d-character key not reported: %s", n, p)
+		}
+	}
+	if _, err := Load(env(with(required(), "JWT_SIGNING_KEY", strings.Repeat("k", 32)))); err != nil {
+		t.Errorf("local 32-character key rejected: %v", err)
+	}
+}
 
 func TestLoad_HostDefaults(t *testing.T) {
 	c, _ := Load(env(required()))
