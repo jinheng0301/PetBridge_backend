@@ -47,6 +47,8 @@
 
 **建议**：查询里 join `messages m`，加上 `m.room_id = $room and m.scope = 'room' and m.parent_id is null and m.mod_status <> 'block'`，并补一条“别屋 id 不返回”的测试。
 
+**处理（同日，后端 TRD v1.33）**：`ReactionStore.Counts` 增加房间参数，查询按建议加上了房间、`scope`、顶层、未撤回四个条件；新增测试 `TestReactionRepo_CountsOnlyThisRoomsNotices`。第 3–6、13 条影响不大，按用户决定暂时放着。
+
 ## 3. 【低】每日通知/回复上限可被并发突破
 
 `CountNotices` / `CountReplies` 是普通的 `select count(*)`，计数之后的插入在另一个事务里。同一用户并发发出 N 条，会全部通过检查。外层还有每分钟 20 条的限流，所以最多超出“一次并发的条数”。

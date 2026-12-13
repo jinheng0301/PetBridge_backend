@@ -4,6 +4,20 @@
 
 ---
 
+## V1.33 变更说明
+
+表情计数只认本屋未撤回的顶层通知。无迁移、无新错误码，接口形状不变；PRD 与前端 TRD 不变（App 只会查当前小屋的通知）。
+
+**起因**：2026-12-13 全面代码审查第 2 条（12-11 已记为延后小项）。`GET /rooms/{id}/reactions?ids=` 只检查调用者是否坐在 `{id}` 这间屋，`ReactionRepo.Counts` 却按 `message_id = any(ids)` 直接计数，不看消息属于哪间屋。被移出 A 屋的人只要还在任何一间屋，就能用以前见过的 A 屋消息 id 继续读那些通知的表情数与自己的 `mine`；已撤回（`mod_status='block'`）的通知同样能读。消息 id 是 UUIDv7，猜不出来，但这属于越权读。
+
+**用户的决定**：修这一条；影响不大的（审查第 3–6、13 条）暂时放着。
+
+**本文的改动**：版本格；7.12 表情一段补一句“只认本屋未撤回的顶层通知”。
+
+**代码**：`ReactionStore.Counts` 增加 `roomID` 参数；`ReactionRepo.Counts` 连 `messages`，加上 `m.room_id = 本屋 and m.scope = 'room' and m.parent_id is null and m.mod_status <> 'block'`；`ReactionService.Counts` 传入小写后的房间 id；`api/openapi.yaml` 的说明补一句；测试 `TestReactionRepo_CountsOnlyThisRoomsNotices`（别屋通知、已撤回通知、回复都不返回，别屋通知在它自己的屋里照常返回）。
+
+---
+
 ## V1.32 变更说明
 
 `JWT_SIGNING_KEY` 在任何环境都必须不少于 32 位；`.env.example` 不再带示例密钥；Go 升到 1.26.12；修好 CI 的 gofmt 失败。无迁移、无接口改动、无新错误码；PRD 与前端 TRD 不变。
