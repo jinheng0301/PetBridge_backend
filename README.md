@@ -56,7 +56,7 @@ Redis 不是系统服务，**重启电脑后需要重新执行 `task up`**。
 - `DATABASE_URL` 用 `postgres://…?sslmode=verify-full`；`REDIS_URL` 用 `rediss://`，只有内网明文时才设 `REDIS_ALLOW_PLAINTEXT=true`。
 - `API_METRICS_ADDR`、`WORKER_METRICS_ADDR`：Prometheus 指标端口，**不要对公网开放**，空为关闭。
 - `SENTRY_DSN`：错误上报，空为关闭；`SENTRY_ENVIRONMENT` 默认取 `APP_ENV`。`SUPPORT_EMAIL`：网页删除入口 `/account/delete` 上显示的运营邮箱。
-- CI 用 `govulncheck` 扫描已知漏洞，扫出即失败。Go 不低于 1.26.11（`go.mod`），本机较旧的 Go 会自动下载该版本。
+- CI 用 `govulncheck` 扫描已知漏洞，扫出即失败。Go 不低于 1.26.12（`go.mod`），本机较旧的 Go 会自动下载该版本。
 
 ## 探活
 
