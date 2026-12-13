@@ -68,7 +68,9 @@ type fixedReactors struct {
 	n int
 }
 
-func (f fixedReactors) DistinctReactors(context.Context, string, string) (int, error) { return f.n, nil }
+func (f fixedReactors) DistinctReactors(context.Context, string, string) (int, error) {
+	return f.n, nil
+}
 
 func (e *dispEnv) withInbox(q PushQueue, reactors ReactionStore) *recordingInbox {
 	in := &recordingInbox{}

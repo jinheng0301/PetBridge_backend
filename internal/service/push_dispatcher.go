@@ -45,8 +45,8 @@ func (NopNotifier) Dissolved(context.Context, string, string, []string, time.Tim
 func (NopNotifier) CheckedIn(context.Context, string, string, string, []string)                   {}
 func (NopNotifier) Leaving(context.Context, string, string, []string, time.Time)                  {}
 func (NopNotifier) Returned(context.Context, string, string, []string, time.Time)                 {}
-func (NopNotifier) Reply(context.Context, string, string, string, string)                          {}
-func (NopNotifier) Reacted(context.Context, string, string, string, string)                        {}
+func (NopNotifier) Reply(context.Context, string, string, string, string)                         {}
+func (NopNotifier) Reacted(context.Context, string, string, string, string)                       {}
 
 // PushDispatcher is the api-side Notifier: it drops receivers with a block
 // either way with the actor, adds the actor's nickname and enqueues one job
