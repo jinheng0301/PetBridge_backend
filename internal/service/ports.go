@@ -233,8 +233,9 @@ type InboxStore interface {
 type ReactionStore interface {
 	Add(ctx context.Context, messageID, userID, emoji string) (added bool, err error)
 	Remove(ctx context.Context, messageID, userID, emoji string) (removed bool, err error)
-	// Counts gives the nonzero counts per message that viewerID can see, in model.ReactionEmojis order.
-	Counts(ctx context.Context, viewerID string, messageIDs []string) (map[string][]model.ReactionCount, error)
+	// Counts gives the nonzero counts per message that viewerID can see, in model.ReactionEmojis order,
+	// for live top-level notices of roomID only.
+	Counts(ctx context.Context, roomID, viewerID string, messageIDs []string) (map[string][]model.ReactionCount, error)
 	// DistinctReactors counts people other than ownerID, with no block either way with them, who reacted.
 	DistinctReactors(ctx context.Context, messageID, ownerID string) (int, error)
 }

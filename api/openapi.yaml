@@ -800,7 +800,8 @@ paths:
       description: >
         Counts per notice id for up to 100 comma-separated `ids`, counting only people with no block
         either way with the caller; emoji with no reactions are left out, the rest come in the fixed
-        order thumbs_up, heart, joy, wow, sad, pray. More than 100 ids is 400 with field `ids`. Limited to 120 requests per minute per user, apart from adding and removing.
+        order thumbs_up, heart, joy, wow, sad, pray. Only live top-level notices of this room are counted: ids of other rooms'
+        messages, replies or withdrawn notices are left out of the result. More than 100 ids is 400 with field `ids`. Limited to 120 requests per minute per user, apart from adding and removing.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }

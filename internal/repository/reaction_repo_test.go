@@ -38,7 +38,7 @@ func TestReactionRepo_CountsHideBlocked(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := r.Counts(bg, f.a, []string{f.notice, other})
+	got, err := r.Counts(bg, f.room, f.a, []string{f.notice, other})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,9 +51,41 @@ func TestReactionRepo_CountsHideBlocked(t *testing.T) {
 		t.Fatalf("other counts %+v", got[other])
 	}
 	f.p.Exec(bg, `insert into blocks(blocker_id, blocked_id) values($1,$2)`, f.c, f.a)
-	got, _ = r.Counts(bg, f.a, []string{f.notice, other})
+	got, _ = r.Counts(bg, f.room, f.a, []string{f.notice, other})
 	if got[f.notice][1].Count != 2 || len(got[other]) != 0 {
 		t.Fatalf("after block %+v", got)
+	}
+}
+
+// Counts answers only for live top-level notices of the room asked about: a
+// member of one room must not read another room's reactions by message id.
+func TestReactionRepo_CountsOnlyThisRoomsNotices(t *testing.T) {
+	f := newReplyFixture(t)
+	r := repository.NewReactionRepo(f.p)
+	elsewhere := mkRoom(t, f.p, f.b)
+	foreign := textMsg(t, f.p, elsewhere, f.b, "x0")
+	if ok, err := f.repo.InsertMessage(bg, foreign); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	withdrawn := f.send(t, f.b, "w0", nil)
+	reply := f.send(t, f.b, "r0", &f.notice)
+	for _, id := range []string{f.notice, foreign.ID, withdrawn, reply} {
+		if _, err := f.p.Exec(bg, `insert into notice_reactions(message_id, user_id, emoji) values($1,$2,'joy')`, id, f.c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.p.Exec(bg, `update messages set mod_status='block' where id=$1`, withdrawn); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Counts(bg, f.room, f.a, []string{f.notice, foreign.ID, withdrawn, reply})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got[f.notice]) != 1 {
+		t.Fatalf("want only the room's live notice, got %+v", got)
+	}
+	if got, _ := r.Counts(bg, elsewhere, f.a, []string{foreign.ID}); len(got) != 1 {
+		t.Fatalf("foreign notice in its own room: %+v", got)
 	}
 }
 

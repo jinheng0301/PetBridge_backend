@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/jinheng0301/petbridge/internal/model"
 )
@@ -85,7 +86,7 @@ func (s *ReactionService) Counts(ctx context.Context, userID, roomID string, ids
 	if err := s.seated(ctx, roomID, userID); err != nil {
 		return nil, err
 	}
-	out, err := s.store.Counts(ctx, userID, ids)
+	out, err := s.store.Counts(ctx, strings.ToLower(roomID), userID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("reaction counts: %w", err)
 	}
