@@ -4,6 +4,26 @@
 
 ---
 
+## V1.32 变更说明
+
+`JWT_SIGNING_KEY` 在任何环境都必须不少于 32 位；`.env.example` 不再带示例密钥；Go 升到 1.26.12；修好 CI 的 gofmt 失败。无迁移、无接口改动、无新错误码；PRD 与前端 TRD 不变。
+
+**起因**：2026-12-13 全面代码审查发现，本机 `.env` 的 `JWT_SIGNING_KEY` 与 `.env.example` 的示例值逐字相同（24 位）。仓库是公开的，后端又经 ngrok 对外，任何人都能用这个值签出 `sub` 为任意用户 id 的 access token，以该用户身份调用所有接口。同屋成员列表、举报、通知中心都会给出 user_id，所以冒充的前提不难满足。启动自检只在非 local 时查密钥长度，内测期间 `APP_ENV=local`，没有拦住。同一把密钥还派生邮箱哈希与日志里的用户 id 哈希。
+
+同一次审查还发现：后端 CI 从 2026-12-11 起连续 4 次失败，原因是 `internal/service/push_dispatcher.go` 与 `push_inbox_test.go` 没有 gofmt 对齐；gofmt 是第一步，失败后 vet、测试与 govulncheck 都不执行，这几次推送等于没有自动验证（本机 Windows 的 CRLF 让 `gofmt -l` 列出几乎所有文件，掩盖了真正的两处）。补跑 govulncheck 又发现 Go 1.26.11 标准库有 5 个调用链可达的已知漏洞（GO-2026-7037 / 7039 / 7049 / 7051 / 7052，多为 CPU、内存消耗型），1.26.12 已修。
+
+**用户的决定**：先修 JWT 密钥；随后决定 CI 格式与 Go 升级也一起修。
+
+**本文的改动**：版本格；文档头“语言 / 运行时”改为不低于 1.26.12；15.4 `.env.example` 片段的 `JWT_SIGNING_KEY` 改为空值；15.4 启动自检把密钥长度从“非 local”挪到“任何环境”；15.5 内测第 2 步补一句密钥必须自己生成。
+
+**代码**：`internal/config/config.go` 的密钥长度检查不再区分环境（`minJWTKeyLen = 32`）；`.env.example` 的 `JWT_SIGNING_KEY` 留空，说明放在上一行（godotenv 会把空值后面的行内注释读成值）；README“首次启动”加一条生成密钥的 PowerShell 命令（兼容 Windows PowerShell 5.1）；测试 `TestLoad_LocalRequiresStrongKey`（local 下 1 / 24 / 31 位拒绝、32 位放行），`TestEnvExampleLoads` 改为“示例只缺密钥，补上就能启动”。`go.mod` 升到 `go 1.26.12`，`golang.org/x/net` 0.62.0 → 0.64.0（随之 `golang.org/x/crypto` 0.58.0 → 0.60.0）；`push_dispatcher.go`、`push_inbox_test.go` 与 `config.go` 跑过 gofmt；README 的 Go 版本同步改为 1.26.12。
+
+**运维**：本机 `.env` 已换成 64 位随机密钥。已签出的 access token 立即失效，但 refresh token 是随机串的哈希、与这把密钥无关，App 会自动刷新，测试者不用重新登录。已存的邮箱哈希对不上，要等本人再登录一次才更新，期间 `modctl find-email` 可能查不到（见 `docs/ops/runbook.md`）。api 与 worker 要重启才会用上新密钥。
+
+**我替用户定的（可推翻）**：示例文件留空而不是放一个长占位值。长占位值能通过长度检查，复制即用的人又会对外暴露一把公开的密钥；留空则不填就启动不了。代价是首次启动多一步。
+
+---
+
 ## V1.31 变更说明
 
 AI 单次调用超时放宽，供应商失败按 HTTP 状态分类并把原始错误写进日志。无迁移、无接口改动、无新错误码；PRD 与前端 TRD 不变（失败时照旧显示原文与“暂无法翻译”，后台重试）。
