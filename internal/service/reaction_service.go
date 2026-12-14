@@ -73,7 +73,12 @@ func (s *ReactionService) React(ctx context.Context, userID, roomID, messageID, 
 	}
 	s.announce(ctx, roomID, messageID, userID, emoji, op)
 	if on && pi.SenderID != userID {
-		s.notify.Reacted(ctx, roomID, messageID, userID, pi.SenderID)
+		// A poster who has left the room is not told: they can no longer open it.
+		if here, err := s.members.IsActiveMember(ctx, roomID, pi.SenderID); err != nil {
+			s.log.Warn("reaction: poster member check failed", "err", err.Error())
+		} else if here {
+			s.notify.Reacted(ctx, roomID, messageID, userID, pi.SenderID)
+		}
 	}
 	return nil
 }

@@ -103,6 +103,21 @@ func TestReact_AddCallsReactedRemoveDoesNot(t *testing.T) {
 	}
 }
 
+func TestReact_PosterWhoLeftIsNotTold(t *testing.T) {
+	e := newReplyEnv(t)
+	v, err := e.svc.Send(bg, e.k, e.room, text("kn", "see you"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.exec(t, `update room_members set left_at=now(), left_reason='left' where room_id=$1 and user_id=$2`, e.room, e.k)
+	if err := e.reactions().React(bg, e.owner, e.room, v.ID, "joy", true); err != nil {
+		t.Fatal(err)
+	}
+	if rs := e.n.of("reacted"); len(rs) != 0 {
+		t.Fatalf("reacted %+v", rs)
+	}
+}
+
 func TestCounts_MoreThan100IDs(t *testing.T) {
 	e := newReplyEnv(t)
 	ids := make([]string, 101)
