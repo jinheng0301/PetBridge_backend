@@ -189,6 +189,9 @@ var errExpired = errors.New("grace period over")
 //     delete_after stays set to mean "not finished";
 //  2. leave the other rooms and dissolve the own one (events and pushes as usual);
 //  3. close the own room and scrub, in one transaction that clears delete_after.
+//
+// Blocks stay, both ways: deleting them would bring back to a blocker the
+// letters, replies, reactions and inbox items of someone they had blocked.
 func (s *DeletionService) Finalize(ctx context.Context, userID string) (bool, error) {
 	if s.manage == nil || s.rooms == nil {
 		return false, errors.New("deletion: finalize needs WithNotify and WithRooms")
@@ -258,7 +261,7 @@ func (s *DeletionService) Finalize(ctx context.Context, userID string) (bool, er
 			}
 		}
 		for _, f := range []func(context.Context, string) error{
-			s.cleanup.DeleteIdentities, s.cleanup.DeleteTokens, s.cleanup.DeleteDevices, s.cleanup.DeleteBlocks,
+			s.cleanup.DeleteIdentities, s.cleanup.DeleteTokens, s.cleanup.DeleteDevices,
 		} {
 			if err := f(ctx, userID); err != nil {
 				return err

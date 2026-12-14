@@ -77,11 +77,14 @@ func TestFinalize_ScrubsProfile(t *testing.T) {
 		`select count(*) from auth_identities where user_id=$1`,
 		`select count(*) from refresh_tokens where user_id=$1`,
 		`select count(*) from devices where user_id=$1`,
-		`select count(*) from blocks where blocker_id=$1 or blocked_id=$1`,
 	} {
 		if n := count(t, e.pool, q, e.u); n != 0 {
 			t.Fatalf("%s: %d", q, n)
 		}
+	}
+	// Blocks stay both ways, so what one side hid stays hidden after the other deletes.
+	if n := count(t, e.pool, `select count(*) from blocks where blocker_id=$1 or blocked_id=$1`, e.u); n != 2 {
+		t.Fatalf("blocks: %d, want 2", n)
 	}
 	if n := count(t, e.pool, `select count(*) from messages where sender_id=$1`, e.u); n != 1 {
 		t.Fatal("u's letters must stay until the 30-day purge")

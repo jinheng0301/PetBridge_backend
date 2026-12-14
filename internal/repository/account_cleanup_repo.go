@@ -40,9 +40,3 @@ func (r *AccountCleanupRepo) DeleteTokens(ctx context.Context, userID string) er
 	_, err := conn(ctx, r.pool).Exec(ctx, `delete from refresh_tokens where user_id=$1`, userID)
 	return err
 }
-
-// DeleteBlocks removes the user's blocks in both directions.
-func (r *AccountCleanupRepo) DeleteBlocks(ctx context.Context, userID string) error {
-	_, err := conn(ctx, r.pool).Exec(ctx, `delete from blocks where blocker_id=$1 or blocked_id=$1`, userID)
-	return err
-}

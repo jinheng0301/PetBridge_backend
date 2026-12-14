@@ -42,7 +42,6 @@ type AccountCleanupStore interface {
 	DeleteDevices(ctx context.Context, userID string) error
 	DeleteIdentities(ctx context.Context, userID string) error
 	DeleteTokens(ctx context.Context, userID string) error
-	DeleteBlocks(ctx context.Context, userID string) error
 }
 
 // FinalizeRooms takes a deleted account out of rooms with the usual events
